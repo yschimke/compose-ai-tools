@@ -53,7 +53,7 @@ internal val COMMANDS: Map<String, (List<String>) -> Unit> =
     "init-script" to { a -> InitScriptCommand(a).run() },
     "pin" to { a -> PinCommand(a).run() },
     "auth" to { a -> AuthCommand(a).run() },
-    "version" to { _ -> println("compose-preview $BUNDLE_VERSION") },
+    "version" to { _ -> println("${CliName.invokedAs()} $BUNDLE_VERSION") },
     "help" to { a -> printUsage(full = "--all" in a) },
   )
 
@@ -67,7 +67,7 @@ fun main(args: Array<String>) {
   // so `compose-preview --version --json` still answers the version question. Mirror Unix
   // convention (`-V` not `-v`, since `-v` is `--verbose` everywhere else in this CLI).
   if (args.any { it == "--version" || it == "-V" }) {
-    println("compose-preview $BUNDLE_VERSION")
+    println("${CliName.invokedAs()} $BUNDLE_VERSION")
     exitProcess(0)
   }
 
@@ -79,6 +79,7 @@ fun main(args: Array<String>) {
       for (flag in CliFlagValidation.unknownFlags(route.command, route.args)) {
         System.err.println(CliFlagValidation.unknownFlagNote(route.command, flag))
       }
+      CliName.warnIfDeprecated(route.command)
       try {
         COMMANDS.getValue(route.command).invoke(route.args)
       } catch (e: NoCredentialHomeException) {
