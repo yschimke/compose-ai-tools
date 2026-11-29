@@ -260,4 +260,13 @@ class McpCallTest {
     assertIs<McpCall.Request.Schema>(McpCallArgs.parse(listOf("a", "--schema")) { "" }.request)
     assertIs<McpCall.Request.ListTools>(McpCallArgs.parse(listOf("--list")) { "" }.request)
   }
+
+  @Test
+  fun `the project keeps a Windows drive and drops only a root name`() {
+    assertEquals(File("/work/app"), McpCallArgs.projectDirectory("/work/app"))
+    assertEquals(File("/work/app"), McpCallArgs.projectDirectory("/work/app:app"))
+    assertEquals(File("C:\\work\\app"), McpCallArgs.projectDirectory("C:\\work\\app"))
+    assertEquals(File("C:\\work\\app"), McpCallArgs.projectDirectory("C:\\work\\app:app"))
+    assertEquals(File("C:/work/app"), McpCallArgs.projectDirectory("C:/work/app"))
+  }
 }

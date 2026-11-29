@@ -396,6 +396,17 @@ internal data class McpCallArgs(
   companion object {
     const val DEFAULT_TIMEOUT_SECONDS: Long = 900
 
+    /**
+     * The directory in a `--project <path>[:<rootName>]` value. The suffix is a root name only when
+     * it holds no path separator and the colon is not a Windows drive's (`C:\work\app`).
+     */
+    internal fun projectDirectory(value: String): File {
+      val colon = value.lastIndexOf(':')
+      val suffix = if (colon > 1) value.substring(colon + 1) else null
+      val named = suffix != null && suffix.isNotEmpty() && '/' !in suffix && '\\' !in suffix
+      return File(if (named) value.substring(0, colon) else value)
+    }
+
     /** [readInput] reads `--input`'s file, or stdin for `-`. */
     fun parse(args: List<String>, readInput: (String) -> String): McpCallArgs {
       var tool: String? = null
@@ -422,7 +433,7 @@ internal data class McpCallArgs(
                 ?: return fail("--timeout needs a whole number of seconds")
           "--project" -> {
             val path = value() ?: return fail("--project needs a path")
-            project = File(path.substringBefore(':').ifEmpty { path })
+            project = projectDirectory(path)
             serverArgs += listOf("--project", path)
           }
           ReleasedDistribution.MCP.flag -> {
