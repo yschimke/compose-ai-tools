@@ -135,6 +135,43 @@ Biometric and device-credential prompts, Credential Manager, voice input, the
 document and photo pickers, and the share sheet are answered the same way:
 each one raises an event and waits for a policy or an answer.
 
+### Sign-in, backup and restore
+
+Google Play checks that an app survives a move to a new phone: its data comes
+back, and a signed-in user is still signed in. Each part runs in the simulator:
+
+- **Sign in with Google.** Credential Manager's `GetGoogleIdOption` and
+  `GetSignInWithGoogleOption` are answered with the device's Google account
+  (the `auth` command's, `simulator@example.com` by default), with an ID token
+  for the app's server client id and nonce. A first-time user is told apart
+  from a returning one (`filterByAuthorizedAccounts`), and a signed-out device
+  has no account. Saved passwords and passkeys use the same `credentials`
+  command.
+- **Firebase Auth.** An app that hands that token to Firebase signs in end to
+  end against the Auth emulator (`--firebase-emulator auth=9099`), which
+  accepts a token nobody signed. Real Firebase does not.
+- **Zero-tap sign-in restore.** Restore Credentials
+  (`CreateRestoreCredentialRequest`, `GetRestoreCredentialOption`) keep one
+  restore key per app. A key backed up to the cloud needs a screen lock:
+  `--screen-lock` starts with one, which is also how a test run gets one.
+  `--play-services outdated` shows how the app behaves where Play services is
+  too old for Restore Credentials.
+- **Backup.** `backup` writes what Android's auto backup would take, by the
+  manifest's `allowBackup`, `dataExtractionRules` and `fullBackupContent`, and
+  lists every file it left out, with why: `no_backup/`, a cloud backup without a
+  screen lock, an excluded path.
+- **Restore.** `restore` starts the app on a new phone, a fresh simulator with
+  an empty keystore, from that backup: its files, its Block Store entries and
+  its restore key come back as the transport (`cloud`, `d2d`, `reinstall`)
+  carries them.
+
+```
+→ {"cmd":"biometric","secure":true}
+→ {"cmd":"backup","to":"/tmp/set","transport":"cloud"}
+← {"result":{"rules":"dataExtractionRules <cloud-backup>","files":4,"excluded":[{"file":"root:no_backup/credential_vault_dek.json","why":"no_backup/ is never backed up"},…],…}}
+→ {"cmd":"restore","from":"/tmp/set"}
+```
+
 ### Notifications
 
 With `--launcher`, a phone gets a **status bar**, a **notification shade** and
@@ -235,7 +272,9 @@ The [reference][ref] covers each of these in detail:
   (`auto`, explicit ports, or a `firebase.json` that starts and tears down
   `firebase emulators:start`), `10.0.2.2` routes to host loopback, and the
   `firebase` command drives emulator seeding/clearing, local FCM push/token
-  delivery, Remote Config overrides, Analytics and Crashlytics.
+  delivery, Remote Config overrides, Analytics and Crashlytics. Sign in with
+  Google into Firebase Auth works end to end against the Auth emulator
+  ([above](#sign-in-backup-and-restore)).
 - **Other form factors.** Wear OS (see [Wear OS](./wear/)), Jetpack Compose
   Glimmer glasses, and Android XR in Home Space.
 
@@ -252,12 +291,13 @@ What doesn't, or not yet:
 | --- | --- |
 | Native code | Android `.so` files don't load. The exceptions are libraries with a host build in [`host-natives`][host-natives]: graphics-path, sqlite-bundled, Ink, zstd-jni, JNA, libsignal and Filament. |
 | GPU | No `TextureView`, video, camera or GL. `SurfaceView` works, for software and hardware canvases. |
-| Play services | Reported as installed, but only the Wearable Data Layer is simulated. Maps, billing, fused location and the rest report `API_UNAVAILABLE`. |
+| Play services | Not run: its common clients (sign-in, Block Store, Restore Credentials, location, Maps, billing and more) are simulated in its place, and an API without one reports `API_UNAVAILABLE`. A Sign in with Google token is signed by nobody, so only the Firebase Auth emulator accepts it. |
 | Processes and tasks | One process and one task. No recents or task switching, and `am kill` / `force-stop` / `pm clear` are only partial. |
 | Permissions | No dialog on screen: the agent answers in its place. Groups are approximated, and the activity isn't paused while a request waits. |
 | Notifications | No notification history, per-channel settings, conversation or bubble sections, Do Not Disturb, sounds or vibration. Quick settings are four fixed tiles, not the app's own `TileService`s. |
 | Home screen | Only the app's own widgets and shortcuts: one package. No wallpaper picker, keyguard or search widgets, or dragging a widget between cells. Network-backed widgets show their placeholder where the sandbox blocks the host. |
-| Lock screen | No pattern or password lock, no fingerprint unlock, and no lock screen widgets or shortcuts. |
+| Lock screen | A screen lock can be set (`--screen-lock`, or `biometric` `secure`), but there is no pattern or password to enter, no fingerprint unlock, and no lock screen widgets or shortcuts. |
+| Backup | Auto backup's rules are applied, but a key/value `BackupAgent` isn't run, and a backup is taken when asked, not on a schedule. |
 | Background work | No Doze, App Standby buckets or battery optimisation. Downloads have no notification. |
 | Packaging | Split APKs and App Bundles must be merged into one APK first. Protected APKs are out, and hot reload and the Data Layer need a debug (non-R8) build. |
 | Fidelity | Robolectric's native graphics, not a device GPU: close, but not pixel-identical. Stack traces say `Unknown Source` for app frames. |
@@ -268,7 +308,7 @@ The full list, with the reasons, is under
 [issues][issues].
 
 [robolectric-sim]: https://github.com/robolectric/robolectric/tree/master/simulator
-[ref]: https://github.com/yschimke/compose-ai-tools/blob/main/docs/SIMULATOR.md
-[constraints]: https://github.com/yschimke/compose-ai-tools/blob/main/docs/SIMULATOR.md#constraints
-[host-natives]: https://github.com/yschimke/compose-ai-tools/blob/main/host-natives/index.json
-[issues]: https://github.com/yschimke/compose-ai-tools/issues
+[ref]: https://github.com/yschimke/android-simulator/blob/main/docs/SIMULATOR.md
+[constraints]: https://github.com/yschimke/android-simulator/blob/main/docs/SIMULATOR.md#constraints
+[host-natives]: https://github.com/yschimke/android-simulator/blob/main/host-natives/index.json
+[issues]: https://github.com/yschimke/android-simulator/issues
