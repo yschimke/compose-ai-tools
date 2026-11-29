@@ -42,6 +42,7 @@ internal class McpCommand(
   fun run() {
     when (sub) {
       "serve" -> serve(rest)
+      "call" -> call(rest)
       "install" -> install(rest)
       "register" -> register(rest)
       "repair" -> repair(rest)
@@ -71,6 +72,14 @@ internal class McpCommand(
                  compose-preview-mcp and is fetched on first use; --mcp-binary <path>
                  or COMPOSE_PREVIEW_MCP names one you already have, and
                  COMPOSE_PREVIEW_MCP_VERSION pins a release.
+        call     One tools/call from the command line, for CI and scripts that cannot hold
+                 an MCP session: starts the server, prints the tool's typed result as JSON
+                 and exits (0 ok, 1 tool or server error, 2 the tool reported failure).
+                   mcp call <tool> --input <args.json>   (or --input - for stdin)
+                   mcp call <tool> --schema              the input and output schemas
+                   mcp call --list                       every tool
+                 The input is checked against the tool's inputSchema first. --project <path>
+                 picks the project (default: cwd); --timeout <seconds> (default 900).
         install  Per-project bootstrap: daemon descriptors for every module with the
                  plugin applied (enabled) and composePreviewDiscover. Then registers
                  compose-preview-mcp with detected hosts only where the entry is missing
@@ -160,10 +169,115 @@ internal class McpCommand(
   private fun serve(args: List<String>) {
     // The MCP server owns stdout for JSON-RPC, so nothing may be printed there; status goes to
     // stderr. Don't infer a project from cwd (hosts may launch from "/"). `inheritIO` so this
-    // process never copies or buffers the protocol. Cached copies are refreshed against the newest
-    // release daily, and at once when older than [MINIMUM_MCP_VERSION]: the daily check alone kept
-    // a
-    // cached 4.12.0, which has no simulator tools, for up to a day after 4.14.0 was out.
+    // process never copies or buffers the protocol.
+    val choice = chooseMcp(args)
+    val command = mcpLaunchCommand(choice.binary, args)
+    val exit =
+      try {
+        ProcessBuilder(command)
+          .inheritIO()
+          .also { builder -> exportCli(builder) }
+          .runTiedToLauncher()
+      } catch (t: Throwable) {
+        startFailure(choice, t)
+      }
+    exitProcess(exit)
+  }
+
+  /**
+   * `mcp call`: start the server, make one `tools/call` (or list the tools, or print one's
+   * schemas), print the result on stdout and exit with [McpCall]'s code. The server's stderr is
+   * passed through, so a failing render's log is not lost.
+   */
+  private fun call(args: List<String>) {
+    if (args.any { it == "--help" || it == "-h" }) {
+      printUsage()
+      return
+    }
+    val parsed =
+      McpCallArgs.parse(args) { path ->
+        if (path == "-") System.`in`.readBytes().toString(Charsets.UTF_8) else File(path).readText()
+      }
+    val request =
+      parsed.request
+        ?: run {
+          System.err.println("${CliName.CURRENT} mcp call: ${parsed.error}")
+          System.err.println(
+            "usage: ${CliName.CURRENT} mcp call <tool> [--input <args.json>|-] [--schema] " +
+              "[--project <path>] [--timeout <seconds>] | --list",
+          )
+          exitProcess(McpCall.EXIT_ERROR)
+        }
+    val choice = chooseMcp(parsed.serverArgs)
+    val process =
+      try {
+        ProcessBuilder(mcpLaunchCommand(choice.binary, parsed.serverArgs))
+          .redirectError(ProcessBuilder.Redirect.INHERIT)
+          .also { builder -> exportCli(builder) }
+          .start()
+      } catch (t: Throwable) {
+        startFailure(choice, t)
+      }
+    val hook = Thread { destroyTree(process) }
+    Runtime.getRuntime().addShutdownHook(hook)
+    val watchdog = startOrphanWatchdog(process)
+    val timer = Thread {
+      try {
+        Thread.sleep(parsed.timeoutSeconds * 1000)
+        System.err.println(
+          "${CliName.CURRENT} mcp call: no answer after ${parsed.timeoutSeconds}s; " +
+            "stopping the server (raise it with --timeout)",
+        )
+        destroyTree(process)
+      } catch (_: InterruptedException) {
+        // Answered in time.
+      }
+    }
+      .apply {
+        isDaemon = true
+        start()
+      }
+    val outcome =
+      try {
+        McpCall.run(
+          McpStdioClient(process.inputStream, process.outputStream),
+          request,
+          roots = listOf(parsed.project ?: File(System.getProperty("user.dir"))),
+        )
+      } finally {
+        timer.interrupt()
+        runCatching { process.outputStream.close() }
+        if (!process.waitFor(10, java.util.concurrent.TimeUnit.SECONDS)) destroyTree(process)
+        watchdog?.destroy()
+        runCatching { Runtime.getRuntime().removeShutdownHook(hook) }
+      }
+    outcome.stdout?.let(::println)
+    outcome.stderr.forEach(System.err::println)
+    exitProcess(outcome.exit)
+  }
+
+  private fun exportCli(builder: ProcessBuilder) {
+    cliEnvironment(locateHostLauncher()?.path, builder.environment())?.let {
+      builder.environment()[CLI_ENV] = it
+    }
+  }
+
+  private fun startFailure(choice: ServerBinaryDiscovery.Choice, t: Throwable): Nothing {
+    System.err.println(
+      "could not start ${choice.binary} (from ${choice.source}): " +
+        "${t.message ?: t.javaClass.name}",
+    )
+    System.err.println()
+    System.err.println(ServerBinaryDiscovery.installationHint(ReleasedDistribution.MCP))
+    exitProcess(1)
+  }
+
+  /**
+   * The MCP server binary to run, fetched on first use. Cached copies are refreshed against the
+   * newest release daily, and at once when older than [MINIMUM_MCP_VERSION]: the daily check alone
+   * kept a cached 4.12.0, which has no simulator tools, for up to a day after 4.14.0 was out.
+   */
+  private fun chooseMcp(args: List<String>): ServerBinaryDiscovery.Choice {
     val found = ServerBinaryDiscovery.choose(args, ReleasedDistribution.MCP)
     val choice =
       found
@@ -195,27 +309,7 @@ internal class McpCommand(
       System.err.println(it)
       exitProcess(1)
     }
-    val command = mcpLaunchCommand(choice.binary, args)
-    val exit =
-      try {
-        ProcessBuilder(command)
-          .inheritIO()
-          .also { builder ->
-            cliEnvironment(locateHostLauncher()?.path, builder.environment())?.let {
-              builder.environment()[CLI_ENV] = it
-            }
-          }
-          .runTiedToLauncher()
-      } catch (t: Throwable) {
-        System.err.println(
-          "could not start ${choice.binary} (from ${choice.source}): " +
-            "${t.message ?: t.javaClass.name}",
-        )
-        System.err.println()
-        System.err.println(ServerBinaryDiscovery.installationHint(ReleasedDistribution.MCP))
-        exitProcess(1)
-      }
-    exitProcess(exit)
+    return choice
   }
 
   /**
@@ -1102,6 +1196,8 @@ internal class McpCommand(
         "--codex-config",
         "--opencode-config",
         "--scope",
+        "--input",
+        "--timeout",
       )
 
     private fun parseSubcommand(args: List<String>): Pair<String, List<String>> {

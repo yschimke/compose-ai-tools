@@ -601,6 +601,11 @@ internal object CliFlagValidation {
           "--verbose",
           "-v",
           "--gradle-arg",
+          "--input",
+          "--schema",
+          "--list",
+          "--timeout",
+          "--mcp-binary",
         ),
       "update" to setOf("--dry-run", "--no-modify-path"),
       "provision" to
