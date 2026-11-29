@@ -47,6 +47,23 @@ application {
   applicationDefaultJvmArgs = listOf("--enable-native-access=ALL-UNNAMED")
 }
 
+// `bin/compose-render`, the CLI's name going forward, beside `bin/compose-preview`, kept as an
+// alias
+// for the deprecation window (compose-agent-plugins' docs/product-split.md). Same main class and
+// classpath; the property tells `CliName` which launcher started it, so only the alias prints the
+// deprecation notice.
+val composeRenderStartScripts =
+  tasks.register<CreateStartScripts>("composeRenderStartScripts") {
+    val main = tasks.named<CreateStartScripts>("startScripts")
+    applicationName = "compose-render"
+    mainClass.set(application.mainClass)
+    classpath = files(main.map { it.classpath ?: files() })
+    outputDir = layout.buildDirectory.dir("compose-render-scripts").get().asFile
+    defaultJvmOpts = application.applicationDefaultJvmArgs + "-Dcomposeai.cli.name=compose-render"
+  }
+
+distributions { named("main") { contents { into("bin") { from(composeRenderStartScripts) } } } }
+
 // Don't set `archiveFileName`: the distribution plugin derives the archive's root directory from
 // it, which would leak `.tar.gz` into the extracted folder name.
 tasks.named<Tar>("distTar") {
