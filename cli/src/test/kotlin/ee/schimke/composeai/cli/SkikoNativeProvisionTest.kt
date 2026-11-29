@@ -21,10 +21,13 @@ class SkikoNativeProvisionTest {
   }
 
   @Test
-  fun `platform artifact maps all published hosts`() {
+  fun `platform artifact maps every supported host`() {
     assertEquals("linux-x64", SkikoNativeProvision.platformArtifact("Linux", "amd64"))
     assertEquals("linux-arm64", SkikoNativeProvision.platformArtifact("Linux", "aarch64"))
-    assertEquals("macos-x64", SkikoNativeProvision.platformArtifact("Mac OS X", "x86_64"))
+    // Intel Macs are not supported.
+    assertNull(SkikoNativeProvision.platformArtifact("Mac OS X", "x86_64"))
+    assertTrue(SkikoNativeProvision.isIntelMac("Mac OS X", "x86_64"))
+    assertFalse(SkikoNativeProvision.isIntelMac("Mac OS X", "aarch64"))
     assertEquals("macos-arm64", SkikoNativeProvision.platformArtifact("Darwin", "arm64"))
     assertEquals("windows-x64", SkikoNativeProvision.platformArtifact("Windows 11", "amd64"))
     assertEquals("windows-arm64", SkikoNativeProvision.platformArtifact("Windows", "aarch64"))
@@ -93,14 +96,14 @@ class SkikoNativeProvisionTest {
   @Test
   fun `explicit directory uses matching jar without download`() {
     val configured = File(tmp, "configured")
-    val expected = File(configured, "skiko-awt-runtime-macos-x64-1.0.jar")
-    writeNativeJar(expected, "libskiko-macos-x64.dylib")
+    val expected = File(configured, "skiko-awt-runtime-macos-arm64-1.0.jar")
+    writeNativeJar(expected, "libskiko-macos-arm64.dylib")
     var fetched = false
 
     val result =
       SkikoNativeProvision.ensureAvailable(
         "1.0",
-        "macos-x64",
+        "macos-arm64",
         configured,
         File(tmp, "cache"),
         offline = true,

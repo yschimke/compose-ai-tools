@@ -38,10 +38,8 @@ class SkikoNativePairingTest {
       "macos-arm64",
       SkikoNativePairing.hostRuntimeArtifact("Mac OS X", "aarch64")?.suffix(),
     )
-    assertEquals(
-      "macos-x64",
-      SkikoNativePairing.hostRuntimeArtifact("Mac OS X", "x86_64")?.suffix(),
-    )
+    // Intel Macs are not supported.
+    assertNull(SkikoNativePairing.hostRuntimeArtifact("Mac OS X", "x86_64"))
     assertEquals(
       "windows-x64",
       SkikoNativePairing.hostRuntimeArtifact("Windows 11", "amd64")?.suffix(),

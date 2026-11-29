@@ -129,8 +129,6 @@ internal object ComposePreviewTasks {
     return when {
       os.contains("linux") && (arch == "x86_64" || arch == "amd64") -> "linux-x64"
       os.contains("linux") && (arch == "aarch64" || arch == "arm64") -> "linux-arm64"
-      (os.contains("mac") || os.contains("darwin")) && (arch == "x86_64" || arch == "amd64") ->
-        "macos-x64"
       (os.contains("mac") || os.contains("darwin")) && (arch == "aarch64" || arch == "arm64") ->
         "macos-arm64"
       os.contains("windows") && (arch == "x86_64" || arch == "amd64") -> "windows-x64"
