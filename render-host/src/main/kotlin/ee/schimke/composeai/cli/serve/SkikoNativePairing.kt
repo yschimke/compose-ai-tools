@@ -28,9 +28,9 @@ internal object SkikoNativePairing {
   private const val RUNTIME_PREFIX = "skiko-awt-runtime-"
 
   /**
-   * The `skiko-awt-runtime-<os>-<arch>` artifact for this host, or null where Skiko publishes none.
-   * Targets: `linux-x64`, `linux-arm64`, `macos-x64`, `macos-arm64`, `windows-x64`,
-   * `windows-arm64`.
+   * The `skiko-awt-runtime-<os>-<arch>` artifact for this host, or null where Skiko publishes none
+   * or the host is unsupported. Targets: `linux-x64`, `linux-arm64`, `macos-arm64`, `windows-x64`,
+   * `windows-arm64`; Intel Macs are not supported.
    */
   fun hostRuntimeArtifact(
     osName: String = System.getProperty("os.name").orEmpty(),
@@ -54,6 +54,7 @@ internal object SkikoNativePairing {
         "x64" -> "x64"
         else -> return null
       }
+    if (os == "macos" && arch == "x64") return null
     return "$RUNTIME_PREFIX$os-$arch"
   }
 

@@ -36,14 +36,20 @@ internal object SkikoNativeProvision {
     }
   }
 
+  /** An Intel Mac: not a supported host. */
+  internal fun isIntelMac(osName: String, osArch: String): Boolean {
+    val os = osName.lowercase()
+    val arch = osArch.lowercase()
+    return (os.contains("mac") || os.contains("darwin")) && (arch == "x86_64" || arch == "amd64")
+  }
+
+  /** Skiko's runtime for this host, or null where it is unsupported (Intel Macs included). */
   internal fun platformArtifact(osName: String, osArch: String): String? {
     val os = osName.lowercase()
     val arch = osArch.lowercase()
     return when {
       os.contains("linux") && (arch == "x86_64" || arch == "amd64") -> "linux-x64"
       os.contains("linux") && (arch == "aarch64" || arch == "arm64") -> "linux-arm64"
-      (os.contains("mac") || os.contains("darwin")) && (arch == "x86_64" || arch == "amd64") ->
-        "macos-x64"
       (os.contains("mac") || os.contains("darwin")) && (arch == "aarch64" || arch == "arm64") ->
         "macos-arm64"
       os.contains("windows") && (arch == "x86_64" || arch == "amd64") -> "windows-x64"
@@ -88,8 +94,12 @@ internal object SkikoNativeProvision {
         System.getProperty("os.arch") ?: "",
       )
         ?: error(
-          "Skiko has no CLI native artifact for " +
-            "${System.getProperty("os.name")}/${System.getProperty("os.arch")}.",
+          if (isIntelMac(System.getProperty("os.name") ?: "", System.getProperty("os.arch") ?: ""))
+            "Intel Macs are not supported: compose-preview runs on Apple silicon Macs, Linux and " +
+              "Windows."
+          else
+            "Skiko has no CLI native artifact for " +
+              "${System.getProperty("os.name")}/${System.getProperty("os.arch")}.",
         )
     val version =
       skikoVersion(sidecarJars)

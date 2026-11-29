@@ -340,9 +340,9 @@ of them, and the CLI carries no versions of them.
   compose-ai-tools release (the bootstrap installer, the install action, `/releases/latest`) can
   pick it.
   - [`host-natives.yml`](../.github/workflows/host-natives.yml) builds every recipe on each change:
-    `linux-x86_64` on Ubuntu, and one universal arm64 + x86_64 library on macOS. It verifies each
-    build on its own architecture (Ubuntu, `macos-latest`, `macos-15-intel`) under Robolectric at
-    API 34, 35 and 36, in the standalone `host-natives/verify` build.
+    `linux-x86_64` on Ubuntu, and `macos-arm64` on macOS (Intel Macs are not supported). It verifies
+    each build on its own platform (Ubuntu, `macos-latest`) under Robolectric at API 34, 35 and 36,
+    in the standalone `host-natives/verify` build.
   - On `main`, it publishes **only the recipes whose tag does not exist yet**. An unchanged recipe
     is skipped, never republished.
   - A recipe's `version` changes only when the library's native API or implementation does. A
