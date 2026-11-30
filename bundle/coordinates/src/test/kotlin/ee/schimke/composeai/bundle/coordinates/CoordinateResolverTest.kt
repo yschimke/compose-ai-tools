@@ -11,6 +11,7 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 import kotlin.test.AfterTest
 import kotlin.test.Test
+import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
@@ -306,6 +307,37 @@ class CoordinateResolverTest {
 
     assertNull(r.file)
     assertTrue(r.mismatch)
+  }
+
+  @Test
+  fun `requireVerified keeps searching past a repository serving other bytes`() {
+    val good = byteArrayOf(9, 9, 9, 9)
+    val wrong = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+    wrong.createContext("/") { exchange ->
+      exchange.sendResponseHeaders(200, 3)
+      exchange.responseBody.use { it.write(byteArrayOf(1, 1, 1)) }
+    }
+    wrong.start()
+    try {
+      val right = startRepo(body = good)
+      val resolver =
+        CoordinateResolver(
+          repositoryRoots = listOf(root),
+          warn = { warnings += it },
+          networkEnabled = true,
+          remoteRepositories = listOf("http://127.0.0.1:${wrong.address.port}", right),
+          downloadCacheDir = cacheDir,
+          requireVerified = true,
+        )
+
+      val r = resolver.resolve(maven(sha = sha256(good)))
+
+      assertContentEquals(good, assertNotNull(r.file).readBytes())
+      assertTrue(r.verified)
+      assertFalse(r.mismatch)
+    } finally {
+      wrong.stop(0)
+    }
   }
 
   @Test
