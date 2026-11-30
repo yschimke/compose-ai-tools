@@ -281,6 +281,10 @@ class GuidelinesCommand(args: List<String>, private val review: Boolean = false)
       exitProcess(guidelinesExit(2))
     }
     val handoff = previewsJson != null || rendersDir != null
+    handoffSelectorProblem(handoff, previewRef, exactId, filter, functionSelector)?.let {
+      System.err.println("$command: $it")
+      exitProcess(guidelinesExit(2))
+    }
     if (backend == GuidelinesBackend.AUTO) {
       val key = GuidelineCredentials.openRouter()
       val choice =
@@ -1158,6 +1162,31 @@ internal fun guidelinesExit(legacy: Int, invokedAs: String = CliName.invokedAs()
       GuidelinesCommand.EXIT_WAITING_FOR_REPLIES -> 4
       else -> legacy
     }
+
+/**
+ * Why a preview selector can't be honoured, or null. Handoff mode checks every render under
+ * `--renders-dir` / `--previews-json`: it never ran selection, so a selector there used to be
+ * silently ignored and every render checked, spending model calls on previews nobody asked for.
+ */
+internal fun handoffSelectorProblem(
+  handoff: Boolean,
+  preview: String?,
+  id: String?,
+  filter: String?,
+  function: String?,
+): String? {
+  if (!handoff) return null
+  val given =
+    listOfNotNull(
+      preview?.let { "a preview name" },
+      id?.let { "--id" },
+      filter?.let { "--filter" },
+      function?.let { "--function" },
+    )
+  if (given.isEmpty()) return null
+  return "${given.joinToString(", ")} cannot narrow a handoff run, which checks every render " +
+    "under --renders-dir or --previews-json; pass only the renders to check"
+}
 
 internal fun guidelinesExitCode(incomplete: Boolean, failed: Boolean, buildOk: Boolean): Int =
   when {

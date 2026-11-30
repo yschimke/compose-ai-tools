@@ -110,4 +110,12 @@ class CliSurfaceTest {
     assertEquals(listOf(0, 2, 1, 4), listOf(0, 1, 2, 3).map { guidelinesExit(it, CliName.CURRENT) })
     assertEquals(listOf(0, 1, 2, 3), listOf(0, 1, 2, 3).map { guidelinesExit(it, CliName.LEGACY) })
   }
+
+  @Test
+  fun `a selector is refused in guidelines handoff mode rather than ignored`() {
+    assertEquals(null, handoffSelectorProblem(false, "Home", null, null, null))
+    assertEquals(null, handoffSelectorProblem(true, null, null, null, null))
+    val problem = handoffSelectorProblem(true, "Home", null, "Set", null)!!
+    assertTrue(problem.startsWith("a preview name, --filter cannot narrow a handoff run"), problem)
+  }
 }
