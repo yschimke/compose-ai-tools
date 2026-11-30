@@ -246,6 +246,29 @@ class CliRouterTest {
         listOf("dwf-runtime", "install", "--apk", "r.apk", "--force"),
       ),
     )
+    // Paired project builds and session daemon flags are recognized too.
+    assertEquals(
+      emptyList(),
+      CliFlagValidation.unknownFlags(
+        "android-simulator",
+        listOf(
+          "start",
+          "--session",
+          "pair",
+          "--timeout",
+          "60000",
+          "--window",
+          "--project",
+          ".",
+          "--module",
+          ":androidApp",
+          "--pair-module",
+          ":wearApp",
+          "--firebase-emulator",
+          "auth",
+        ),
+      ),
+    )
   }
 
   @Test
