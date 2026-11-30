@@ -39,6 +39,17 @@ public data class TrustStore(
     globMatch(it.repo, repo) && globMatch(it.branch, branch)
   }
 
+  /**
+   * True when a trusted [repo]@[branch] may run its code only in the render guest
+   * ([TrustedBranch.RUNNER_GUEST]): any matching entry that says so wins over one that does not, so
+   * naming a producer `guest` can only narrow what it is allowed, never widen it.
+   */
+  public fun requiresGuest(repo: String, branch: String): Boolean = branches.any {
+    it.runner == TrustedBranch.RUNNER_GUEST &&
+      globMatch(it.repo, repo) &&
+      globMatch(it.branch, branch)
+  }
+
   /** True when the store trusts a CI provenance [identity] (glob-matched). */
   public fun trustsIdentity(identity: String): Boolean = oidc.any {
     globMatch(it.identity, identity)
@@ -56,6 +67,8 @@ public data class TrustStore(
       prettyPrint = true
       prettyPrintIndent = "  "
       encodeDefaults = true
+      // A null runner (most entries) stays off the page rather than written as "runner": null.
+      explicitNulls = false
     }
 
     /** The empty, fail-closed store — trusts nothing. */
@@ -86,6 +99,8 @@ public data class TrustStore(
       when {
         !REPO_PATTERN_RE.matches(branch.repo) -> "invalid repo pattern '${branch.repo}'"
         !BRANCH_PATTERN_RE.matches(branch.branch) -> "invalid branch pattern '${branch.branch}'"
+        branch.runner != null && branch.runner != TrustedBranch.RUNNER_GUEST ->
+          "unknown runner '${branch.runner}' (only '${TrustedBranch.RUNNER_GUEST}')"
         branch.repo.replace("/", "").all { it == '*' } ->
           "repo pattern '${branch.repo}' matches every repository; name an owner"
         else -> null
@@ -129,8 +144,28 @@ public data class TrustStore(
 @Serializable
 public data class TrustedKey(val keyId: String, val publicKey: String, val name: String? = null)
 
-/** A GitHub branch the server may fetch trusted catalogs from. `branch` defaults to "any". */
-@Serializable public data class TrustedBranch(val repo: String, val branch: String = "*")
+/**
+ * A GitHub branch the server may fetch trusted catalogs from. `branch` defaults to "any".
+ *
+ * [runner] says where its code may run when the server re-renders it live. Null: wherever the
+ * server runs live lanes. [RUNNER_GUEST]: only in the render guest (`render-run`, no network, no
+ * secret); a server without one serves the producer's catalogs baked-only. Use it for producers
+ * whose code nobody here reviews, such as an import registry built from third-party projects.
+ */
+@Serializable
+public data class TrustedBranch(
+  val repo: String,
+  val branch: String = "*",
+  val runner: String? = null,
+) {
+  /** The pre-[runner] constructor, kept for binary compatibility. */
+  @Deprecated("Kept for binary compatibility", level = DeprecationLevel.HIDDEN)
+  public constructor(repo: String, branch: String) : this(repo, branch, null)
+
+  public companion object {
+    public const val RUNNER_GUEST: String = "guest"
+  }
+}
 
 /** A trusted CI workload identity (GitHub OIDC subject / Sigstore identity), glob-matched. */
 @Serializable public data class TrustedIdentity(val identity: String)

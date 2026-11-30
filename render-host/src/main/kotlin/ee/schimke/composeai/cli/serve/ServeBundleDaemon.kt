@@ -81,6 +81,11 @@ public object ServeBundleDaemon {
     extraClasspathDirs: List<File> = emptyList(),
     fileSystem: FileSystem = SystemFileSystem,
     onLog: (String) -> Unit = { System.err.println("[serve bundle] $it") },
+    /**
+     * Runs the daemon in the render guest instead of on this host: its descriptor names
+     * [RemoteRenderRunner.jailCommand]. Null: an ordinary local daemon.
+     */
+    runner: RemoteRenderRunner? = null,
   ): ServeSessionState? {
     destDir.mkdirs()
 
@@ -348,6 +353,9 @@ public object ServeBundleDaemon {
           workingDirectory = destDir.absolutePath,
           manifestPath = previewsJson.absolutePath,
         )
+        .also { builder ->
+          runner?.let { builder.jailCommand = it.jailCommand(destDir, "catalog:$system") }
+        }
         .build()
     val descriptorFile = File(destDir, "daemon-launch.json")
     try {
