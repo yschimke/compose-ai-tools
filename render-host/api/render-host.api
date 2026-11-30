@@ -3158,6 +3158,24 @@ public final class ee/schimke/composeai/cli/serve/RcSwiftServerRenderer {
 	public final fun version ()Ljava/lang/String;
 }
 
+public final class ee/schimke/composeai/cli/serve/RemoteRenderRunner {
+	public fun <init> (Ljava/io/File;Ljava/io/File;Ljava/util/List;)V
+	public synthetic fun <init> (Ljava/io/File;Ljava/io/File;Ljava/util/List;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/io/File;
+	public final fun component2 ()Ljava/io/File;
+	public final fun component3 ()Ljava/util/List;
+	public final fun copy (Ljava/io/File;Ljava/io/File;Ljava/util/List;)Lee/schimke/composeai/cli/serve/RemoteRenderRunner;
+	public static synthetic fun copy$default (Lee/schimke/composeai/cli/serve/RemoteRenderRunner;Ljava/io/File;Ljava/io/File;Ljava/util/List;ILjava/lang/Object;)Lee/schimke/composeai/cli/serve/RemoteRenderRunner;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getLauncher ()Ljava/io/File;
+	public final fun getProvided ()Ljava/util/List;
+	public final fun getSocket ()Ljava/io/File;
+	public fun hashCode ()I
+	public final fun jailCommand (Ljava/io/File;Ljava/lang/String;)Ljava/util/List;
+	public final fun problem ()Ljava/lang/String;
+	public fun toString ()Ljava/lang/String;
+}
+
 public final class ee/schimke/composeai/cli/serve/RenderBreakerSnapshot {
 	public static final field Companion Lee/schimke/composeai/cli/serve/RenderBreakerSnapshot$Companion;
 	public fun <init> (ZZLjava/lang/String;Ljava/lang/Long;Ljava/lang/Double;IJ)V
@@ -3520,8 +3538,10 @@ public final class ee/schimke/composeai/cli/serve/ServeBundleDaemon {
 	public final fun extractKnobSidecars ([BLjava/io/File;Lokio/FileSystem;)V
 	public final fun jarPrecedesDaemonSidecar (Ljava/io/File;)Z
 	public final fun liveSeatWeightForDescriptor (Ljava/io/File;)I
-	public final fun materialize (Ljava/io/File;Ljava/io/File;Ljava/lang/String;ZLjava/util/List;Ljava/util/List;Lokio/FileSystem;Lkotlin/jvm/functions/Function1;)Lee/schimke/composeai/cli/serve/ServeSessionState;
+	public final synthetic fun materialize (Ljava/io/File;Ljava/io/File;Ljava/lang/String;ZLjava/util/List;Ljava/util/List;Lokio/FileSystem;Lkotlin/jvm/functions/Function1;)Lee/schimke/composeai/cli/serve/ServeSessionState;
+	public final fun materialize (Ljava/io/File;Ljava/io/File;Ljava/lang/String;ZLjava/util/List;Ljava/util/List;Lokio/FileSystem;Lkotlin/jvm/functions/Function1;Lee/schimke/composeai/cli/serve/RemoteRenderRunner;)Lee/schimke/composeai/cli/serve/ServeSessionState;
 	public static synthetic fun materialize$default (Lee/schimke/composeai/cli/serve/ServeBundleDaemon;Ljava/io/File;Ljava/io/File;Ljava/lang/String;ZLjava/util/List;Ljava/util/List;Lokio/FileSystem;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lee/schimke/composeai/cli/serve/ServeSessionState;
+	public static synthetic fun materialize$default (Lee/schimke/composeai/cli/serve/ServeBundleDaemon;Ljava/io/File;Ljava/io/File;Ljava/lang/String;ZLjava/util/List;Ljava/util/List;Lokio/FileSystem;Lkotlin/jvm/functions/Function1;Lee/schimke/composeai/cli/serve/RemoteRenderRunner;ILjava/lang/Object;)Lee/schimke/composeai/cli/serve/ServeSessionState;
 	public final fun materializePlaygroundSnippet (Lee/schimke/composeai/cli/serve/PlaygroundTokenStore$PlaygroundSnippet;Lee/schimke/composeai/cli/serve/PlaygroundSandbox;Lokio/FileSystem;Lkotlin/jvm/functions/Function1;)Lee/schimke/composeai/cli/serve/ServeSessionState;
 	public static synthetic fun materializePlaygroundSnippet$default (Lee/schimke/composeai/cli/serve/ServeBundleDaemon;Lee/schimke/composeai/cli/serve/PlaygroundTokenStore$PlaygroundSnippet;Lee/schimke/composeai/cli/serve/PlaygroundSandbox;Lokio/FileSystem;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lee/schimke/composeai/cli/serve/ServeSessionState;
 	public final fun readLaunchDescriptor (Ljava/io/File;)Lee/schimke/composeai/daemon/protocol/DaemonLaunchDescriptor;

@@ -58,6 +58,32 @@ public object ServeBundleDaemon {
   }
 
   /**
+   * The pre-runner [materialize] (and its default-argument bridge), kept for binary compatibility.
+   */
+  @Deprecated("Kept for binary compatibility", level = DeprecationLevel.HIDDEN)
+  public fun materialize(
+    bundleFile: File,
+    destDir: File,
+    system: String,
+    offline: Boolean = false,
+    extraMavenRepos: List<String> = emptyList(),
+    extraClasspathDirs: List<File> = emptyList(),
+    fileSystem: FileSystem = SystemFileSystem,
+    onLog: (String) -> Unit = { System.err.println("[serve bundle] $it") },
+  ): ServeSessionState? =
+    materialize(
+      bundleFile,
+      destDir,
+      system,
+      offline,
+      extraMavenRepos,
+      extraClasspathDirs,
+      fileSystem,
+      onLog,
+      runner = null,
+    )
+
+  /**
    * Extract [bundleFile] into [destDir] and synthesise a [ServeSessionState], or null (logged via
    * [onLog]) on any failure. [offline] forces resolution to skip the network; otherwise
    * [CoordinateResolver]'s own offline defaults apply.
