@@ -158,9 +158,17 @@ public data class TrustedBranch(
   val branch: String = "*",
   val runner: String? = null,
 ) {
-  /** The pre-[runner] constructor, kept for binary compatibility. */
+  /**
+   * The pre-[runner] constructor, kept for binary compatibility. Its default is the primary's, so
+   * Kotlin also keeps the old synthetic default-argument bridge (`TrustedBranch("owner/repo")`).
+   */
   @Deprecated("Kept for binary compatibility", level = DeprecationLevel.HIDDEN)
-  public constructor(repo: String, branch: String) : this(repo, branch, null)
+  public constructor(repo: String, branch: String = "*") : this(repo, branch, null)
+
+  /** The pre-[runner] `copy` (and its `copy$default`), kept for binary compatibility. */
+  @Deprecated("Kept for binary compatibility", level = DeprecationLevel.HIDDEN)
+  public fun copy(repo: String = this.repo, branch: String = this.branch): TrustedBranch =
+    TrustedBranch(repo, branch, runner)
 
   public companion object {
     public const val RUNNER_GUEST: String = "guest"
