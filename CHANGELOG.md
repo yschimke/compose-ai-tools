@@ -1,5 +1,20 @@
 # Changelog
 
+## [2.106.0](https://github.com/yschimke/compose-ai-tools/compare/v2.105.0...v2.106.0) (2026-11-30)
+
+
+### Features
+
+* **cli:** `compose-render render` reports each preview, as `show` does ([#6785](https://github.com/yschimke/compose-ai-tools/issues/6785)) ([3a058d2](https://github.com/yschimke/compose-ai-tools/commit/3a058d2de4b7d3bb06fced0e60b41b9c9e5a1bd2))
+* **cli:** add `compose-render mcp call` for one MCP tool call from the command line ([#6780](https://github.com/yschimke/compose-ai-tools/issues/6780)) ([139acc1](https://github.com/yschimke/compose-ai-tools/commit/139acc11fd7f2768031ed3b73957b0359fda594f))
+* **cli:** route the compose-render command surface, and stop `update --help` from updating ([#6784](https://github.com/yschimke/compose-ai-tools/issues/6784)) ([0a7a9e4](https://github.com/yschimke/compose-ai-tools/commit/0a7a9e4eda08965ddf10750de4f8a80c5920bd7a))
+
+
+### Bug Fixes
+
+* **cli:** recognize --pair-module and session daemon flags for android-simulator ([#6781](https://github.com/yschimke/compose-ai-tools/issues/6781)) ([93f784d](https://github.com/yschimke/compose-ai-tools/commit/93f784d377430466749d4ae8847333ff5d695e51))
+* **deps:** update dependency ee.schimke.composeai:rc-players-bom to v4.1.0 ([#6783](https://github.com/yschimke/compose-ai-tools/issues/6783)) ([738b159](https://github.com/yschimke/compose-ai-tools/commit/738b159272c22f24608adb5fe54c34f18c818bc4))
+
 ## [2.105.0](https://github.com/yschimke/compose-ai-tools/compare/v2.104.0...v2.105.0) (2026-11-29)
 
 
