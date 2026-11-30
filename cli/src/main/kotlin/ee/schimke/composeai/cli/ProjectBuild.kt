@@ -225,10 +225,10 @@ internal fun projectPreviewCommandHelp(
   return """
   $invokedAs $command — $summary
 
-  Usage: $invokedAs $command [--module <:gradle:path> | --target <//bazel:label>] [options]
+  Usage: $invokedAs $command ${if (invokedAs == CliName.CURRENT) "[<preview>] " else ""}[--module <:gradle:path> | --target <//bazel:label>] [options]
 
-  Selection:  --id <exact id> | --function <exact function name> | --filter <substring>
-              | --preview <reference>
+  Selection:  ${if (invokedAs == CliName.CURRENT) "<preview> (--exact: an exact id) | " else ""}--id <exact id> | --function <exact function name>
+              | --filter <substring> | --preview <reference>
   Output:     $output
   Build:      --project <dir>, --build-system gradle|bazel|buck, --config <bazel.json>
 
