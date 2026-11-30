@@ -1,5 +1,22 @@
 # Changelog
 
+## [2.107.0](https://github.com/yschimke/compose-ai-tools/compare/v2.106.0...v2.107.0) (2026-11-30)
+
+
+### Features
+
+* **cli:** compose-render shared options: positional previews, -o, -v/-vv, one exit-code table ([#6789](https://github.com/yschimke/compose-ai-tools/issues/6789)) ([4799630](https://github.com/yschimke/compose-ai-tools/commit/47996306fa27e807b0ce5997888ab8991492d0e1))
+* **render-host:** run live catalog daemons in the render-run guest ([#6795](https://github.com/yschimke/compose-ai-tools/issues/6795)) ([f6d80f3](https://github.com/yschimke/compose-ai-tools/commit/f6d80f35aad0e969819934a30dadf887ef5801ff))
+
+
+### Bug Fixes
+
+* **bundle:** keep searching repositories after a strict mismatch ([#6791](https://github.com/yschimke/compose-ai-tools/issues/6791)) ([6331efa](https://github.com/yschimke/compose-ai-tools/commit/6331efa3d367f28d64168c347e710f6062b1ed34))
+* **bundle:** verify every Maven coordinate a live bundle executes ([#6790](https://github.com/yschimke/compose-ai-tools/issues/6790)) ([92cfb26](https://github.com/yschimke/compose-ai-tools/commit/92cfb26721e5fde85632b331df2392107b66d74c))
+* **deps:** update dependency org.conscrypt:conscrypt-android to v2.10.0 ([#6796](https://github.com/yschimke/compose-ai-tools/issues/6796)) ([0da59aa](https://github.com/yschimke/compose-ai-tools/commit/0da59aaf6154f74f95c414ac57c0b6219467eec9))
+* **render-host:** give render children an allowlisted environment ([#6787](https://github.com/yschimke/compose-ai-tools/issues/6787)) ([f71a8da](https://github.com/yschimke/compose-ai-tools/commit/f71a8da1817b98dbac5ba28ca71f57a6685804b2))
+* **render-host:** no live lane when the render runner is not there ([#6797](https://github.com/yschimke/compose-ai-tools/issues/6797)) ([e38c6fe](https://github.com/yschimke/compose-ai-tools/commit/e38c6fe33867e2b83fd2da30ad82aedb86a68058))
+
 ## [2.106.0](https://github.com/yschimke/compose-ai-tools/compare/v2.105.0...v2.106.0) (2026-11-30)
 
 
