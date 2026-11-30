@@ -277,6 +277,59 @@ class CoordinateResolverTest {
     )
   }
 
+  private fun strictResolver(network: String? = null) =
+    CoordinateResolver(
+      repositoryRoots = listOf(root),
+      warn = { warnings += it },
+      networkEnabled = network != null,
+      remoteRepositories = listOfNotNull(network),
+      downloadCacheDir = cacheDir,
+      requireVerified = true,
+    )
+
+  @Test
+  fun `requireVerified refuses a local hash mismatch`() {
+    writeMavenJar(byteArrayOf(1, 2, 3, 4))
+
+    val r = strictResolver().resolve(maven(sha = "b".repeat(64)))
+
+    assertNull(r.file)
+    assertTrue(r.mismatch)
+    assertTrue(warnings.any { it.startsWith("refusing") }, "$warnings")
+  }
+
+  @Test
+  fun `requireVerified refuses a mismatched download`() {
+    val base = startRepo(body = byteArrayOf(7, 7, 7))
+
+    val r = strictResolver(network = base).resolve(maven(sha = "c".repeat(64)))
+
+    assertNull(r.file)
+    assertTrue(r.mismatch)
+  }
+
+  @Test
+  fun `requireVerified refuses a coordinate with no recorded hash`() {
+    writeMavenJar(byteArrayOf(5, 5, 5))
+
+    val r = strictResolver().resolve(maven(sha = null))
+
+    assertNull(r.file)
+    assertFalse(r.mismatch)
+    assertTrue(warnings.any { it.contains("records no sha256") }, "$warnings")
+  }
+
+  @Test
+  fun `requireVerified still uses matching bytes`() {
+    val bytes = byteArrayOf(1, 2, 3, 4)
+    val jar = writeMavenJar(bytes)
+
+    val r = strictResolver().resolve(maven(sha = sha256(bytes)))
+
+    assertEquals(jar.canonicalFile, r.file?.canonicalFile)
+    assertTrue(r.verified)
+  }
+
   @Test
   fun `prefers a hash-matching candidate over an earlier mismatch`() {
     // A stale Maven-layout copy (wrong bytes) plus a Gradle-cache copy with the bundle's exact

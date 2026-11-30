@@ -152,7 +152,9 @@ public object ServeBundleDaemon {
     }
     val mavenCoords = recordedCoords + listOfNotNull(skikoNativeRepair)
     // (v9) Repositories the bundle's own coordinates resolve from, consulted after the operator's
-    // `--extra-maven-repos`. Recorded `sha256`s still verify the bytes.
+    // `--extra-maven-repos`. They choose where bytes come from, never which bytes: this lane
+    // EXECUTES the jars, so every recorded coordinate must carry a sha256 and resolve to bytes that
+    // match it (requireVerified), whatever repository served them.
     val bundleRepositories = manifest.repositories.filter { it.isNotBlank() }
     if (bundleRepositories.isNotEmpty()) {
       onLog(
@@ -160,21 +162,53 @@ public object ServeBundleDaemon {
           "repository(s) — ${bundleRepositories.joinToString()}",
       )
     }
-    val resolutions =
+    val networkEnabled = if (offline) false else CoordinateResolver.defaultNetworkEnabled()
+    val operatorRepositories =
+      CoordinateResolver.DEFAULT_REMOTE_REPOSITORIES + extraMavenRepos.filter { it.isNotBlank() }
+    val recordedResolutions =
       CoordinateResolver(
           warn = { onLog("catalog $system: $it") },
-          networkEnabled = if (offline) false else CoordinateResolver.defaultNetworkEnabled(),
-          remoteRepositories =
-            CoordinateResolver.DEFAULT_REMOTE_REPOSITORIES +
-              extraMavenRepos.filter { it.isNotBlank() } +
-              bundleRepositories,
+          networkEnabled = networkEnabled,
+          remoteRepositories = operatorRepositories + bundleRepositories,
+          requireVerified = true,
         )
-        .resolveAll(mavenCoords)
+        .resolveAll(recordedCoords)
+    // The Skiko native repair is this server's own choice, not the bundle's, and has no recorded
+    // hash: resolve it from the operator's repositories only, never from one the bundle named.
+    val repairResolutions =
+      skikoNativeRepair
+        ?.let {
+          CoordinateResolver(
+              warn = { onLog("catalog $system: $it") },
+              networkEnabled = networkEnabled,
+              remoteRepositories = operatorRepositories,
+            )
+            .resolveAll(listOf(it))
+        }
+        .orEmpty()
+    val resolutions = recordedResolutions + repairResolutions
+    // A recorded coordinate whose bytes could not be verified fails the live lane: starting the
+    // daemon without it would link against whatever else is on the classpath, and starting it WITH
+    // unverified bytes is the substitution the hash exists to stop. Callers fall back to baked.
+    val refused = recordedResolutions.filter {
+      it.file == null && (it.mismatch || it.coordinate.sha256 == null)
+    }
+    if (refused.isNotEmpty()) {
+      onLog(
+        "catalog $system: live lane refused — ${refused.size} Maven coordinate(s) could not be " +
+          "verified against the bundle's sha256 (" +
+          refused.take(3).joinToString { "${it.coordinate.group}:${it.coordinate.artifact}" } +
+          (if (refused.size > 3) ", …" else "") +
+          "). Serving baked previews.",
+      )
+      return null
+    }
     val resolvedDependencies = resolutions.mapNotNull { resolution ->
       resolution.file?.let { file -> ResolvedBundleDependency(resolution.coordinate, file) }
     }
-    // Unresolved or hash-mismatched coordinates are dropped/used with a warning and the daemon
-    // starts anyway; record the aggregate beside the descriptor so a later linkage trip can name
+    // Unresolved coordinates (a network miss, not a verification failure) are dropped with a
+    // warning and the daemon starts anyway; record the aggregate beside the descriptor so a later
+    // linkage trip can name
     // the cause ([BundleClasspathGaps]).
     BundleClasspathGaps.record(
       destDir = destDir,
