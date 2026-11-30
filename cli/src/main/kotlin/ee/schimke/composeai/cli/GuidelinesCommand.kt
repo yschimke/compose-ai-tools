@@ -263,7 +263,7 @@ class GuidelinesCommand(args: List<String>, private val review: Boolean = false)
         "guidelines: unknown --checker $checkerFlag (expected vision, or the " +
           "experimental jev)",
       )
-      exitProcess(2)
+      exitProcess(guidelinesExit(2))
     }
     if (!reasoningEffortValid) {
       System.err.println(
@@ -271,16 +271,20 @@ class GuidelinesCommand(args: List<String>, private val review: Boolean = false)
           (OpenRouterClient.REASONING_EFFORTS + REASONING_DEFAULT).joinToString() +
           ")",
       )
-      exitProcess(2)
+      exitProcess(guidelinesExit(2))
     }
     val command = if (review) "review" else "guidelines"
     if (backend !in GuidelinesBackend.ALL) {
       System.err.println(
         "$command: unknown --backend $backend (expected ${GuidelinesBackend.ALL.joinToString()})",
       )
-      exitProcess(2)
+      exitProcess(guidelinesExit(2))
     }
     val handoff = previewsJson != null || rendersDir != null
+    handoffSelectorProblem(handoff, previewRef, exactId, filter, functionSelector)?.let {
+      System.err.println("$command: $it")
+      exitProcess(guidelinesExit(2))
+    }
     if (backend == GuidelinesBackend.AUTO) {
       val key = GuidelineCredentials.openRouter()
       val choice =
@@ -303,14 +307,14 @@ class GuidelinesCommand(args: List<String>, private val review: Boolean = false)
         "$command: --checker jev asks OpenRouter's decisions API; it needs " +
           "--backend ${GuidelinesBackend.OPENROUTER}",
       )
-      exitProcess(2)
+      exitProcess(guidelinesExit(2))
     }
     if (prompted && handoff) {
       System.err.println(
         "$command: --backend ${GuidelinesBackend.PROMPT} runs in a Gradle project; handoff mode " +
           "needs a model backend",
       )
-      exitProcess(2)
+      exitProcess(guidelinesExit(2))
     }
     // Read before the run: a handoff run writes its report beside the renders, which may be the
     // very file it is asked to compare with.
@@ -319,7 +323,7 @@ class GuidelinesCommand(args: List<String>, private val review: Boolean = false)
         GuidelinesComparison.load(File(path))
           ?: run {
             System.err.println("guidelines: --compare-with $path is not a guidelines.json report")
-            exitProcess(2)
+            exitProcess(guidelinesExit(2))
           }
     }
     val client: GuidelineModel? =
@@ -330,7 +334,7 @@ class GuidelinesCommand(args: List<String>, private val review: Boolean = false)
         backend == GuidelinesBackend.OPENAI -> openAiClient()
         else -> null
       }
-    if (handoff) exitProcess(runHandoff(client!!))
+    if (handoff) exitProcess(guidelinesExit(runHandoff(client!!)))
 
     val raw =
       renderModules(
@@ -344,7 +348,7 @@ class GuidelinesCommand(args: List<String>, private val review: Boolean = false)
     val manifests = readAllManifests(raw.modules)
     if (manifests.isEmpty()) {
       println("No previews discovered.")
-      exitProcess(if (raw.buildOk) 0 else 2)
+      exitProcess(guidelinesExit(if (raw.buildOk) 0 else 2))
     }
     val results =
       selectRequested(buildResults(manifests, raw.renderedIds)).filter {
@@ -471,15 +475,20 @@ class GuidelinesCommand(args: List<String>, private val review: Boolean = false)
       println(REPORT_JSON.encodeToString(ListSerializer(ModuleGuidelines.serializer()), reports))
     compare(reports)
     if (waiting.isNotEmpty()) printWaiting(waiting)
+    if (
+      !(waiting.isNotEmpty() && !incomplete) &&
+        failOn != null &&
+        failOn !in setOf("warning", "warnings", "info", "none")
+    ) {
+      System.err.println("Unknown --fail-on value: $failOn (expected warning|info|none)")
+      // A usage error: 1 under both names, so it is not remapped.
+      exitProcess(EXIT_UNKNOWN_FAIL_ON)
+    }
     exitProcess(
-      when {
-        waiting.isNotEmpty() && !incomplete -> EXIT_WAITING_FOR_REPLIES
-        failOn != null && failOn !in setOf("warning", "warnings", "info", "none") -> {
-          System.err.println("Unknown --fail-on value: $failOn (expected warning|info|none)")
-          EXIT_UNKNOWN_FAIL_ON
-        }
-        else -> guidelinesExitCode(incomplete, failed, raw.buildOk)
-      },
+      guidelinesExit(
+        if (waiting.isNotEmpty() && !incomplete) EXIT_WAITING_FOR_REPLIES
+        else guidelinesExitCode(incomplete, failed, raw.buildOk),
+      ),
     )
   }
 
@@ -523,7 +532,7 @@ class GuidelinesCommand(args: List<String>, private val review: Boolean = false)
   ) {
     if (!resolved.stored) return
     if (!GuidelinesKeyCommand.confirmTrust(File(resolved.source), project(), envVar)) {
-      exitProcess(2)
+      exitProcess(guidelinesExit(2))
     }
   }
 
@@ -540,21 +549,21 @@ class GuidelinesCommand(args: List<String>, private val review: Boolean = false)
             "guidelines: --backend ${GuidelinesBackend.OPENAI} needs --base-url, the endpoint " +
               "before /chat/completions (https://api.openai.com/v1, http://localhost:11434/v1)",
           )
-          exitProcess(2)
+          exitProcess(guidelinesExit(2))
         }
     if (modelFlag == null) {
       System.err.println(
         "guidelines: --backend ${GuidelinesBackend.OPENAI} needs --model, the endpoint's own " +
           "name for a model that reads pictures",
       )
-      exitProcess(2)
+      exitProcess(guidelinesExit(2))
     }
     val provider = runCatching {
       GuidelineCredentials.endpointProvider(url)
     }
       .getOrElse {
         System.err.println("guidelines: --base-url $url is not an http(s) URL")
-        exitProcess(2)
+        exitProcess(guidelinesExit(2))
       }
     val resolved =
       GuidelineCredentials.resolve(provider, GuidelineCredentials.MODEL_ENV) {
@@ -565,7 +574,7 @@ class GuidelinesCommand(args: List<String>, private val review: Boolean = false)
         "guidelines: no key for $url. Store one with `compose-preview guidelines key set --for " +
           "$url`, or set ${GuidelineCredentials.MODEL_ENV}. It is never read from the command line.",
       )
-      exitProcess(2)
+      exitProcess(guidelinesExit(2))
     }
     resolved?.let { requireTrusted(it, GuidelineCredentials.MODEL_ENV) }
     if (maxCostFlag != null) {
@@ -601,7 +610,7 @@ class GuidelinesCommand(args: List<String>, private val review: Boolean = false)
               "`compose-preview guidelines key set`, or set $KEY_ENV. It is never read from the " +
               "command line.",
           )
-          exitProcess(2)
+          exitProcess(guidelinesExit(2))
         }
     // A stored key is spent only on a project its owner trusted, asked before anything is built.
     requireTrusted(resolved)
@@ -1137,6 +1146,48 @@ internal object GuidelinesReportRenderer {
  * Exit status: an [incomplete] run is 2 (unjudged previews must not pass CI), findings at
  * `--fail-on` are 1, and a failed build with nothing else wrong is 2.
  */
+/**
+ * [legacy], a `guidelines` / `review` exit code, in the table the `compose-render` command line
+ * shares (compose-agent-plugins `docs/product-split.md`): 0 ok, 1 tool or build error, 2 a
+ * `--fail-on` threshold tripped, 3 nothing matched, 4 waiting for input. The legacy codes (1
+ * findings, 2 failed, 3 waiting for replies) stay under `compose-preview` for the deprecation
+ * window, where scripts test for them.
+ */
+internal fun guidelinesExit(legacy: Int, invokedAs: String = CliName.invokedAs()): Int =
+  if (invokedAs != CliName.CURRENT) legacy
+  else
+    when (legacy) {
+      1 -> 2
+      2 -> 1
+      GuidelinesCommand.EXIT_WAITING_FOR_REPLIES -> 4
+      else -> legacy
+    }
+
+/**
+ * Why a preview selector can't be honoured, or null. Handoff mode checks every render under
+ * `--renders-dir` / `--previews-json`: it never ran selection, so a selector there used to be
+ * silently ignored and every render checked, spending model calls on previews nobody asked for.
+ */
+internal fun handoffSelectorProblem(
+  handoff: Boolean,
+  preview: String?,
+  id: String?,
+  filter: String?,
+  function: String?,
+): String? {
+  if (!handoff) return null
+  val given =
+    listOfNotNull(
+      preview?.let { "a preview name" },
+      id?.let { "--id" },
+      filter?.let { "--filter" },
+      function?.let { "--function" },
+    )
+  if (given.isEmpty()) return null
+  return "${given.joinToString(", ")} cannot narrow a handoff run, which checks every render " +
+    "under --renders-dir or --previews-json; pass only the renders to check"
+}
+
 internal fun guidelinesExitCode(incomplete: Boolean, failed: Boolean, buildOk: Boolean): Int =
   when {
     incomplete -> 2

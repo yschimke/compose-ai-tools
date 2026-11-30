@@ -76,12 +76,20 @@ fun main(args: Array<String>) {
 
   when (val route = CliRouter.route(args)) {
     is CliRouter.Route.Run -> {
-      for (flag in CliFlagValidation.unknownFlags(route.command, route.args)) {
+      val args =
+        when (val surface = CliSurface.normalize(route.command, route.args)) {
+          is CliSurface.Result.Args -> surface.args
+          is CliSurface.Result.Error -> {
+            System.err.println("${CliName.CURRENT} ${route.command}: ${surface.message}")
+            exitProcess(1)
+          }
+        }
+      for (flag in CliFlagValidation.unknownFlags(route.command, args)) {
         System.err.println(CliFlagValidation.unknownFlagNote(route.command, flag))
       }
       CliName.warnIfDeprecated(route.command)
       try {
-        COMMANDS.getValue(route.command).invoke(route.args)
+        COMMANDS.getValue(route.command).invoke(args)
       } catch (e: NoCredentialHomeException) {
         // Handled at this one boundary so every consumer of the grant store (not just
         // `AuthCommand`) prints the remedy instead of a stack trace.
@@ -124,9 +132,9 @@ internal val COMPOSE_RENDER_USAGE: String =
   Usage: compose-render <command> [options]
 
   Commands:
-    render                                Render previews to PNG (--preview <ref>, -o <path>)
+    render  [<preview>]                   Render and report each preview; -o <path> writes one
     list    [previews|devices|resources]  What can be rendered, and on what
-    check   a11y|guidelines               Accessibility (ATF) or design-guideline findings
+    check   a11y|guidelines [<preview>]   Accessibility (ATF) or design-guideline findings
     diff                                  Semantic diff between two renders
     doctor                                Check Java, Gradle and the project before editing them
     bundle  pack|inspect|extract|render|verify
@@ -142,8 +150,12 @@ internal val COMPOSE_RENDER_USAGE: String =
     compose-render mcp call --list
     compose-render mcp call render_matrix --input args.json
 
-  Common options: --module <m>, --preview <ref>, --json, --output <path>, -v. Each command's
-  --help lists its own. Older command names still work; `help --all` lists every one.
+  <preview> is an id, Class.function, function name or substring (--exact: an exact id;
+  --filter <substring> selects several). Common options: --module <m>, --json, -o <path>,
+  -v (progress) / -vv (full Gradle output). Exit codes: 0 ok, 1 tool or build error, 2 a render
+  failed or a --fail-on threshold tripped, 3 nothing matched, 4 waiting for input.
+  Each command's --help lists its own options. Older command names still work; `help --all`
+  lists every one.
   """
     .trimIndent()
 
