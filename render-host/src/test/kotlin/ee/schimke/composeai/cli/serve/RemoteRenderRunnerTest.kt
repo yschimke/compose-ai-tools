@@ -44,6 +44,30 @@ class RemoteRenderRunnerTest {
     )
   }
 
+  @Test
+  fun `a runner that is not installed gives no live lane, not a local daemon`() {
+    val root = java.nio.file.Files.createTempDirectory("render-run-missing").toFile()
+    val bundle = File(root, "catalog.bundle").apply { writeBytes(byteArrayOf(0x50, 0x4b, 5, 6)) }
+    val logs = mutableListOf<String>()
+    val state =
+      ServeBundleDaemon.materialize(
+        bundle,
+        File(root, "dest"),
+        "imported",
+        onLog = { logs += it },
+        runner =
+          RemoteRenderRunner(
+            launcher = File(root, "render-run/bin/render-run"),
+            socket = File(root, "run.sock"),
+          ),
+      )
+    assertEquals(null, state)
+    assertTrue(logs.single().contains("not executable"), logs.toString())
+    // Refused before anything was extracted.
+    assertTrue(!File(root, "dest").exists())
+    root.deleteRecursively()
+  }
+
   /**
    * A packed desktop bundle rendered live through a real `render-run serve`: bubblewrap, no
    * network, the work directory mirrored back. Opt-in, since it needs the runner running:
