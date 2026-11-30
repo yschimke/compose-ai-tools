@@ -95,11 +95,14 @@ internal fun previewCommandFor(
   invokedAs: String = CliName.invokedAs(),
 ): String {
   if (command != "render" || invokedAs != CliName.CURRENT) return command
+  // Any --format but png stays with `render`, which writes svg and rejects the rest; `show` would
+  // ignore the flag and quietly render PNGs.
+  val format = args.flagValue("--format")?.trim()?.lowercase()
   val writesFile =
     args.any { it == "--output" || it.startsWith("--output=") } ||
       "--bundle" in args ||
       "--embed-deps" in args ||
-      args.flagValue("--format")?.trim()?.lowercase() == "svg"
+      (format != null && format != "png")
   return if (writesFile) "render" else "show"
 }
 

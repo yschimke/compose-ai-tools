@@ -29,6 +29,9 @@ class RenderReportTest {
         arrayOf("--bundle", "--embed-deps"),
         arrayOf("--format", "svg"),
         arrayOf("--format=SVG"),
+        // An unsupported format must reach `render`, which rejects it.
+        arrayOf("--format", "jpeg"),
+        arrayOf("--format=svgg"),
       )) {
       assertEquals("render", under(CliName.CURRENT, *args), args.joinToString(" "))
     }
