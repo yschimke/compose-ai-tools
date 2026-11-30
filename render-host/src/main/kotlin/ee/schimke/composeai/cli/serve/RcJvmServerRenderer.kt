@@ -166,7 +166,9 @@ public object RcJvmServerRenderer {
       }
 
       val process =
-        ProcessBuilder(command).redirectErrorStream(true).start().also { it.outputStream.close() }
+        ProcessBuilder(command).renderChild().redirectErrorStream(true).start().also {
+          it.outputStream.close()
+        }
       // Drain output concurrently with the timed wait; a hung native render never reaches EOF, so a
       // blocking read would never time out. Mirrors BundleRenderer.runRenderProcess.
       val log = StringBuilder()

@@ -38,6 +38,8 @@ dependencies {
   api(libs.composeai.data.preview.overrides.core)
 
   implementation(libs.composeai.common.io)
+  // `ChildEnvironment`: render children get the same env allowlist the catalog daemons do.
+  implementation(libs.composeai.daemon.client)
   implementation(project(":common-image-crop"))
   // `DwfSimulatorConnection.command` takes and returns kotlinx.serialization `JsonObject` /
   // `JsonElement`.

@@ -207,7 +207,9 @@ public object RcSwiftServerRenderer {
         if (seedsFile != null) addAll(listOf("--seeds", seedsFile.absolutePath))
       }
       val process =
-        ProcessBuilder(command).redirectErrorStream(true).start().also { it.outputStream.close() }
+        ProcessBuilder(command).renderChild().redirectErrorStream(true).start().also {
+          it.outputStream.close()
+        }
       val log = StringBuilder()
       val drain = Thread {
         process.inputStream.bufferedReader().forEachLine { log.appendLine(it) }
