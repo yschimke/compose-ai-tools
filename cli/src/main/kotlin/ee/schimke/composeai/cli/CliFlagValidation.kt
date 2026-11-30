@@ -329,6 +329,9 @@ internal object CliFlagValidation {
             "--embed-deps",
             "--format",
             "--maven-install",
+            // `compose-render render` reports as `show` does (see `previewCommandFor`).
+            "--json",
+            "--images",
           ),
       "render-matrix" to
         commandBase +
