@@ -150,7 +150,7 @@ private fun printUsage(full: Boolean = false) {
       list             List discovered previews
       show-resources   Render Android XML resource previews (vector / adaptive-icon / …)
       doctor           Verify Java 17 + Compose/AGP environment before editing Gradle files
-      mcp              MCP server lifecycle for agents: serve | install | doctor
+      mcp              MCP server lifecycle for agents: serve | call | install | doctor
       android-simulator
                        Run an APK in Robolectric's simulator: no emulator, no device
       version          Print the installed bundle version and exit
@@ -320,7 +320,7 @@ private fun printFullUsage() {
                        per-branch capture branch through the project remote (works in hosted
                        sessions with no `gh`/token). `--mechanism` forces gist|branch.
       bundle           Pack selected previews + minimal classpath into a portable PNG+ZIP polyglot
-      mcp              MCP server lifecycle: serve | install | doctor (see `mcp help`)
+      mcp              MCP server lifecycle: serve | call | install | doctor (see `mcp help`)
       update           Re-run the bootstrap installer to pull the latest release
                        (--no-modify-path leaves shell startup files alone)
       provision        Fetch everything a render downloads on first use (render daemons, Skiko

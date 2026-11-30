@@ -78,6 +78,7 @@ internal object CliFlags {
       // a.png b.png -o out.png` reads the output path as an operand.
       "-o",
       "--timeout",
+      "--input",
       "--plugin-version",
       "--fail-on",
       "--desc",
