@@ -12,7 +12,13 @@ import kotlin.system.exitProcess
  * forwarded so `install.sh` leaves shell startup files alone.
  */
 class UpdateCommand(private val args: List<String>) {
+
   fun run() {
+    // Before anything else: `--help` used to fall through to a real update.
+    if ("--help" in args || "-h" in args) {
+      println(USAGE)
+      return
+    }
     val dryRun = "--dry-run" in args
     // Positional version arg, if present (anything not starting with `--`).
     val targetVersion = args.firstOrNull { !it.startsWith("--") }
@@ -46,6 +52,16 @@ class UpdateCommand(private val args: List<String>) {
   }
 
   companion object {
+    private val USAGE: String =
+      """
+      ${CliName.invokedAs()} ${if (CliName.invokedAs() == CliName.CURRENT) "self-update" else "update"} [VERSION] [--dry-run] [--no-modify-path]
+
+      Re-runs the installer for the latest release (or VERSION), replacing this command.
+        --dry-run          Print the installer command instead of running it
+        --no-modify-path   Leave shell startup files alone
+      """
+        .trimIndent()
+
     /**
      * Drop cached MCP servers older than the newest release so the next `mcp serve` fetches it.
      * Returns the line to print, or null. A `COMPOSE_PREVIEW_MCP_VERSION` pin, or an unresolvable

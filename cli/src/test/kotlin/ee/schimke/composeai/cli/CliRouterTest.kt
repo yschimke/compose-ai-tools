@@ -322,4 +322,58 @@ class CliRouterTest {
     val grouped = CliRouter.GROUPS.values.flatten().toSet()
     assertEquals(grouped, ungrouped, "commands missing from a group (or grouped but undispatched)")
   }
+
+  @Test
+  fun `the compose-render surface verbs route to the existing commands`() {
+    fun r(vararg args: String) = CliRouter.route(arrayOf(*args))
+    assertEquals(CliRouter.Route.Run("a11y", listOf("--json")), r("check", "a11y", "--json"))
+    assertEquals(
+      CliRouter.Route.Run("guidelines", listOf("--module", ":app")),
+      r("check", "--module", ":app", "guidelines"),
+    )
+    assertEquals(CliRouter.Route.GroupUsage("check", isError = false), r("check"))
+    assertEquals(CliRouter.Route.GroupUsage("check", isError = true), r("check", "render"))
+
+    assertEquals(CliRouter.Route.Run("list", listOf("--json")), r("list", "previews", "--json"))
+    assertEquals(CliRouter.Route.Run("list", listOf("--json")), r("list", "--json"))
+    assertEquals(CliRouter.Route.Run("devices", emptyList()), r("list", "devices"))
+    assertEquals(
+      CliRouter.Route.Run("show-resources", listOf("--module", ":app")),
+      r("list", "--module", ":app", "resources"),
+    )
+
+    assertEquals(CliRouter.Route.Run("diff-semantics", listOf("a", "b")), r("diff", "a", "b"))
+    assertEquals(CliRouter.Route.Run("update", listOf("--dry-run")), r("self-update", "--dry-run"))
+
+    assertEquals(CliRouter.Route.Run("share-preview", listOf("out.png")), r("share", "out.png"))
+    // A share group command still wins, and `share` alone still lists the group.
+    assertEquals(CliRouter.Route.Run("serve", emptyList()), r("share", "serve"))
+    assertEquals(CliRouter.Route.GroupUsage("share", isError = false), r("share"))
+  }
+
+  @Test
+  fun `the surface verbs collide with no command`() {
+    val verbs = CliRouter.SURFACE_GROUPS.keys + CliRouter.SURFACE_RENAMES.keys
+    assertTrue((verbs intersect CliRouter.KNOWN_FLAT).isEmpty())
+    assertTrue((verbs intersect CliRouter.GROUP_NAMES).isEmpty())
+    assertTrue(CliRouter.SURFACE_RENAMES.values.all { it in CliRouter.KNOWN_FLAT })
+    assertTrue(CliRouter.LIST_KINDS.values.all { it in CliRouter.KNOWN_FLAT })
+  }
+
+  @Test
+  fun `the compose-render help names only commands that route`() {
+    val commands =
+      COMPOSE_RENDER_USAGE.lineSequence()
+        .dropWhile { it.trim() != "Commands:" }
+        .drop(1)
+        .takeWhile { it.isNotBlank() }
+        // A command line is indented by two; a wrapped description by more.
+        .filter { it.startsWith("  ") && !it.startsWith("   ") }
+        .map { it.trim().substringBefore(' ') }
+        .toList()
+    assertEquals(11, commands.size, commands.toString())
+    for (command in commands) {
+      assertTrue(CliRouter.route(arrayOf(command, "--help")) !is CliRouter.Route.Unknown, command)
+    }
+  }
 }

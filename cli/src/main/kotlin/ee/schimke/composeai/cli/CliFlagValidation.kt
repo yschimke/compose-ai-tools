@@ -615,7 +615,7 @@ internal object CliFlagValidation {
           "--timeout",
           "--mcp-binary",
         ),
-      "update" to setOf("--dry-run", "--no-modify-path"),
+      "update" to setOf("--dry-run", "--no-modify-path", "--help", "-h"),
       "provision" to
         setOf(
           "--desktop",

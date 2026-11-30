@@ -112,18 +112,55 @@ fun main(args: Array<String>) {
 }
 
 /**
+ * `compose-render`'s short help: the simplified surface only (compose-agent-plugins
+ * `docs/product-split.md`, "The `compose-render` command line"). The older command names still run
+ * and are listed under `help --all`; anything more complex is an MCP tool, reached from the command
+ * line with `mcp call`.
+ */
+internal val COMPOSE_RENDER_USAGE: String =
+  """
+  compose-render — render Compose @Previews to PNG outside Android Studio
+
+  Usage: compose-render <command> [options]
+
+  Commands:
+    render                                Render previews to PNG (--preview <ref>, -o <path>)
+    list    [previews|devices|resources]  What can be rendered, and on what
+    check   a11y|guidelines               Accessibility (ATF) or design-guideline findings
+    diff                                  Semantic diff between two renders
+    doctor                                Check Java, Gradle and the project before editing them
+    bundle  pack|inspect|extract|render|verify
+                                          Self-contained preview bundles
+    rc      compile|dump|header           Remote Compose documents
+    share   [<path>…]                     Share renders as a gist or capture branch
+    setup   provision|pin|init-script|bazel|buck
+                                          Install and wire up the render toolchain
+    mcp     serve|call|install|doctor     The MCP server; `mcp call <tool>` runs any MCP tool once
+    self-update                           Update this command
+
+  Anything more complex (render matrices, recordings, data products, history) is an MCP tool:
+    compose-render mcp call --list
+    compose-render mcp call render_matrix --input args.json
+
+  Common options: --module <m>, --preview <ref>, --json, --output <path>, -v. Each command's
+  --help lists its own. Older command names still work; `help --all` lists every one.
+  """
+    .trimIndent()
+
+/**
  * Print a single group's command listing (`compose-preview <group>` with no/unknown subcommand).
  */
 private fun printGroupUsage(group: String) {
   val subs = CliRouter.subcommandsOf(group)
+  val name = CliName.invokedAs()
   println(
     """
-    compose-preview $group — ${subs.joinToString(", ")}
+    $name $group — ${subs.joinToString(", ")}
 
-    Usage: compose-preview $group <command> [options]
-           (each is also callable directly, e.g. `compose-preview ${subs.firstOrNull() ?: ""}`)
+    Usage: $name $group <command> [options]
+           (each is also callable directly, e.g. `$name ${subs.firstOrNull() ?: ""}`)
 
-    Run `compose-preview help --all` for the full command + flag reference.
+    Run `$name help --all` for the full command + flag reference.
     """
       .trimIndent(),
   )
@@ -135,6 +172,10 @@ private fun printGroupUsage(group: String) {
 private fun printUsage(full: Boolean = false) {
   if (full) {
     printFullUsage()
+    return
+  }
+  if (CliName.invokedAs() == CliName.CURRENT) {
+    println(COMPOSE_RENDER_USAGE)
     return
   }
   println(

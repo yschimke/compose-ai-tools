@@ -58,6 +58,24 @@ internal object CliRouter {
         listOf("update", "provision", "dwf-runtime", "init-script", "pin", "auth", "bazel", "buck"),
     )
 
+  /**
+   * The `compose-render` surface's verbs that are not commands of their own (compose-agent-plugins
+   * `docs/product-split.md`, "The `compose-render` command line"). Each routes to an existing
+   * command, which keeps its name too, so nothing written against the old names breaks:
+   * - `check a11y|guidelines` is a group;
+   * - `list previews|devices|resources` routes by its first word (bare `list` is `list previews`);
+   * - `share <path>…` is `share-preview` unless the word after it is a `share` group command;
+   * - `diff` is `diff-semantics` and `self-update` is `update`.
+   */
+  val SURFACE_GROUPS: Map<String, List<String>> =
+    linkedMapOf("check" to listOf("a11y", "guidelines"))
+
+  val SURFACE_RENAMES: Map<String, String> =
+    mapOf("diff" to "diff-semantics", "self-update" to "update")
+
+  val LIST_KINDS: Map<String, String> =
+    mapOf("previews" to "list", "devices" to "devices", "resources" to "show-resources")
+
   /** Pseudo-commands that aren't backed by a `Command` class but are valid flat verbs. */
   val META: List<String> = listOf("version", "help")
 
@@ -66,7 +84,7 @@ internal object CliRouter {
   /** Every command reachable by flat name (core + grouped + meta). */
   val KNOWN_FLAT: Set<String> = (CORE + GROUPS.values.flatten() + META).toSet()
 
-  fun subcommandsOf(group: String): List<String> = GROUPS[group].orEmpty()
+  fun subcommandsOf(group: String): List<String> = GROUPS[group] ?: SURFACE_GROUPS[group].orEmpty()
 
   /** The group a flat command belongs to, or `null` for core/meta commands. */
   fun groupOf(command: String): String? = GROUPS.entries.firstOrNull { command in it.value }?.key
@@ -91,8 +109,10 @@ internal object CliRouter {
     data class Unknown(val command: String) : Route
   }
 
+  private val SURFACE_VERBS: Set<String> = SURFACE_GROUPS.keys + SURFACE_RENAMES.keys
+
   fun route(args: Array<String>): Route {
-    val commandIndex = findCommandIndex(args, KNOWN_FLAT + GROUP_NAMES)
+    val commandIndex = findCommandIndex(args, KNOWN_FLAT + GROUP_NAMES + SURFACE_VERBS)
     if (commandIndex < 0) {
       return if ("--help" in args || "-h" in args) Route.TopUsage(full = "--all" in args)
       else Route.NoCommand
@@ -101,10 +121,27 @@ internal object CliRouter {
     val command = args[commandIndex]
     val rest = args.toMutableList().apply { removeAt(commandIndex) }
 
-    if (command in GROUP_NAMES) {
-      val subIndex = findCommandIndex(rest.toTypedArray(), subcommandsOf(command).toSet())
+    SURFACE_RENAMES[command]?.let {
+      return Route.Run(it, rest)
+    }
+    if (command == "list") {
+      val kindIndex = CliFlags.findCommandIndex(rest.toTypedArray())
+      val target = rest.getOrNull(kindIndex)?.let(LIST_KINDS::get)
+      if (target != null) {
+        return Route.Run(target, rest.toMutableList().apply { removeAt(kindIndex) })
+      }
+    }
+    if (command == "share") {
+      val subIndex = CliFlags.findCommandIndex(rest.toTypedArray())
+      val sub = rest.getOrNull(subIndex)
+      if (sub != null && sub !in subcommandsOf("share")) return Route.Run("share-preview", rest)
+    }
+
+    val groupSubs = SURFACE_GROUPS[command] ?: GROUPS[command]
+    if (groupSubs != null) {
+      val subIndex = findCommandIndex(rest.toTypedArray(), groupSubs.toSet())
       val sub = if (subIndex >= 0) rest[subIndex] else null
-      if (sub != null && sub in subcommandsOf(command)) {
+      if (sub != null && sub in groupSubs) {
         val subArgs = rest.toMutableList().apply { removeAt(subIndex) }
         return Route.Run(sub, subArgs)
       }
