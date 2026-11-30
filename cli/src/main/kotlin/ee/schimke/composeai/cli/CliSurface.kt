@@ -45,7 +45,10 @@ internal object CliSurface {
       val arg = args[index]
       when {
         arg == "--" -> {
-          out += args.subList(index, args.size)
+          // Everything after `--` is an operand: a preview name on the preview commands (so a name
+          // may start with `-`), passed through as it is everywhere else.
+          val rest = args.subList(index + 1, args.size)
+          if (preview) previews += rest else out += args.subList(index, args.size)
           break
         }
         preview && arg == "--exact" -> exact = true

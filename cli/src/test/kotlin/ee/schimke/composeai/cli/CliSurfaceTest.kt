@@ -118,4 +118,13 @@ class CliSurfaceTest {
     val problem = handoffSelectorProblem(true, "Home", null, "Set", null)!!
     assertTrue(problem.startsWith("a preview name, --filter cannot narrow a handoff run"), problem)
   }
+
+  @Test
+  fun `after -- every word is a preview name on the preview commands`() {
+    assertEquals(listOf("--json", "--preview", "Home"), render("render", "--json", "--", "Home"))
+    assertEquals(listOf("--id", "-odd-id"), render("render", "--exact", "--", "-odd-id"))
+    assertTrue("--filter" in error("render", "--", "A", "B"))
+    // Other commands pass `--` and what follows through untouched.
+    assertEquals(listOf("--", "-x"), render("bundle", "--", "-x"))
+  }
 }
