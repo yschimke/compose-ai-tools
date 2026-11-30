@@ -27,9 +27,12 @@ import okio.openZip
  * Maven layout under a per-sha256 bucket so two builds of one `-SNAPSHOT` never overwrite each
  * other.
  *
- * A v4 `sha256` mismatch is a loud warning, not an error: an almost-compatible jar beats no
- * preview. Nothing here throws on a miss; it warns and returns null. Transient failures (429, 5xx,
- * dropped connections) are retried with backoff, and the warning names what the network answered.
+ * By default a v4 `sha256` mismatch is a loud warning, not an error: an almost-compatible jar beats
+ * no preview. With [requireVerified] (the server's live lane, which EXECUTES the jars) a mismatch
+ * or a coordinate with no recorded hash resolves to no file instead, so a repository a bundle names
+ * cannot substitute bytes: the hash pins them. Nothing here throws on a miss; it warns and returns
+ * null. Transient failures (429, 5xx, dropped connections) are retried with backoff, and the
+ * warning names what the network answered.
  */
 public class CoordinateResolver(
   private val repositoryRoots: List<File> = defaultRepositoryRoots(),
@@ -38,7 +41,31 @@ public class CoordinateResolver(
   private val remoteRepositories: List<String> = DEFAULT_REMOTE_REPOSITORIES,
   private val downloadCacheDir: File = defaultDownloadCacheDir(),
   private val fileSystem: FileSystem = SystemFileSystem,
+  /**
+   * Use only bytes whose sha256 matches the coordinate's recorded hash. A coordinate without one,
+   * or whose only copies mismatch, resolves to `file = null` (a mismatch also sets `mismatch`).
+   */
+  private val requireVerified: Boolean = false,
 ) {
+
+  /** The pre-[requireVerified] constructor, kept for binary compatibility. */
+  @Deprecated("Kept for binary compatibility", level = DeprecationLevel.HIDDEN)
+  public constructor(
+    repositoryRoots: List<File>,
+    warn: (String) -> Unit,
+    networkEnabled: Boolean,
+    remoteRepositories: List<String>,
+    downloadCacheDir: File,
+    fileSystem: FileSystem,
+  ) : this(
+    repositoryRoots,
+    warn,
+    networkEnabled,
+    remoteRepositories,
+    downloadCacheDir,
+    fileSystem,
+    requireVerified = false,
+  )
 
   /** How a retry waits; replaced in tests. */
   internal var sleeper: (Long) -> Unit = { Thread.sleep(it) }
@@ -70,6 +97,12 @@ public class CoordinateResolver(
         ?.let {
           return Resolution(coord, file = it, verified = true, mismatch = false)
         }
+    } else if (requireVerified) {
+      warn(
+        "refusing ${coord.group}:${coord.artifact}:${coord.version}: the bundle records no sha256 " +
+          "for it, and this resolver only uses verified bytes.",
+      )
+      return Resolution(coord, file = null, verified = false, mismatch = false)
     } else if (candidates.isNotEmpty()) {
       // No hash to disambiguate with — first local candidate, unverifiable.
       return Resolution(coord, file = candidates.first(), verified = false, mismatch = false)
@@ -89,6 +122,13 @@ public class CoordinateResolver(
             downloaded = true,
           )
         }
+        if (requireVerified) {
+          warn(
+            "refusing ${coord.group}:${coord.artifact}:${coord.version}: the downloaded copy " +
+              "(${sha256Hex(fetched)}) does not match the bundle's $expected.",
+          )
+          return Resolution(coord, file = null, verified = false, mismatch = true)
+        }
         // Mismatched download: warn but keep it.
         warn(
           "hash mismatch for ${coord.group}:${coord.artifact}:${coord.version} — downloaded copy " +
@@ -105,6 +145,13 @@ public class CoordinateResolver(
     }
 
     // Nothing usable from the network. Fall back to a local mismatch if we have one, else give up.
+    if (candidates.isNotEmpty() && requireVerified) {
+      warn(
+        "refusing ${coord.group}:${coord.artifact}:${coord.version}: no local or remote copy " +
+          "matches the bundle's $expected.",
+      )
+      return Resolution(coord, file = null, verified = false, mismatch = true)
+    }
     if (candidates.isNotEmpty()) {
       val fallback = candidates.first()
       warn(
