@@ -277,7 +277,7 @@ public class RcJvmWorkerPool(
     private val bornAtMillis: Long,
     private val lane: String,
   ) {
-    private val process = ProcessBuilder(command).redirectErrorStream(false).start()
+    private val process = ProcessBuilder(command).renderChild().redirectErrorStream(false).start()
     private val toWorker = DataOutputStream(process.outputStream.buffered())
     private val fromWorker = DataInputStream(process.inputStream.buffered())
     private val stderrTail = ArrayDeque<String>()

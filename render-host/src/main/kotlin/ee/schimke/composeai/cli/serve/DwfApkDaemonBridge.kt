@@ -678,6 +678,7 @@ internal object DwfApkDaemonBridge : DwfApkSessionBridge {
           tmpJar.absolutePath,
           env.androidJar.absolutePath,
         )
+        .renderChild()
         .redirectErrorStream(true)
         .start()
     val output = proc.inputStream.bufferedReader().readText()
@@ -920,7 +921,7 @@ internal object DwfApkDaemonBridge : DwfApkSessionBridge {
   }
 
   private fun runTool(vararg cmd: String) {
-    val proc = ProcessBuilder(*cmd).redirectErrorStream(true).start()
+    val proc = ProcessBuilder(*cmd).renderChild().redirectErrorStream(true).start()
     val out = proc.inputStream.bufferedReader().readText()
     val ok = proc.waitFor(60, TimeUnit.SECONDS)
     if (!ok || proc.exitValue() != 0) {
@@ -1230,7 +1231,8 @@ internal object DwfApkDaemonBridge : DwfApkSessionBridge {
           add(env.runtimeApk.absolutePath)
           add(runtimeClasses.absolutePath)
         }
-        val proc = ProcessBuilder(cmd).redirectError(ProcessBuilder.Redirect.PIPE).start()
+        val proc =
+          ProcessBuilder(cmd).renderChild().redirectError(ProcessBuilder.Redirect.PIPE).start()
         val daemon = attach(env.runtimeApk, proc)
         // Wait for initial `watchface status` round-trip so we know the sandbox is ready.
         try {
