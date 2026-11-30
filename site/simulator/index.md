@@ -289,19 +289,19 @@ What doesn't, or not yet:
 
 | Area | Gap |
 | --- | --- |
-| Native code | Android `.so` files don't load. The exceptions are libraries with a host build in [`host-natives`][host-natives]: graphics-path, sqlite-bundled, Ink, zstd-jni, JNA, libsignal and Filament. |
-| GPU | No `TextureView`, video, camera or GL. `SurfaceView` works, for software and hardware canvases. |
+| Native code | Android `.so` files don't load. The exceptions are libraries with a host build in [`host-natives`][host-natives]: graphics-path, sqlite-bundled, Ink, zstd-jni, JNA, libsignal, Filament and Rive. |
+| GPU | No video or camera, and Java's own `GLES20` calls do nothing. `TextureView` and `SurfaceView` work for software and hardware canvases, and GL from a library with a host build (Filament, Rive) renders through the host's EGL. |
 | Play services | Not run: its common clients (sign-in, Block Store, Restore Credentials, location, Maps, billing and more) are simulated in its place, and an API without one reports `API_UNAVAILABLE`. A Sign in with Google token is signed by nobody, so only the Firebase Auth emulator accepts it. |
-| Processes and tasks | One process and one task. No recents or task switching, and `am kill` / `force-stop` / `pm clear` are only partial. |
+| Processes and tasks | One task. Each `android:process` an app declares runs in a JVM of its own, but activities stay in the default process. No recents or task switching, and `am kill` / `force-stop` / `pm clear` are only partial. |
 | Permissions | No dialog on screen: the agent answers in its place. Groups are approximated, and the activity isn't paused while a request waits. |
 | Notifications | No notification history, per-channel settings, conversation or bubble sections, Do Not Disturb, sounds or vibration. Quick settings are four fixed tiles, not the app's own `TileService`s. |
 | Home screen | Only the app's own widgets and shortcuts: one package. No wallpaper picker, keyguard or search widgets, or dragging a widget between cells. Network-backed widgets show their placeholder where the sandbox blocks the host. |
 | Lock screen | A screen lock can be set (`--screen-lock`, or `biometric` `secure`), but there is no pattern or password to enter, no fingerprint unlock, and no lock screen widgets or shortcuts. |
 | Backup | Auto backup's rules are applied, but a key/value `BackupAgent` isn't run, and a backup is taken when asked, not on a schedule. |
 | Background work | No Doze, App Standby buckets or battery optimisation. Downloads have no notification. |
-| Packaging | Split APKs and App Bundles must be merged into one APK first. Protected APKs are out, and hot reload and the Data Layer need a debug (non-R8) build. |
+| Packaging | Split APKs (`.apks`, `.apkm`, `.xapk`) are merged into one, but a feature module's manifest isn't, so its components aren't declared. An `.aab` needs `bundletool build-apks` first. Encrypted `.apkm` and protected APKs are out, and hot reload needs a debug (non-R8) build. |
 | Fidelity | Robolectric's native graphics, not a device GPU: close, but not pixel-identical. Stack traces say `Unknown Source` for app frames. |
-| SDK levels | One of Robolectric's supported levels (`--sdk`, default 35), fetched on first use. |
+| SDK levels | One of Robolectric's supported levels (`--sdk`, default 36), fetched on first use. |
 
 The full list, with the reasons, is under
 [Constraints][constraints] in the reference. Open gaps are tracked as
