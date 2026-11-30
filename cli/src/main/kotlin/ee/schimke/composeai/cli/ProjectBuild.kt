@@ -82,10 +82,35 @@ internal fun detectBazelRoot(start: File): File? {
   return buildFileRoot
 }
 
-internal fun runProjectPreviewCommand(command: String, args: List<String>) {
+/**
+ * `compose-render render` is `show` and `render` in one: without `--output`, `--bundle`,
+ * `--embed-deps` or `--format svg` it renders and reports each preview's id, path, sha256 and
+ * `changed` (with `--json` and `--changed-only`), as `show` does; with one of them it renders and
+ * writes the file, as `render` always has. `compose-preview render` keeps its old behaviour for the
+ * deprecation window (compose-agent-plugins `docs/product-split.md`).
+ */
+internal fun previewCommandFor(
+  command: String,
+  args: List<String>,
+  invokedAs: String = CliName.invokedAs(),
+): String {
+  if (command != "render" || invokedAs != CliName.CURRENT) return command
+  // Any --format but png stays with `render`, which writes svg and rejects the rest; `show` would
+  // ignore the flag and quietly render PNGs.
+  val format = args.flagValue("--format")?.trim()?.lowercase()
+  val writesFile =
+    args.any { it == "--output" || it.startsWith("--output=") } ||
+      "--bundle" in args ||
+      "--embed-deps" in args ||
+      (format != null && format != "png")
+  return if (writesFile) "render" else "show"
+}
+
+internal fun runProjectPreviewCommand(requested: String, args: List<String>) {
+  val command = previewCommandFor(requested, args)
   // Before routing: on a configured Bazel workspace, routing would build the default target.
   if ("--help" in args || "-h" in args) {
-    println(projectPreviewCommandHelp(command))
+    println(projectPreviewCommandHelp(requested))
     return
   }
   val route =
@@ -177,25 +202,39 @@ internal fun selectBazelBuildCommand(
 }
 
 /** `compose-preview list|render|show --help` (#6115). */
-internal fun projectPreviewCommandHelp(command: String): String =
-  """
-  compose-preview $command — ${
-    when (command) {
-      "list" -> "list the previews a Gradle module or Bazel/Buck target declares"
-      "render" -> "render previews to PNG"
+internal fun projectPreviewCommandHelp(
+  command: String,
+  invokedAs: String = CliName.invokedAs(),
+): String {
+  val unified = command == "render" && invokedAs == CliName.CURRENT
+  val summary =
+    when {
+      command == "list" -> "list the previews a Gradle module or Bazel/Buck target declares"
+      unified -> "render previews and report each one's id, PNG path, sha256 and changed flag"
+      command == "render" -> "render previews to PNG"
       else -> "render previews and show where their PNGs are"
     }
-  }
+  val output =
+    when {
+      unified ->
+        "--json, --changed-only, --images\n" +
+          "              --output <file.png | dir/>, --format svg, --bundle: write files instead"
+      command == "render" -> "--json, --output <file.png | dir/>"
+      else -> "--json"
+    }
+  return """
+  $invokedAs $command — $summary
 
-  Usage: compose-preview $command [--module <:gradle:path> | --target <//bazel:label>] [options]
+  Usage: $invokedAs $command [--module <:gradle:path> | --target <//bazel:label>] [options]
 
   Selection:  --id <exact id> | --function <exact function name> | --filter <substring>
               | --preview <reference>
-  Output:     --json${if (command == "render") ", --output <file.png | dir/>" else ""}
+  Output:     $output
   Build:      --project <dir>, --build-system gradle|bazel|buck, --config <bazel.json>
 
   Gradle projects run the Gradle plugin; Bazel and Buck workspaces run the same driver as
-  `compose-preview bazel $command` (see `compose-preview bazel --help`).
-  Run `compose-preview help --all` for every option.
+  `$invokedAs bazel $command` (see `$invokedAs bazel --help`).
+  Run `$invokedAs help --all` for every option.
   """
     .trimIndent()
+}
