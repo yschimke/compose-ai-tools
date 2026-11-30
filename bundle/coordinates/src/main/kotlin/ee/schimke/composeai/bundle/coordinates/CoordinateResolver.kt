@@ -48,15 +48,19 @@ public class CoordinateResolver(
   private val requireVerified: Boolean = false,
 ) {
 
-  /** The pre-[requireVerified] constructor, kept for binary compatibility. */
+  /**
+   * The pre-[requireVerified] constructor, kept for binary compatibility. Its defaults are the
+   * primary constructor's so Kotlin also keeps the old synthetic default-argument bridge
+   * (`…FileSystem, int, DefaultConstructorMarker`) that callers omitting arguments compiled to.
+   */
   @Deprecated("Kept for binary compatibility", level = DeprecationLevel.HIDDEN)
   public constructor(
-    repositoryRoots: List<File>,
-    warn: (String) -> Unit,
-    networkEnabled: Boolean,
-    remoteRepositories: List<String>,
-    downloadCacheDir: File,
-    fileSystem: FileSystem,
+    repositoryRoots: List<File> = defaultRepositoryRoots(),
+    warn: (String) -> Unit = { System.err.println("compose-preview: $it") },
+    networkEnabled: Boolean = defaultNetworkEnabled(),
+    remoteRepositories: List<String> = DEFAULT_REMOTE_REPOSITORIES,
+    downloadCacheDir: File = defaultDownloadCacheDir(),
+    fileSystem: FileSystem = SystemFileSystem,
   ) : this(
     repositoryRoots,
     warn,
@@ -111,7 +115,35 @@ public class CoordinateResolver(
     // Nothing local matched: try the network before settling.
     val fetchFailures = mutableListOf<FetchFailure>()
     if (networkEnabled) {
-      val fetched = download(coord, fetchFailures)
+      // Strict: a repository serving other bytes is skipped, not the end of the search; a later
+      // repository may hold the recorded build (two builds of one -SNAPSHOT, say).
+      var rejectedDownload = false
+      val accept: (File) -> Boolean =
+        if (requireVerified && expected != null) {
+          { file ->
+            sha256Hex(file).equals(expected, ignoreCase = true).also {
+              if (!it) {
+                rejectedDownload = true
+                warn(
+                  "skipping a copy of ${coord.group}:${coord.artifact}:${coord.version} " +
+                    "(${sha256Hex(file)}) that does not match the bundle's $expected",
+                )
+              }
+            }
+          }
+        } else {
+          { true }
+        }
+      val fetched = download(coord, fetchFailures, accept)
+      if (fetched == null && rejectedDownload) {
+        if (candidates.isEmpty()) {
+          warn(
+            "refusing ${coord.group}:${coord.artifact}:${coord.version}: no repository serves " +
+              "bytes matching the bundle's $expected.",
+          )
+          return Resolution(coord, file = null, verified = false, mismatch = true)
+        }
+      }
       if (fetched != null) {
         if (expected == null || sha256Hex(fetched).equals(expected, ignoreCase = true)) {
           return Resolution(
@@ -260,6 +292,7 @@ public class CoordinateResolver(
   private fun download(
     coord: BundleReader.ClasspathEntry.Maven,
     failures: MutableList<FetchFailure>,
+    accept: (File) -> Boolean = { true },
   ): File? {
     val versionDir = "${coord.group.replace('.', '/')}/${coord.artifact}/${coord.version}"
     // Bucketed by the expected sha256 (a per-content partition, not a claim about the file): every
@@ -271,7 +304,14 @@ public class CoordinateResolver(
       for (base in remoteRepositories) {
         val remoteName = remoteFileName(base, coord, versionDir, fileName)
         val url = base.trimEnd('/') + "/" + versionDir + "/" + remoteName
-        val failure = fetchTo(url, dest) ?: return materialize(dest)
+        val failure = fetchTo(url, dest)
+        if (failure == null) {
+          val materialized = materialize(dest)
+          if (materialized == null || accept(materialized)) return materialized
+          // Rejected bytes must not stay in the cache to be found locally next time.
+          dest.delete()
+          continue
+        }
         failures += failure
       }
     }
