@@ -113,6 +113,13 @@ public object ServeBundleDaemon {
      */
     runner: RemoteRenderRunner? = null,
   ): ServeSessionState? {
+    // A runner that is configured but not there (render-run not installed, the guest not running)
+    // is refused here, before anything is extracted: the caller serves baked previews. It never
+    // falls back to a local daemon, which is what a producer trusted only in the guest forbids.
+    runner?.problem()?.let {
+      onLog("catalog $system: no live lane: $it")
+      return null
+    }
     destDir.mkdirs()
 
     val manifest =
