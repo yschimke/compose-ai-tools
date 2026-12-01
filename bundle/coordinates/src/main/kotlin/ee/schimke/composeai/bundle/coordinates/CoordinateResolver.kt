@@ -143,7 +143,7 @@ public class CoordinateResolver(
       val servedOtherBytes =
         rejectedDownload || (fetched != null && !sha256Hex(fetched).equals(expected, true))
       if (expected != null && servedOtherBytes) {
-        downloadClassified(coord, expected)?.let {
+        (downloadClassified(coord, expected) ?: downloadModuleVariant(coord, expected))?.let {
           return Resolution(coord, file = it, verified = true, mismatch = false, downloaded = true)
         }
       }
@@ -261,11 +261,25 @@ public class CoordinateResolver(
                 "${coord.artifact}-${coord.version}-$classifier.$extension",
               )
             }
-            .filter { sha256Hex(it).equals(expected, ignoreCase = true) }
+            .filter { file ->
+              materializeAll(file).any { sha256Hex(it).equals(expected, ignoreCase = true) }
+            }
+        // A Gradle module variant [downloadModuleVariant] cached (guava's `-android` jar), same
+        // rule: a candidate only when its bytes match.
+        found +=
+          fileSystem
+            .listOrNull(File(mavenVersionDir, "$expected/variant").path.toPath())
+            .orEmpty()
+            .map { it.toFile() }
+            // An AAR variant (moko's `-debug.aar`) is verified through the jars it carries.
+            .filter { file ->
+              isRegularFile(file) &&
+                materializeAll(file).any { sha256Hex(it).equals(expected, ignoreCase = true) }
+            }
       }
     }
     // The bundle's sha256 for an `.aar` is of its extracted `classes.jar`.
-    return found.mapNotNull { materialize(it) }
+    return found.flatMap { materializeAll(it) }
   }
 
   /**
@@ -336,7 +350,12 @@ public class CoordinateResolver(
         val url = base.trimEnd('/') + "/" + versionDir + "/" + remoteName
         val failure = fetchTo(url, dest)
         if (failure == null) {
-          val materialized = materialize(dest)
+          // Every jar an AAR carries, `classes.jar` first: a bundle records each under the AAR's
+          // coordinate, so the one whose bytes match the recorded hash is the one asked for.
+          val jars = materializeAll(dest)
+          val expected = coord.sha256
+          val matching = expected?.let { e -> jars.firstOrNull { sha256Hex(it).equals(e, true) } }
+          val materialized = matching ?: jars.firstOrNull()
           if (materialized == null || accept(materialized)) return materialized
           // Rejected bytes must not stay in the cache to be found locally next time.
           dest.delete()
@@ -404,6 +423,87 @@ public class CoordinateResolver(
    * Extract an `.aar`'s `classes.jar` to the cache and return it; other files pass through. Null
    * for a resource-only `.aar` or an extraction error.
    */
+  /**
+   * [materialize]'s `classes.jar`, then every jar an AAR carries under `libs/` (emoji2's
+   * `libs/repackaged.jar`), each extracted beside it and keyed on the AAR's content. A bundle
+   * records each of those jars under the AAR's own coordinate, with that jar's hash. A plain jar is
+   * itself.
+   */
+  private fun materializeAll(file: File): List<File> {
+    val classes = materialize(file)
+    if (!file.name.endsWith(".aar", ignoreCase = true)) return listOfNotNull(classes)
+    val libs =
+      try {
+        val aar = fileSystem.openZip(file.path.toPath())
+        val libsDir = "libs".toPath()
+        if (!aar.exists(libsDir)) emptyList()
+        else
+          aar
+            .list(libsDir)
+            .filter { it.name.endsWith(".jar") }
+            .sortedBy { it.name }
+            .mapNotNull { entry ->
+              val dest = File(downloadCacheDir, "extracted/${sha256Hex(file)}/libs/${entry.name}")
+              val destPath = dest.path.toPath()
+              if ((fileSystem.metadataOrNull(destPath)?.size ?: 0L) == 0L) {
+                dest.parentFile?.mkdirs()
+                aar.source(entry).use { source ->
+                  fileSystem.sink(destPath).buffer().use { it.writeAll(source) }
+                }
+              }
+              dest.takeIf { (fileSystem.metadataOrNull(destPath)?.size ?: 0L) > 0L }
+            }
+      } catch (_: Exception) {
+        emptyList()
+      }
+    return listOfNotNull(classes) + libs
+  }
+
+  /**
+   * The file one of [coord]'s Gradle module metadata variants names whose bytes hash to [expected],
+   * or null. Guava's `33.2.1-jre` sends Android consumers to
+   * `../33.2.1-android/guava-33.2.1-android.jar`, so a bundle built for Android records that jar's
+   * hash under the `-jre` coordinate. Only the `files[].url` of the version's own `.module` are
+   * tried (no `available-at` hop), and only bytes matching the hash are taken.
+   */
+  private fun downloadModuleVariant(
+    coord: BundleReader.ClasspathEntry.Maven,
+    expected: String,
+  ): File? {
+    if (isSnapshot(coord.version)) return null
+    val versionDir = "${coord.group.replace('.', '/')}/${coord.artifact}/${coord.version}"
+    val cacheRel = "$versionDir/$expected"
+    val moduleFile = File(downloadCacheDir, "$cacheRel/${coord.artifact}-${coord.version}.module")
+    val module =
+      remoteRepositories.firstNotNullOfOrNull { base ->
+        val url = "${base.trimEnd('/')}/$versionDir/${coord.artifact}-${coord.version}.module"
+        if (fetchTo(url, moduleFile) == null) runCatching { moduleFile.readText() }.getOrNull()
+        else null
+      } ?: return null
+    val extension = coord.type.ifBlank { "jar" }
+    val candidates =
+      moduleVariantFileUrls(module)
+        .filter { it.endsWith(".$extension") || it.endsWith(".jar") }
+        .mapNotNull { normalizeRelative(versionDir, it) }
+        .distinct()
+    for (path in candidates) {
+      val dest = File(downloadCacheDir, "$cacheRel/variant/${path.substringAfterLast('/')}")
+      for (base in remoteRepositories) {
+        if (fetchTo("${base.trimEnd('/')}/$path", dest) != null) continue
+        val match = materializeAll(dest).firstOrNull { sha256Hex(it).equals(expected, true) }
+        if (match != null) {
+          warn(
+            "resolved ${coord.group}:${coord.artifact}:${coord.version} as $path, the Gradle " +
+              "module variant matching the bundle's sha256",
+          )
+          return match
+        }
+        dest.delete()
+      }
+    }
+    return null
+  }
+
   private fun materialize(file: File): File? {
     if (!file.name.endsWith(".aar", ignoreCase = true)) return file
     // Keyed on content, never path: snapshot AARs share a literal path, and a path-keyed
@@ -604,6 +704,34 @@ public class CoordinateResolver(
         "windows-x86_64",
         "natives-windows",
       )
+
+    /** Every `files[].url` a Gradle module metadata document names, in document order. */
+    internal fun moduleVariantFileUrls(moduleJson: String): List<String> =
+      MODULE_FILES_BLOCK.findAll(moduleJson)
+        .flatMap { block -> MODULE_URL.findAll(block.groupValues[1]).map { it.groupValues[1] } }
+        .toList()
+
+    /**
+     * [relative], a url relative to [versionDir] (`../33.2.1-android/x.jar`), as a repository path,
+     * or null if it escapes the repository or is absolute.
+     */
+    internal fun normalizeRelative(versionDir: String, relative: String): String? {
+      if (relative.contains("://") || relative.startsWith("/")) return null
+      val parts = versionDir.split('/').toMutableList()
+      for (segment in relative.split('/')) {
+        when (segment) {
+          "",
+          "." -> Unit
+          ".." -> if (parts.isEmpty()) return null else parts.removeAt(parts.lastIndex)
+          else -> parts += segment
+        }
+      }
+      return parts.joinToString("/").takeIf { it.isNotEmpty() }
+    }
+
+    private val MODULE_FILES_BLOCK =
+      Regex(""""files"\s*:\s*\[(.*?)\]""", RegexOption.DOT_MATCHES_ALL)
+    private val MODULE_URL = Regex(""""url"\s*:\s*"([^"]+)"""")
 
     private val NON_BINARY_CLASSIFIERS =
       listOf("-sources", "-javadoc", "-samples", "-tests", "-test-fixtures")

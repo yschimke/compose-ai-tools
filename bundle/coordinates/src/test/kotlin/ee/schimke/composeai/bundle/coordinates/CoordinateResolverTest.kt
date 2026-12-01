@@ -389,6 +389,136 @@ class CoordinateResolverTest {
   }
 
   @Test
+  fun `a jar an aar carries in libs resolves under the aar's coordinate`() {
+    // emoji2: the bundle records both classes.jar and libs/repackaged.jar under one coordinate.
+    val classes = byteArrayOf(1, 1, 1)
+    val repackaged = byteArrayOf(2, 2, 2, 2)
+    val aar = java.io.ByteArrayOutputStream()
+    java.util.zip.ZipOutputStream(aar).use { zip ->
+      zip.putNextEntry(java.util.zip.ZipEntry("classes.jar"))
+      zip.write(classes)
+      zip.closeEntry()
+      zip.putNextEntry(java.util.zip.ZipEntry("libs/repackaged.jar"))
+      zip.write(repackaged)
+      zip.closeEntry()
+    }
+    val base = startRepo(body = aar.toByteArray())
+    val coord = { sha: String ->
+      BundleReader.ClasspathEntry.Maven("androidx.emoji2", "emoji2", "1.4.0", "aar", sha)
+    }
+
+    val lib = strictResolver(network = base).resolve(coord(sha256(repackaged)))
+    val main = strictResolver(network = base).resolve(coord(sha256(classes)))
+
+    assertContentEquals(repackaged, assertNotNull(lib.file).readBytes())
+    assertTrue(lib.verified)
+    assertContentEquals(classes, assertNotNull(main.file).readBytes())
+    assertTrue(main.verified)
+  }
+
+  @Test
+  fun `a gradle module variant matching the recorded hash is resolved and cached`() {
+    // guava 33.2.1-jre: the Android variant is ../33.2.1-android/guava-33.2.1-android.jar.
+    val android = byteArrayOf(3, 3, 3)
+    val module =
+      """
+      {"variants":[
+        {"name":"jreRuntimeElements","files":[{"name":"guava-33.2.1-jre.jar","url":"guava-33.2.1-jre.jar"}]},
+        {"name":"androidRuntimeElements","files":[{"name":"guava-33.2.1-android.jar","url":"../33.2.1-android/guava-33.2.1-android.jar"}]}
+      ]}
+      """
+        .trimIndent()
+    val s = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+    s.createContext("/") { exchange ->
+      val path = exchange.requestURI.path
+      val body =
+        when (path) {
+          "/com/google/guava/guava/33.2.1-jre/guava-33.2.1-jre.jar" -> byteArrayOf(9)
+          "/com/google/guava/guava/33.2.1-jre/guava-33.2.1-jre.module" -> module.toByteArray()
+          "/com/google/guava/guava/33.2.1-android/guava-33.2.1-android.jar" -> android
+          else -> null
+        }
+      exchange.sendResponseHeaders(if (body == null) 404 else 200, body?.size?.toLong() ?: -1L)
+      exchange.responseBody.use { if (body != null) it.write(body) }
+    }
+    s.start()
+    server = s
+    val coord =
+      BundleReader.ClasspathEntry.Maven(
+        "com.google.guava",
+        "guava",
+        "33.2.1-jre",
+        "jar",
+        sha256(android),
+      )
+
+    val r = strictResolver(network = "http://127.0.0.1:${s.address.port}").resolve(coord)
+
+    assertContentEquals(android, assertNotNull(r.file).readBytes())
+    assertTrue(r.verified)
+    // Found again offline.
+    val offline = strictResolver().resolve(coord)
+    assertContentEquals(android, assertNotNull(offline.file).readBytes())
+  }
+
+  @Test
+  fun `an aar module variant is resolved through its classes jar and found again offline`() {
+    // moko permissions-android 0.20.1: a debug build resolves the `-debug.aar` variant, so the
+    // bundle records that AAR's classes.jar hash under the plain coordinate.
+    fun aarOf(classes: ByteArray) =
+      ByteArrayOutputStream()
+        .also { out ->
+          ZipOutputStream(out).use { zip ->
+            zip.putNextEntry(ZipEntry("classes.jar"))
+            zip.write(classes)
+            zip.closeEntry()
+          }
+        }
+        .toByteArray()
+    val debugClasses = byteArrayOf(5, 5, 5)
+    val module =
+      """{"variants":[{"files":[{"url":"m-1.0.aar"}]},{"files":[{"url":"m-1.0-debug.aar"}]}]}"""
+    val s = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+    s.createContext("/") { exchange ->
+      val body =
+        when (exchange.requestURI.path) {
+          "/g/m/1.0/m-1.0.aar" -> aarOf(byteArrayOf(1))
+          "/g/m/1.0/m-1.0.module" -> module.toByteArray()
+          "/g/m/1.0/m-1.0-debug.aar" -> aarOf(debugClasses)
+          else -> null
+        }
+      exchange.sendResponseHeaders(if (body == null) 404 else 200, body?.size?.toLong() ?: -1L)
+      exchange.responseBody.use { if (body != null) it.write(body) }
+    }
+    s.start()
+    server = s
+    val coord = BundleReader.ClasspathEntry.Maven("g", "m", "1.0", "aar", sha256(debugClasses))
+
+    val r = strictResolver(network = "http://127.0.0.1:${s.address.port}").resolve(coord)
+    assertContentEquals(debugClasses, assertNotNull(r.file).readBytes())
+    assertTrue(r.verified)
+
+    val offline = strictResolver().resolve(coord)
+    assertContentEquals(debugClasses, assertNotNull(offline.file).readBytes())
+  }
+
+  @Test
+  fun `module variant urls are read and kept inside the repository`() {
+    assertEquals(
+      listOf("a.jar", "../2-android/b.jar"),
+      CoordinateResolver.moduleVariantFileUrls(
+        """{"variants":[{"files":[{"url":"a.jar"}]},{"available-at":{"url":"../x.module"}},{"files":[{"url":"../2-android/b.jar"}]}]}""",
+      ),
+    )
+    assertEquals(
+      "g/a/2-android/b.jar",
+      CoordinateResolver.normalizeRelative("g/a/2", "../2-android/b.jar"),
+    )
+    assertNull(CoordinateResolver.normalizeRelative("g/a/2", "../../../../etc/passwd"))
+    assertNull(CoordinateResolver.normalizeRelative("g/a/2", "https://evil/x.jar"))
+  }
+
+  @Test
   fun `no platform variant matching the recorded hash is still a refusal`() {
     val base = startRepo(body = byteArrayOf(7, 7, 7))
 
