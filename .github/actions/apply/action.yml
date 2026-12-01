@@ -1229,15 +1229,23 @@ runs:
           # When additional pipelines (resources, a11y, notifications) will run
           # after compose in the same job, push PR renders and post the compose
           # diff comment immediately so reviewers do not wait for them.
+          # Note: Bash ignores `set -e` inside a subshell on the left side of
+          # `||`, so every fallible step below propagates errors explicitly (#6737).
           (
-            set -euo pipefail
+            set -uo pipefail
             if [ -d _pr_renders ] && [ -f _pr_renders/_push_branch ]; then
               export MSG=$(cat _pr_renders/_push_msg)
               export TARGET_BRANCH=$(cat _pr_renders/_push_branch)
               export SKIP_IF_UNCHANGED=$(cat _pr_renders/_skip_if_unchanged)
               export SHA_OUTPUT_FILE="$GITHUB_WORKSPACE/_head_sha"
               rm -f _pr_renders/_push_msg _pr_renders/_push_branch _pr_renders/_skip_if_unchanged
-              (cd _pr_renders && bash "$ACTION_PATH/lib/push-branch.sh")
+              if ! (cd _pr_renders && bash "$ACTION_PATH/lib/push-branch.sh"); then
+                # Restore metadata so the post-pipeline push step can retry.
+                printf '%s' "$MSG" > _pr_renders/_push_msg
+                printf '%s' "$TARGET_BRANCH" > _pr_renders/_push_branch
+                printf '%s' "$SKIP_IF_UNCHANGED" > _pr_renders/_skip_if_unchanged
+                exit 1
+              fi
             fi
             if [ ! -s _previews.json ] || [ ! -d _baselines ]; then
               exit 0
@@ -1279,7 +1287,7 @@ runs:
               "${RERUN_ARGS[@]}" \
               "${SKEW_ARGS[@]}" \
               "${FIGMA_ARGS[@]}" \
-              > _comment_body.md
+              > _comment_body.md || exit 1
 
             if [ -s _comment_body.md ]; then
               MARKER="<!-- preview-diff -->"
@@ -1287,14 +1295,14 @@ runs:
                 "repos/${COMMENT_REPO}/issues/${PR_NUMBER}/comments" \
                 --paginate \
                 --jq ".[] | select(.body | startswith(\"${MARKER}\")) | .id" \
-                | head -1)
+                | head -1) || exit 1
               if grep -qF "No visual changes detected." _comment_body.md \
                  && [ "$COMMENT_ON_EMPTY_DIFF" != "true" ] \
                  && [ -z "$EXISTING_ID" ]; then
                 echo "No preview diff and no existing comment — skipping."
               else
                 REPO="$COMMENT_REPO" MARKER="$MARKER" BODY_FILE="_comment_body.md" \
-                  bash "$ACTION_PATH/lib/post-comment.sh"
+                  bash "$ACTION_PATH/lib/post-comment.sh" || exit 1
               fi
               touch "$GITHUB_WORKSPACE/_compose_comment_posted"
             fi
