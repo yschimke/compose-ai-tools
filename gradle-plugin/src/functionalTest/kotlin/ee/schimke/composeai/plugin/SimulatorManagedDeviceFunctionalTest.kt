@@ -257,6 +257,69 @@ class SimulatorManagedDeviceFunctionalTest {
     assertThat(testModuleDryRun.output).contains(":testmod:simulatorDebugAndroidTest SKIPPED")
   }
 
+  @Test
+  fun `kmp android library with withDeviceTestBuilder configures cleanly`() {
+    val androidSdkDir = System.getProperty("ee.schimke.composeai.functionalTest.androidSdkDir", "")
+    assumeTrue(
+      "Android SDK not found (pass -PandroidSdkDir or set ANDROID_HOME)",
+      androidSdkDir.isNotBlank() && File(androidSdkDir).isDirectory,
+    )
+    val projectDir = tempDir.root
+    File(projectDir, "local.properties").writeText("sdk.dir=${androidSdkDir.replace("\\", "/")}\n")
+    File(projectDir, "settings.gradle.kts")
+      .writeText(
+        """
+        pluginManagement {
+            repositories {
+                google()
+                mavenCentral()
+                gradlePluginPortal()
+            }
+        }
+        dependencyResolutionManagement {
+            repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+            repositories {
+                google()
+                mavenCentral()
+            }
+        }
+        rootProject.name = "kmp-gmd-regression"
+        include(":shared")
+        """
+          .trimIndent(),
+      )
+    val sharedDir = File(projectDir, "shared").apply { mkdirs() }
+    File(sharedDir, "build.gradle.kts")
+      .writeText(
+        """
+        plugins {
+            id("org.jetbrains.kotlin.multiplatform")
+            id("com.android.kotlin.multiplatform.library")
+            id("ee.schimke.composeai.preview")
+        }
+        kotlin {
+            androidLibrary {
+                namespace = "ee.schimke.test.kmp"
+                compileSdk = 36
+                minSdk = 26
+                withDeviceTestBuilder { sourceSetTreeName = "test" }
+                    .configure { instrumentationRunner = "androidx.test.runner.AndroidJUnitRunner" }
+            }
+        }
+        """
+          .trimIndent(),
+      )
+
+    val result =
+      GradleRunner.create()
+        .withProjectDir(projectDir)
+        .withArguments(":shared:help", "--stacktrace")
+        .withPluginClasspath(androidPluginClasspath())
+        .build()
+
+    assertThat(result.output).contains("BUILD SUCCESSFUL")
+  }
+
   private fun androidPluginClasspath(): List<File> {
     val metadata = java.util.Properties()
     javaClass.classLoader.getResourceAsStream("plugin-under-test-metadata.properties")!!.use {
