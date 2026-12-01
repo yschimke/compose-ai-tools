@@ -349,7 +349,7 @@ coil2 = "2.7.0"
 # reader is no longer a writer-only exemption in scripts/daemon-launch-schema-allowlist.json.
 # 3.40.0 carries a catalog's new-design `device` on the authored policy and the published
 # `statusSemantics.newDesign`.
-composeai-contracts = "3.47.0"
+composeai-contracts = "3.48.0"
 
 # The render daemons, the three renderers, the preview annotations and data API, and the data
 # extractors — the 70 modules yschimke/compose-preview-daemon publishes since its 3.0.0 (this
@@ -493,7 +493,7 @@ composeai-contracts = "3.47.0"
 # ahead of the class directory, and the first copy wins.
 # 3.27.7 puts the class directory first on the warm compiler's class path
 # (compose-preview-daemon#471).
-composeai-preview-daemon = "3.29.1"
+composeai-preview-daemon = "3.30.0"
 
 # compose-preview-server is NOT pinned here, and deliberately carries no version ref at all.
 #

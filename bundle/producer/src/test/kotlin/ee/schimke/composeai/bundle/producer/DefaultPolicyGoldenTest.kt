@@ -44,7 +44,7 @@ class DefaultPolicyGoldenTest {
 
   companion object {
     const val PRE_POLICY_BUNDLE_SHA: String =
-      "2d7fd2809feb64c3d8a7f80bd9e214d3460de2102c6ce5c14c7862764495358c"
+      "96967e147fe1109b3644b476050125e0d11e23043d68bb3db05802b6b8930510"
     const val PRE_POLICY_DECISIONS: String =
       """[{"builtSha256":"dd6aa92b6b6b5b8163510d1ebe257a34ee3ececd2e341011c641b5f2338ebff2","coordinate":"org.jetbrains.compose.ui:ui:1.0","jar":"processed_ui.jar","method":"closest-lockfile-artifact","publishedSha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},{"builtSha256":"7ddc2db403f1539b81c67b393b896f2248deff684b98cc3acf524130f4e9d7c9","coordinate":"org.jetbrains.kotlin:kotlin-stdlib:2.0.0","jar":"kotlin-stdlib-2.0.0.jar","method":"lockfile-name","publishedSha256":"7ddc2db403f1539b81c67b393b896f2248deff684b98cc3acf524130f4e9d7c9"},{"builtSha256":"6a908b6f647f34021084a062588f936dd3bcf86a3eb7eff60bac1bbe75788352","coordinate":"com.example:lib:3.1","jar":"vendored.jar","method":"pom-properties","publishedSha256":null},{"builtSha256":"cd72318631c64312aa2bb12258d42f18baf0b7babe6d91c0c1f671a1c7a138a0","coordinate":null,"jar":"ui-android.jar","method":"unidentified-embedded","publishedSha256":null},{"builtSha256":"d38aa301ff938f4247170fd77e6963581f3c6db93f12c2a1a7591021e5153ced","coordinate":null,"jar":"runtime.jar","method":"unidentified-embedded","publishedSha256":null}]"""
   }
