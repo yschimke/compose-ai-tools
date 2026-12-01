@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.107.1](https://github.com/yschimke/compose-ai-tools/compare/v2.107.0...v2.107.1) (2026-12-01)
+
+
+### Bug Fixes
+
+* **deps:** update dependency com.github.luben:zstd-jni to v1.5.7-29 ([#6798](https://github.com/yschimke/compose-ai-tools/issues/6798)) ([f3d85c7](https://github.com/yschimke/compose-ai-tools/commit/f3d85c7b25a9637962b9c680c389968e7fe6ffb0))
+
 ## [2.107.0](https://github.com/yschimke/compose-ai-tools/compare/v2.106.0...v2.107.0) (2026-11-30)
 
 
