@@ -13,6 +13,9 @@ plugins {
 
 android {
   namespace = "ee.schimke.composeai.preview.glance"
+  // composeai.data.launcher.widget.connector (from compose-preview-daemon 3.30.0+) pulls in
+  // Compose 1.12.1 AARs which require compileSdk = 37.
+  compileSdk = 37
 
   buildFeatures { compose = true }
 }
