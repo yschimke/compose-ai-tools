@@ -341,6 +341,50 @@ class CoordinateResolverTest {
   }
 
   @Test
+  fun `a platform-classified artifact matching the recorded hash is resolved and verified`() {
+    // OpenJFX: the bundle recorded javafx-graphics-21-linux.jar's hash under a coordinate with no
+    // classifier, and the plain javafx-graphics-21.jar is a different (near-empty) file.
+    val linux = byteArrayOf(4, 2, 4, 2)
+    val s = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+    val requested = mutableListOf<String>()
+    s.createContext("/") { exchange ->
+      val path = exchange.requestURI.path
+      requested += path
+      val body =
+        when {
+          path.endsWith("-1.2.3-linux.jar") -> linux
+          path.endsWith("-1.2.3-mac.jar") -> byteArrayOf(6, 6)
+          path.endsWith("-1.2.3.jar") -> byteArrayOf(0)
+          else -> null
+        }
+      exchange.sendResponseHeaders(if (body == null) 404 else 200, body?.size?.toLong() ?: -1L)
+      exchange.responseBody.use { if (body != null) it.write(body) }
+    }
+    s.start()
+    server = s
+
+    val r =
+      strictResolver(network = "http://127.0.0.1:${s.address.port}")
+        .resolve(maven(sha = sha256(linux)))
+
+    assertContentEquals(linux, assertNotNull(r.file).readBytes())
+    assertTrue(r.verified)
+    assertFalse(r.mismatch)
+    // Linux is probed before any other platform.
+    assertFalse(requested.any { it.endsWith("-mac.jar") }, "$requested")
+  }
+
+  @Test
+  fun `no platform variant matching the recorded hash is still a refusal`() {
+    val base = startRepo(body = byteArrayOf(7, 7, 7))
+
+    val r = strictResolver(network = base).resolve(maven(sha = "d".repeat(64)))
+
+    assertNull(r.file)
+    assertTrue(r.mismatch)
+  }
+
+  @Test
   fun `requireVerified refuses a coordinate with no recorded hash`() {
     writeMavenJar(byteArrayOf(5, 5, 5))
 
