@@ -372,6 +372,20 @@ class CoordinateResolverTest {
     assertFalse(r.mismatch)
     // Linux is probed before any other platform.
     assertFalse(requested.any { it.endsWith("-mac.jar") }, "$requested")
+
+    // The cached classified copy resolves again without the network.
+    val offline =
+      CoordinateResolver(
+          repositoryRoots = listOf(root),
+          warn = { warnings += it },
+          networkEnabled = false,
+          downloadCacheDir = cacheDir,
+          requireVerified = true,
+        )
+        .resolve(maven(sha = sha256(linux)))
+    assertContentEquals(linux, assertNotNull(offline.file).readBytes())
+    assertTrue(offline.verified)
+    assertFalse(offline.downloaded)
   }
 
   @Test

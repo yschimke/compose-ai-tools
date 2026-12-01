@@ -246,6 +246,23 @@ public class CoordinateResolver(
       // so an exact name is always preferred; [resolve]'s hash check still picks among them.
       found +=
         gradleVariantHits(coord, File(root, "${coord.group}/${coord.artifact}/${coord.version}"))
+      // A platform-classified copy [downloadClassified] cached in its sha256 bucket. Only one
+      // whose bytes match the recorded hash is a candidate: a classified jar is never the
+      // artifact on its own say-so, and never a fallback for an unhashed or mismatched one.
+      val expected = coord.sha256
+      if (expected != null && !isSnapshot(coord.version)) {
+        val mavenVersionDir =
+          File(root, "${coord.group.replace('.', '/')}/${coord.artifact}/${coord.version}")
+        val extension = coord.type.ifBlank { "jar" }
+        found +=
+          PLATFORM_CLASSIFIERS.flatMap { classifier ->
+              subdirectoryHits(
+                mavenVersionDir,
+                "${coord.artifact}-${coord.version}-$classifier.$extension",
+              )
+            }
+            .filter { sha256Hex(it).equals(expected, ignoreCase = true) }
+      }
     }
     // The bundle's sha256 for an `.aar` is of its extracted `classes.jar`.
     return found.mapNotNull { materialize(it) }
