@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.107.3](https://github.com/yschimke/compose-ai-tools/compare/v2.107.2...v2.107.3) (2026-12-01)
+
+
+### Bug Fixes
+
+* **deps:** update compose-preview-contracts to 3.48.0 and compose-preview-daemon to 3.30.0 ([#6813](https://github.com/yschimke/compose-ai-tools/issues/6813)) ([815f8ac](https://github.com/yschimke/compose-ai-tools/commit/815f8ac8b3e290d810ac4200dff582d59436c200))
+
 ## [2.107.2](https://github.com/yschimke/compose-ai-tools/compare/v2.107.1...v2.107.2) (2026-12-01)
 
 
