@@ -1,5 +1,16 @@
 # Changelog
 
+## [2.107.2](https://github.com/yschimke/compose-ai-tools/compare/v2.107.1...v2.107.2) (2026-12-01)
+
+
+### Bug Fixes
+
+* **bundle:** resolve an AAR's libs jars and Gradle module variants by their sha256 ([#6806](https://github.com/yschimke/compose-ai-tools/issues/6806)) ([a331481](https://github.com/yschimke/compose-ai-tools/commit/a331481fd627e83c2e63180f8004983ebce9abbd))
+* **bundle:** resolve platform-classified jars by their recorded sha256 ([#6802](https://github.com/yschimke/compose-ai-tools/issues/6802)) ([b429331](https://github.com/yschimke/compose-ai-tools/commit/b429331d1a32a8d3e252afacd102cebe086bb5e8))
+* **bundle:** reuse a cached platform-classified jar ([#6804](https://github.com/yschimke/compose-ai-tools/issues/6804)) ([8e2ee97](https://github.com/yschimke/compose-ai-tools/commit/8e2ee9735ccb6ed13701314fb52191ff9a606331))
+* **deps:** update grpc to v1.86.0 ([#6810](https://github.com/yschimke/compose-ai-tools/issues/6810)) ([78385bf](https://github.com/yschimke/compose-ai-tools/commit/78385bf5168dfaecb931ba65f4e4fafcdac97e69))
+* **gradle-plugin:** skip SimulatorManagedDevice on KMP-Android modules ([#6807](https://github.com/yschimke/compose-ai-tools/issues/6807)) ([ed5a285](https://github.com/yschimke/compose-ai-tools/commit/ed5a2853ea4752e14cfcf1063ba375e4eb4e7865))
+
 ## [2.107.1](https://github.com/yschimke/compose-ai-tools/compare/v2.107.0...v2.107.1) (2026-12-01)
 
 
