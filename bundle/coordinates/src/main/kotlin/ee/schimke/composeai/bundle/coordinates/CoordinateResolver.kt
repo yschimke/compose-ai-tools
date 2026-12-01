@@ -135,6 +135,18 @@ public class CoordinateResolver(
           { true }
         }
       val fetched = download(coord, fetchFailures, accept)
+      // A platform-classified artifact (JavaFX's `-linux`, LWJGL's `-natives-linux`): the bundle
+      // records no classifier, only the bytes' hash, so the plain artifact is another file. Only
+      // bytes matching that hash are taken, so probing names can never pick the wrong one. Probed
+      // only when a repository served the plain artifact and its bytes differed: an artifact
+      // nobody serves, or a repository throttling us, is not one to send twenty more requests.
+      val servedOtherBytes =
+        rejectedDownload || (fetched != null && !sha256Hex(fetched).equals(expected, true))
+      if (expected != null && servedOtherBytes) {
+        downloadClassified(coord, expected)?.let {
+          return Resolution(coord, file = it, verified = true, mismatch = false, downloaded = true)
+        }
+      }
       if (fetched == null && rejectedDownload) {
         if (candidates.isEmpty()) {
           warn(
@@ -293,12 +305,13 @@ public class CoordinateResolver(
     coord: BundleReader.ClasspathEntry.Maven,
     failures: MutableList<FetchFailure>,
     accept: (File) -> Boolean = { true },
+    fileNames: List<String> = candidateFileNames(coord),
   ): File? {
     val versionDir = "${coord.group.replace('.', '/')}/${coord.artifact}/${coord.version}"
     // Bucketed by the expected sha256 (a per-content partition, not a claim about the file): every
     // build of a snapshot has the same literal file name. Unhashed coordinates stay flat.
     val cacheRel = coord.sha256?.let { "$versionDir/$it" } ?: versionDir
-    for (fileName in candidateFileNames(coord)) {
+    for (fileName in fileNames) {
       // Cached under the literal name even when a timestamped snapshot was served.
       val dest = File(downloadCacheDir, "$cacheRel/$fileName")
       for (base in remoteRepositories) {
@@ -316,6 +329,26 @@ public class CoordinateResolver(
       }
     }
     return null
+  }
+
+  /**
+   * [coord]'s artifact under one of the [PLATFORM_CLASSIFIERS] whose bytes hash to [expected], or
+   * null. Releases only: a snapshot's classified file names are timestamped per classifier.
+   */
+  private fun downloadClassified(
+    coord: BundleReader.ClasspathEntry.Maven,
+    expected: String,
+  ): File? {
+    if (isSnapshot(coord.version)) return null
+    val extension = coord.type.ifBlank { "jar" }
+    val names = PLATFORM_CLASSIFIERS.map { "${coord.artifact}-${coord.version}-$it.$extension" }
+    // Misses here are expected (most names 404) and say nothing about the plain artifact.
+    return download(coord, mutableListOf(), { sha256Hex(it).equals(expected, true) }, names)?.also {
+      warn(
+        "resolved ${coord.group}:${coord.artifact}:${coord.version} as ${it.name}, " +
+          "the platform variant matching the bundle's sha256",
+      )
+    }
   }
 
   /**
@@ -524,6 +557,36 @@ public class CoordinateResolver(
       listOf(coord.type.ifBlank { "jar" }, "aar").distinct().map {
         "${coord.artifact}-${coord.version}.$it"
       }
+
+    /**
+     * The platform classifiers published artifacts commonly carry, tried in order when a bundle's
+     * coordinate (which records no classifier) hashes to none of its plain files: OpenJFX (`linux`,
+     * `mac`, `win`, …), LWJGL (`natives-*`) and the os-maven-plugin style (`linux-x86_64`, …).
+     * Linux first, since that is where servers render.
+     */
+    internal val PLATFORM_CLASSIFIERS: List<String> =
+      listOf(
+        "linux",
+        "linux-aarch64",
+        "linux-x86_64",
+        "linux-aarch_64",
+        "linux-x64",
+        "linux-arm64",
+        "natives-linux",
+        "natives-linux-arm64",
+        "mac",
+        "mac-aarch64",
+        "osx-x86_64",
+        "osx-aarch_64",
+        "macos",
+        "macos-arm64",
+        "natives-macos",
+        "natives-macos-arm64",
+        "win",
+        "win-x86",
+        "windows-x86_64",
+        "natives-windows",
+      )
 
     private val NON_BINARY_CLASSIFIERS =
       listOf("-sources", "-javadoc", "-samples", "-tests", "-test-fixtures")
