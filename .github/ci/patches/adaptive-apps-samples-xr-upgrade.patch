@@ -65,7 +65,7 @@ index 308a774..5ffc2ba 100644
      namespace = "com.google.jetstream"
      // Needed for latest androidx snapshot build
 -    compileSdk = 36
-+    compileSdk = 37
++    compileSdk { version = release(37) { minorApiLevel = 1 } }
  
      defaultConfig {
          applicationId = "com.google.jetstream"
