@@ -267,9 +267,17 @@ class BazelComposeIntegrationTest {
       if (suppliedMaven != null) System.setProperty("maven.repo.local", suppliedMaven.path)
       val server =
         try {
+          val materializeLogs = mutableListOf<String>()
           requireNotNull(
-            ServeBundleDaemon.materialize(bundle, output.resolve("server"), "bazel-bundle"),
-          )
+            ServeBundleDaemon.materialize(
+              bundle,
+              output.resolve("server"),
+              "bazel-bundle",
+              onLog = materializeLogs::add,
+            ),
+          ) {
+            "ServeBundleDaemon.materialize returned null:\n${materializeLogs.joinToString("\n")}"
+          }
         } finally {
           if (oldMavenRepo == null) System.clearProperty("maven.repo.local")
           else System.setProperty("maven.repo.local", oldMavenRepo)

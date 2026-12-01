@@ -492,7 +492,12 @@ public fun writeBazelBundle(
           }
         },
       )
-      if (outcome.coordinate != null) classpath.add(outcome.coordinate)
+      if (outcome.coordinate != null)
+        classpath.add(
+          if (outcome.coordinate.sha256 == null && outcome.substitutedFrom == null)
+            outcome.coordinate.copy(sha256 = sha)
+          else outcome.coordinate,
+        )
       else {
         val path = "libs/$index-${sha.take(16)}.jar"
         contents[path] = jar.readBytes()
