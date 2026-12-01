@@ -1,5 +1,18 @@
 # Changelog
 
+## [2.108.0](https://github.com/yschimke/compose-ai-tools/compare/v2.107.3...v2.108.0) (2026-12-01)
+
+
+### Features
+
+* **serve:** add rust-gpui Remote Compose player backend and RcGpuiServerRenderer ([#6819](https://github.com/yschimke/compose-ai-tools/issues/6819)) ([57f1892](https://github.com/yschimke/compose-ai-tools/commit/57f1892201506fd8a36b284fb5badb74ee8f5abe))
+
+
+### Bug Fixes
+
+* **bundle:** record built jar sha256 on unhashed Bazel Maven coordinates ([#6814](https://github.com/yschimke/compose-ai-tools/issues/6814)) ([15afeb9](https://github.com/yschimke/compose-ai-tools/commit/15afeb91ae605ecedab62befef26d58779e985ca))
+* **serve:** forward explicit Linux Vulkan ICD env vars to rc-gpui-render children ([#6820](https://github.com/yschimke/compose-ai-tools/issues/6820)) ([e14eeb4](https://github.com/yschimke/compose-ai-tools/commit/e14eeb485cba341e7ba2be3aed84310345cf43e6))
+
 ## [2.107.3](https://github.com/yschimke/compose-ai-tools/compare/v2.107.2...v2.107.3) (2026-12-01)
 
 
