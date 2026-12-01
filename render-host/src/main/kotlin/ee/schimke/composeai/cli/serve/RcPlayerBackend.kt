@@ -19,6 +19,9 @@ import ee.schimke.composeai.daemon.protocol.RemoteComposePlayerKind
  * * [SWIFT_APPKIT] — the native Swift player's AppKit renderer (yschimke/rc-players'
  *   `rc-swift-render`) in [RcSwiftServerRenderer]'s subprocess; macOS on Apple silicon only,
  *   enabled via [ServeHost.supportsSwiftAppKit].
+ * * [RUST_GPUI] — the Rust GPUI player (`yschimke/rc-players`' `rc-gpui-render`) in
+ *   [RcGpuiServerRenderer]'s subprocess; Linux (x86_64/arm64) and macOS (arm64), enabled via
+ *   [ServeHost.supportsRustGpui].
  * * [CMP_WASM] — the CMP player compiled to Wasm, in a browser iframe.
  * * [CAMAELON_JS] — the vendored TypeScript player (`RC.RcdPlayer`), client-side in a `<canvas>`.
  *
@@ -32,7 +35,8 @@ public enum class RcPlayerBackend(
   public val label: String,
   /**
    * The daemon player kind via `remoteCompose.player`, or null for lanes that don't use it
-   * (client-side lanes, [CMP_JVM], [SWIFT_APPKIT], and [CMP_ANDROID], which uses [daemonPlayerId]).
+   * (client-side lanes, [CMP_JVM], [SWIFT_APPKIT], [RUST_GPUI], and [CMP_ANDROID], which uses
+   * [daemonPlayerId]).
    */
   public val playerKind: RemoteComposePlayerKind?,
   /**
@@ -108,6 +112,14 @@ public enum class RcPlayerBackend(
   SWIFT_APPKIT(
     "swift-appkit",
     "Swift AppKit",
+    playerKind = null,
+    daemonPlayerId = null,
+    clientSide = false,
+    rcCompareLane = null,
+  ),
+  RUST_GPUI(
+    "rust-gpui",
+    "Rust GPUI",
     playerKind = null,
     daemonPlayerId = null,
     clientSide = false,

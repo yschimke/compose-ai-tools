@@ -346,6 +346,16 @@ public interface ServeHost : AutoCloseable {
       RcSwiftServerRenderer.isAvailable()
 
   /**
+   * Whether the server-side rust-gpui lane can render [previewId]: the same document and render
+   * spec as [supportsCmpJvm], and an `rc-gpui-render` this host can run
+   * ([RcGpuiServerRenderer.isAvailable] — Linux x86_64/arm64 and macOS arm64).
+   */
+  public fun supportsRustGpui(previewId: String): Boolean =
+    hasRemoteComposeDoc(previewId) &&
+      remoteComposeRenderSpec(previewId) != null &&
+      RcGpuiServerRenderer.isAvailable()
+
+  /**
    * [bakedRcPlayer] as a backend. Uses [RcPlayerBackend.fromCapturePlayer], not `fromWire`: older
    * captures used `cmp-android` for the embedded player.
    */
@@ -364,6 +374,7 @@ public interface ServeHost : AutoCloseable {
         add(RcPlayerBackend.CAMAELON_JS)
         if (supportsCmpJvm(previewId)) add(RcPlayerBackend.CMP_JVM)
         if (supportsSwiftAppKit(previewId)) add(RcPlayerBackend.SWIFT_APPKIT)
+        if (supportsRustGpui(previewId)) add(RcPlayerBackend.RUST_GPUI)
         // cmp-wasm is excluded: it is an interactive iframe lane needing an installed Wasm
         // distribution.
         addAll(

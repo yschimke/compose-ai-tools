@@ -23,6 +23,7 @@ class RcPlayerBackendTest {
         RcPlayerBackend.CMP_ANDROID to "cmp-android",
         RcPlayerBackend.CMP_JVM to "cmp-jvm",
         RcPlayerBackend.SWIFT_APPKIT to "swift-appkit",
+        RcPlayerBackend.RUST_GPUI to "rust-gpui",
       ),
       RcPlayerBackend.entries.associateWith { it.wire },
     )
@@ -82,6 +83,7 @@ class RcPlayerBackendTest {
         "cmp-jvm",
         "rcplayer-jvm",
         "swift-appkit",
+        "rust-gpui",
       )) {
       assertTrue(RcPlayerBackend.isNonDaemonLane(raw), raw)
       assertNull(RcPlayerBackend.serverSideFromParam(raw), raw)
