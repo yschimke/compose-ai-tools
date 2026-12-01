@@ -261,7 +261,9 @@ public class CoordinateResolver(
                 "${coord.artifact}-${coord.version}-$classifier.$extension",
               )
             }
-            .filter { sha256Hex(it).equals(expected, ignoreCase = true) }
+            .filter { file ->
+              materializeAll(file).any { sha256Hex(it).equals(expected, ignoreCase = true) }
+            }
         // A Gradle module variant [downloadModuleVariant] cached (guava's `-android` jar), same
         // rule: a candidate only when its bytes match.
         found +=
@@ -269,7 +271,11 @@ public class CoordinateResolver(
             .listOrNull(File(mavenVersionDir, "$expected/variant").path.toPath())
             .orEmpty()
             .map { it.toFile() }
-            .filter { isRegularFile(it) && sha256Hex(it).equals(expected, ignoreCase = true) }
+            // An AAR variant (moko's `-debug.aar`) is verified through the jars it carries.
+            .filter { file ->
+              isRegularFile(file) &&
+                materializeAll(file).any { sha256Hex(it).equals(expected, ignoreCase = true) }
+            }
       }
     }
     // The bundle's sha256 for an `.aar` is of its extracted `classes.jar`.

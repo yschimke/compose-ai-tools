@@ -462,6 +462,47 @@ class CoordinateResolverTest {
   }
 
   @Test
+  fun `an aar module variant is resolved through its classes jar and found again offline`() {
+    // moko permissions-android 0.20.1: a debug build resolves the `-debug.aar` variant, so the
+    // bundle records that AAR's classes.jar hash under the plain coordinate.
+    fun aarOf(classes: ByteArray) =
+      ByteArrayOutputStream()
+        .also { out ->
+          ZipOutputStream(out).use { zip ->
+            zip.putNextEntry(ZipEntry("classes.jar"))
+            zip.write(classes)
+            zip.closeEntry()
+          }
+        }
+        .toByteArray()
+    val debugClasses = byteArrayOf(5, 5, 5)
+    val module =
+      """{"variants":[{"files":[{"url":"m-1.0.aar"}]},{"files":[{"url":"m-1.0-debug.aar"}]}]}"""
+    val s = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+    s.createContext("/") { exchange ->
+      val body =
+        when (exchange.requestURI.path) {
+          "/g/m/1.0/m-1.0.aar" -> aarOf(byteArrayOf(1))
+          "/g/m/1.0/m-1.0.module" -> module.toByteArray()
+          "/g/m/1.0/m-1.0-debug.aar" -> aarOf(debugClasses)
+          else -> null
+        }
+      exchange.sendResponseHeaders(if (body == null) 404 else 200, body?.size?.toLong() ?: -1L)
+      exchange.responseBody.use { if (body != null) it.write(body) }
+    }
+    s.start()
+    server = s
+    val coord = BundleReader.ClasspathEntry.Maven("g", "m", "1.0", "aar", sha256(debugClasses))
+
+    val r = strictResolver(network = "http://127.0.0.1:${s.address.port}").resolve(coord)
+    assertContentEquals(debugClasses, assertNotNull(r.file).readBytes())
+    assertTrue(r.verified)
+
+    val offline = strictResolver().resolve(coord)
+    assertContentEquals(debugClasses, assertNotNull(offline.file).readBytes())
+  }
+
+  @Test
   fun `module variant urls are read and kept inside the repository`() {
     assertEquals(
       listOf("a.jar", "../2-android/b.jar"),
