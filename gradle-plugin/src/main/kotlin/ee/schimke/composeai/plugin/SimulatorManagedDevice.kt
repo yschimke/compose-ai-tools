@@ -1,8 +1,6 @@
 package ee.schimke.composeai.plugin
 
 import com.android.build.api.dsl.Device
-import com.android.build.api.dsl.KotlinMultiplatformAndroidDeviceTest
-import com.android.build.api.dsl.KotlinMultiplatformAndroidLibraryExtension
 import com.android.build.api.dsl.ManagedDevices
 import com.android.build.api.instrumentation.StaticTestData
 import com.android.build.api.instrumentation.manageddevice.DeviceSetupConfigureAction
@@ -440,33 +438,6 @@ internal object SimulatorManagedDeviceSupport {
       )
     }
   }
-
-  /**
-   * Registers [SimulatorManagedDevice] on a KMP-Android module only when the consumer enabled
-   * `withDeviceTest {}` (calling `managedDeviceRegistry` otherwise throws in AGP).
-   */
-  fun configureKmpDeviceTestIfEnabled(
-    project: Project,
-    extension: PreviewExtension,
-    androidComponents: AndroidComponentsExtension<*, *, *>,
-    android: KotlinMultiplatformAndroidLibraryExtension,
-  ) {
-    if (runCatching { androidComponents.managedDeviceRegistry }.isFailure) return
-    runCatching { registerDeviceType(androidComponents) }
-    val managedDevices = kmpDeviceTestManagedDevices(android) ?: return
-    configureDevices(project, extension, managedDevices)
-  }
-
-  private fun kmpDeviceTestManagedDevices(
-    android: KotlinMultiplatformAndroidLibraryExtension,
-  ): ManagedDevices? = runCatching {
-    val method =
-      android.javaClass.methods.firstOrNull {
-        it.name.startsWith("getAndroidTestOnDeviceOptions") && it.parameterCount == 0
-      } ?: return@runCatching null
-    (method.invoke(android) as? KotlinMultiplatformAndroidDeviceTest)?.managedDevices
-  }
-    .getOrNull()
 
   /**
    * Wires default conventions onto every [SimulatorManagedDevice] in [managedDevices] and registers

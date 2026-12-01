@@ -645,12 +645,13 @@ internal object AndroidPreviewSupport {
           if (extension.enabled.get() && extension.kmpAndroidRobolectric.get()) {
             android.androidResources.enable = true
           }
-          SimulatorManagedDeviceSupport.configureKmpDeviceTestIfEnabled(
-            project,
-            extension,
-            androidComponents,
-            android,
-          )
+          // AGP's `KmpGlobalTaskCreationConfigImpl` constructs a fresh, empty
+          // `ManagedDeviceRegistry` instead of reusing `KotlinMultiplatformAndroidPlugin`'s
+          // `managedDeviceRegistry`, so any custom `Device` registered via
+          // `androidComponents.managedDeviceRegistry` crashes
+          // `TaskManager.createTestDevicesForVariant`
+          // with `Unsupported managed device type` during `afterEvaluate` (#6774). Skip
+          // `SimulatorManagedDevice` on KMP-Android modules until AGP wires the shared registry.
           // No `isIncludeAndroidResources` flip here: `withHostTest { }` can only be called once,
           // so the consumer owns it; [routeKmpAndroid] reports when it matters.
           val resolvedCompileSdk: Int? = android.compileSdk
