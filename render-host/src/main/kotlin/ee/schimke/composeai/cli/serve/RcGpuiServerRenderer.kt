@@ -190,11 +190,18 @@ public object RcGpuiServerRenderer {
     return renderOneShot(binary, docBytes, spec, seedLines, theme, secondsLeft())
   }
 
-  private fun extraProcessEnv(): Map<String, String> {
-    val os = System.getProperty("os.name").orEmpty().lowercase()
-    if (!os.contains("linux")) return emptyMap()
-    if (!System.getenv("VK_ICD_FILENAMES").isNullOrBlank()) return emptyMap()
-    val icd = LINUX_LAVAPIPE_ICDS.firstOrNull { File(it).isFile } ?: return emptyMap()
+  internal fun extraProcessEnv(
+    osName: String = System.getProperty("os.name").orEmpty(),
+    envLookup: (String) -> String? = System::getenv,
+    icdExists: (String) -> Boolean = { File(it).isFile },
+  ): Map<String, String> {
+    if (!osName.lowercase().contains("linux")) return emptyMap()
+    val forwarded = buildMap {
+      envLookup("VK_DRIVER_FILES")?.takeIf { it.isNotBlank() }?.let { put("VK_DRIVER_FILES", it) }
+      envLookup("VK_ICD_FILENAMES")?.takeIf { it.isNotBlank() }?.let { put("VK_ICD_FILENAMES", it) }
+    }
+    if (forwarded.isNotEmpty()) return forwarded
+    val icd = LINUX_LAVAPIPE_ICDS.firstOrNull(icdExists) ?: return emptyMap()
     return mapOf("VK_ICD_FILENAMES" to icd)
   }
 

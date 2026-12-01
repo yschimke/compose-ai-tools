@@ -149,6 +149,51 @@ class RcGpuiServerRendererTest {
     }
   }
 
+  @Test
+  fun `forwards explicit Linux Vulkan ICD env vars and falls back to Lavapipe when unset`() {
+    assertEquals(
+      mapOf("VK_ICD_FILENAMES" to "/custom/icd.json"),
+      RcGpuiServerRenderer.extraProcessEnv(
+        osName = "Linux",
+        envLookup = { if (it == "VK_ICD_FILENAMES") "/custom/icd.json" else null },
+        icdExists = { true },
+      ),
+    )
+    assertEquals(
+      mapOf(
+        "VK_DRIVER_FILES" to "/custom/drivers.json",
+        "VK_ICD_FILENAMES" to "/custom/icd.json",
+      ),
+      RcGpuiServerRenderer.extraProcessEnv(
+        osName = "Linux",
+        envLookup = {
+          when (it) {
+            "VK_DRIVER_FILES" -> "/custom/drivers.json"
+            "VK_ICD_FILENAMES" -> "/custom/icd.json"
+            else -> null
+          }
+        },
+        icdExists = { true },
+      ),
+    )
+    assertEquals(
+      mapOf("VK_ICD_FILENAMES" to "/usr/share/vulkan/icd.d/lvp_icd.json"),
+      RcGpuiServerRenderer.extraProcessEnv(
+        osName = "Linux",
+        envLookup = { null },
+        icdExists = { it == "/usr/share/vulkan/icd.d/lvp_icd.json" },
+      ),
+    )
+    assertEquals(
+      emptyMap(),
+      RcGpuiServerRenderer.extraProcessEnv(
+        osName = "Mac OS X",
+        envLookup = { "/custom/icd.json" },
+        icdExists = { true },
+      ),
+    )
+  }
+
   private fun fakeBinary(): File =
     File(temp.toFile(), "rc-gpui-render").apply {
       if (!isFile) {
