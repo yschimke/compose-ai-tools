@@ -2192,6 +2192,7 @@ they are in published links.
 | `cmp-android` | CMP player on Android | daemon, `remoteCompose.playerId = "cmp-android"` | — |
 | `cmp-jvm` | CMP player on the desktop JVM (`:rc-render-jvm` subprocess) | serve | `rcplayer-jvm` |
 | `swift-appkit` | native Swift player's AppKit renderer (rc-players' `rc-swift-render` subprocess) | serve, macOS on Apple silicon only | — |
+| `rust-gpui` | Rust GPUI player (rc-players' `rc-gpui-render` subprocess) | serve, Linux (x86_64/arm64) and macOS (arm64) | — |
 | `cmp-wasm` | CMP player, Wasm | browser | `rcplayer-wasm` |
 | `camaelon-js` | vendored TypeScript player | browser | `js` |
 
@@ -2202,6 +2203,13 @@ matching its `rcplayers` version into `~/.cache/composeai/rc-swift-render/<versi
 `.sha256` sidecar first. `-Dcomposeai.rcswift.download=off` turns the download off. The player is
 offered only on macOS on Apple silicon; on any other host — a Linux deployment, or
 `compose-preview browse` on Linux — the server does not list it at all. The renderer is PNG only.
+
+`rust-gpui` runs `rc-gpui-render` from `-Dcomposeai.rcgpui.binary`, `$COMPOSEAI_RC_GPUI_RENDER` or
+`PATH`; failing those, it downloads `rc-gpui-render-<os>-<arch>.zip` from the matching rc-players
+release into `~/.cache/composeai/rc-gpui-render/<version>/` after verifying its `.sha256`.
+`-Dcomposeai.rcgpui.download=off` disables the download. On headless Linux hosts with
+`mesa-vulkan-drivers` installed and `VK_ICD_FILENAMES` unset, it automatically uses Mesa Lavapipe.
+The renderer is PNG only.
 
 `cmp-android` used to name the AndroidX embedded player. It now names the CMP player on Android
 (compose-preview-daemon's replay-only `cmp-android` backend), and the bare `cmp` is retired. A

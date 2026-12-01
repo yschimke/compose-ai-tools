@@ -67,8 +67,10 @@ public class RcJvmWorkerPool(
    * ([RcSwiftServerRenderer]). [classpath], [javaBin] and [extraJvmArgs] are then unused.
    */
   private val workerCommand: List<String>? = null,
-  /** The lane named in failure reasons, so a Swift worker's error does not blame `cmp-jvm`. */
+  /** The lane named in failure reasons, so a native worker's error does not blame `cmp-jvm`. */
   private val lane: String = "cmp-jvm",
+  /** Extra environment variables injected into each spawned worker process. */
+  private val workerEnv: Map<String, String> = emptyMap(),
 ) : AutoCloseable {
 
   public sealed interface PoolResult {
@@ -229,7 +231,7 @@ public class RcJvmWorkerPool(
           add(workerMainClass)
         }
     return try {
-      val worker = Worker(command, watchdog, clock(), lane)
+      val worker = Worker(command, workerEnv, watchdog, clock(), lane)
       worker.handshake(minOf(HANDSHAKE_TIMEOUT_SECONDS, timeoutSeconds.coerceAtLeast(1)))
       val registered =
         synchronized(lock) {
@@ -273,11 +275,17 @@ public class RcJvmWorkerPool(
   /** One worker process with its frame streams and retirement bookkeeping. */
   private class Worker(
     command: List<String>,
+    env: Map<String, String>,
     private val watchdog: java.util.concurrent.ScheduledExecutorService,
     private val bornAtMillis: Long,
     private val lane: String,
   ) {
-    private val process = ProcessBuilder(command).renderChild().redirectErrorStream(false).start()
+    private val process =
+      ProcessBuilder(command)
+        .renderChild()
+        .apply { env.forEach { (k, v) -> environment()[k] = v } }
+        .redirectErrorStream(false)
+        .start()
     private val toWorker = DataOutputStream(process.outputStream.buffered())
     private val fromWorker = DataInputStream(process.inputStream.buffered())
     private val stderrTail = ArrayDeque<String>()

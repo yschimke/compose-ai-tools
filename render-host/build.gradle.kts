@@ -79,9 +79,22 @@ val rcSwiftRenderProperties =
     property("version", libs.versions.rcplayers.get())
   }
 
+val rcGpuiRenderProperties =
+  tasks.register<WriteProperties>("rcGpuiRenderProperties") {
+    destinationFile.set(
+      layout.buildDirectory.file(
+        "generated/rc-gpui-render/ee/schimke/composeai/cli/serve/rc-gpui-render.properties",
+      ),
+    )
+    property("version", libs.versions.rcplayers.get())
+  }
+
 sourceSets.main {
   resources.srcDir(
     rcSwiftRenderProperties.map { layout.buildDirectory.dir("generated/rc-swift-render") },
+  )
+  resources.srcDir(
+    rcGpuiRenderProperties.map { layout.buildDirectory.dir("generated/rc-gpui-render") },
   )
 }
 
