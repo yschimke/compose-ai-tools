@@ -1,8 +1,8 @@
 # compose-ai-tools
 
 **Let your coding agent see the Compose UI it just changed.** Start at
-**<https://preview.coo.ee/start/>** (designing a new screen
-instead? <https://ui.coo.ee/start>).
+**<https://preview.coo.ee/start/>** (UI Builder: <https://ui.coo.ee/start> ·
+Android Simulator: <https://preview.coo.ee/simulator/>).
 
 ## Get started
 
