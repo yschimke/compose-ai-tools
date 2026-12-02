@@ -43,7 +43,6 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import okio.FileSystem
-import okio.Path.Companion.toPath
 
 /**
  * A live daemon-backed frame stream. Forward input into the held composition via [input]; [close]
@@ -570,6 +569,9 @@ internal constructor(
 
   private val session: RenderSession by sessionDelegate
 
+  /** Reads only the files this session's daemon wrote; see [DaemonOutputFiles]. */
+  private val daemonFiles = DaemonOutputFiles(fileSystem, { session.workspaceRoot }, onLog)
+
   /** Whether the daemon subprocess has actually been started, checked without waking it. */
   /** One subprocess, once it exists. */
   override val daemonProcessCount: Int
@@ -941,11 +943,7 @@ internal constructor(
       }
 
       val path = pendingPngPath.get()
-      val bytes =
-        path
-          ?.toPath()
-          ?.takeIf { fileSystem.exists(it) }
-          ?.let { p -> fileSystem.read(p) { readByteArray() } }
+      val bytes = daemonFiles.readBytes(path)
       if (bytes == null) {
         val reason = "render produced no PNG"
         onLog(reason)
@@ -997,16 +995,13 @@ internal constructor(
 
       val svgPath =
         try {
-          session.fetchData(previewId, ComposeFigmaSvgProduct.KIND).path?.toPath()
+          daemonFiles.confine(session.fetchData(previewId, ComposeFigmaSvgProduct.KIND).path)
         } catch (e: Exception) {
           val reason = "figma-svg fetch failed: ${e.message}"
           onLog(reason)
           return@withLock SvgOutcome.Failed(reason)
         }
-      val raw =
-        svgPath
-          ?.takeIf { fileSystem.exists(it) }
-          ?.let { p -> fileSystem.read(p) { readByteArray() } }
+      val raw = svgPath?.let { p -> fileSystem.read(p) { readByteArray() } }
       if (raw == null) {
         val reason = "render produced no SVG"
         onLog(reason)
@@ -1054,19 +1049,17 @@ internal constructor(
       }
       val svgPath =
         try {
-          session
-            .fetchData(previewId, ComposeFigmaSvgProduct.KIND_LONG, params = fetchParams)
-            .path
-            ?.toPath()
+          daemonFiles.confine(
+            session
+              .fetchData(previewId, ComposeFigmaSvgProduct.KIND_LONG, params = fetchParams)
+              .path,
+          )
         } catch (e: Exception) {
           val reason = "figma-svg-long fetch failed: ${e.message}"
           onLog(reason)
           return@withLock SvgOutcome.Failed(reason)
         }
-      val raw =
-        svgPath
-          ?.takeIf { fileSystem.exists(it) }
-          ?.let { p -> fileSystem.read(p) { readByteArray() } }
+      val raw = svgPath?.let { p -> fileSystem.read(p) { readByteArray() } }
       if (raw == null) {
         val reason = "render produced no full-page SVG"
         onLog(reason)
@@ -1110,16 +1103,13 @@ internal constructor(
       }
       val pngPath =
         try {
-          session.fetchData(previewId, SCROLL_LONG_KIND, params = fetchParams).path?.toPath()
+          session.fetchData(previewId, SCROLL_LONG_KIND, params = fetchParams).path
         } catch (e: Exception) {
           val reason = "scroll-long fetch failed: ${e.message}"
           onLog(reason)
           return@withLock RenderOutcome.Failed(reason)
         }
-      val bytes =
-        pngPath
-          ?.takeIf { fileSystem.exists(it) }
-          ?.let { p -> fileSystem.read(p) { readByteArray() } }
+      val bytes = daemonFiles.readBytes(pngPath)
       if (bytes == null) {
         val reason = "render produced no full-page PNG"
         onLog(reason)
@@ -1280,8 +1270,7 @@ internal constructor(
     result.payload?.let {
       return dataJson.decodeFromJsonElement(ComposeSemanticsPayload.serializer(), it)
     }
-    val path = result.path?.toPath()?.takeIf { fileSystem.exists(it) } ?: return null
-    val text = fileSystem.read(path) { readUtf8() }
+    val text = daemonFiles.readUtf8(result.path) ?: return null
     return dataJson.decodeFromString(ComposeSemanticsPayload.serializer(), text)
   }
 
@@ -1297,11 +1286,8 @@ internal constructor(
         it,
       )
     }
-    val path = result.path?.toPath()?.takeIf { fileSystem.exists(it) } ?: return@runCatching null
-    dataJson.decodeFromString(
-      LayoutInspectorPayload.serializer(),
-      fileSystem.read(path) { readUtf8() },
-    )
+    val text = daemonFiles.readUtf8(result.path) ?: return@runCatching null
+    dataJson.decodeFromString(LayoutInspectorPayload.serializer(), text)
   }
     .onFailure { onLog("layout/inspector fetch failed: ${it.message}") }
     .getOrNull()
@@ -1318,15 +1304,9 @@ internal constructor(
       val result =
         session.fetchData(previewId, Material3ThemeProduct.KIND, inline = true, params = params)
       result.payload?.let { dataJson.decodeFromJsonElement(ThemePayload.serializer(), it) }
-        ?: result.path
-          ?.toPath()
-          ?.takeIf { fileSystem.exists(it) }
-          ?.let { path ->
-            dataJson.decodeFromString(
-              ThemePayload.serializer(),
-              fileSystem.read(path) { readUtf8() },
-            )
-          }
+        ?: daemonFiles.readUtf8(result.path)?.let { text ->
+          dataJson.decodeFromString(ThemePayload.serializer(), text)
+        }
     }
     .onFailure { onLog("compose/theme fetch failed: ${it.message}") }
     .getOrNull()
@@ -1404,8 +1384,7 @@ internal constructor(
     result.payload?.let {
       return it as? JsonObject
     }
-    val path = result.path?.toPath()?.takeIf { fileSystem.exists(it) } ?: return null
-    val text = fileSystem.read(path) { readUtf8() }
+    val text = daemonFiles.readUtf8(result.path) ?: return null
     return dataJson.parseToJsonElement(text) as? JsonObject
   }
 
@@ -1509,10 +1488,7 @@ internal constructor(
             .encodeToString(kotlinx.serialization.json.JsonElement.serializer(), it)
             .encodeToByteArray()
         }
-          ?: result.path
-            ?.toPath()
-            ?.takeIf { fileSystem.exists(it) }
-            ?.let { path -> fileSystem.read(path) { readByteArray() } }
+          ?: daemonFiles.readBytes(result.path)
           ?: return@withLock super.renderWatchFaceComplications(previewId, overrides)
       val payload =
         runCatching {

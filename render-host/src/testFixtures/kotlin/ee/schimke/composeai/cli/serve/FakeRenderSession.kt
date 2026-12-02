@@ -207,6 +207,18 @@ public class FakeRenderSession(
   }
 
   /**
+   * Fire a `renderFinished` naming [pngPath] as it stands, wherever it points. Models a daemon
+   * whose code chooses the path it reports, which the host must not take on trust.
+   */
+  fun emitFinishedAt(id: String, pngPath: String) {
+    val params = buildJsonObject {
+      put("id", id)
+      put("pngPath", pngPath)
+    }
+    listeners.forEach { it.onNotification("renderFinished", params) }
+  }
+
+  /**
    * Fire a `renderFailed` notification — the daemon's terminal event when the render body threw
    * (e.g. a preview whose composition NPEs). Wire shape mirrors the daemon's `RenderFailedParams`
    * (`{id, error: {kind, message}}`). Public so a [renderHook] can model a broken preview; the host
