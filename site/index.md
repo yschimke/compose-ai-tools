@@ -2,34 +2,52 @@
 title: Home
 layout: default
 nav_order: 1
-description: "Render @Preview composables to PNG so AI coding agents (and you) can see what they're changing."
+description: "Compose Preview, Android Simulator, Compose UI Builder, and companion tools for rendering, designing, and testing Compose UI outside Android Studio."
 permalink: /
 ---
 
-# compose-ai-tools
+# Compose Preview Suite
 
-**Let your coding agent see the Compose UI it just changed.**
+**Build, preview, design, and run Jetpack Compose & Android UI outside Android Studio — built for both developers and AI coding agents.**
 
-`compose-ai-tools` renders your `@Preview` composables to PNG outside Android
-Studio, so your agent can *look* at its work, and so can you. Jetpack Compose
-(Android) and Compose Multiplatform Desktop.
+Start with the tool you need. Each product ships independently with its own CLI, MCP server, and release train — and they work together without duplicating anything.
 
-[Get started](#get-started){: .btn .btn-primary .fs-5 .mb-4 .mb-md-0 .mr-2 }
-[Reference](./reference/){: .btn .fs-5 .mb-4 .mb-md-0 .mr-2 }
-[GitHub](https://github.com/yschimke/compose-ai-tools){: .btn .fs-5 .mb-4 .mb-md-0 }
+[Explore the tools](#the-tools){: .btn .btn-primary .fs-5 .mb-4 .mb-md-0 .mr-2 }
+[Get started](#get-started){: .btn .fs-5 .mb-4 .mb-md-0 .mr-2 }
+[UI Builder](https://ui.coo.ee/start){: .btn .fs-5 .mb-4 .mb-md-0 .mr-2 }
+[Android Simulator](https://preview.coo.ee/simulator/){: .btn .fs-5 .mb-4 .mb-md-0 }
+
+---
+
+## The tools
+
+| Tool | What it does | Start / Live | Code |
+| --- | --- | --- | --- |
+| **Compose Render** (`compose-render` / `compose-preview`) | Render `@Preview` composables (Android & CMP Desktop) to PNG and structured data products (a11y, layout, theme, recomposition) offline via CLI or Gradle plugin. | [Install & guide](./install/) · [Reference](./reference/) | [`yschimke/compose-ai-tools`](https://github.com/yschimke/compose-ai-tools) · [Daemon](https://github.com/yschimke/compose-preview-daemon) · [Local MCP](https://github.com/yschimke/compose-preview-mcp) |
+| **Android Simulator** (`android-simulator`) | Run a whole Android, Wear OS, car, or XR APK on the JVM without an emulator — desktop window, agent stdio/MCP control, live reload, and `androidTest` suites. | [Simulator guide](https://preview.coo.ee/simulator/) · [sim.coo.ee](https://sim.coo.ee/) | [`yschimke/android-simulator`](https://github.com/yschimke/android-simulator) |
+| **Compose UI Builder** (`compose-ui-builder`) | Design screens and Wear widgets visually (or with an agent) from real Material 3 & Wear catalogs, then export Figma-compatible SVG or readable Compose source. | [UI Builder guide](https://ui.coo.ee/start) · [ui.coo.ee](https://ui.coo.ee/) | [`yschimke/compose-ui-builder`](https://github.com/yschimke/compose-ui-builder) |
+| **Compose Preview Server** (`compose-preview-server`) | Host browsable component catalogs, live interactive preview sessions, the Compose playground, and the hosted catalog MCP server. | [preview.coo.ee](https://preview.coo.ee/) | [`yschimke/compose-preview-server`](https://github.com/yschimke/compose-preview-server) |
+| **Agent Plugins & Skills** | One-command setup for Claude Code, Codex, Antigravity, Cursor, Gemini CLI, and OpenCode — targeted plugins per tool (`compose-render`, `android-simulator`, `compose-ui-builder`). | [Host setup](https://github.com/yschimke/compose-agent-plugins/blob/main/docs/host-setup.md) · [MCP](./mcp/) | [`yschimke/compose-agent-plugins`](https://github.com/yschimke/compose-agent-plugins) · [`yschimke/skills`](https://github.com/yschimke/skills) |
+| **Editor Extensions** | Inline Compose previews in VS Code / Cursor / Windsurf, plus UI Builder and Simulator plugins for IntelliJ & Android Studio. | [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=yuri-schimke.compose-preview) · [Open VSX](https://open-vsx.org/extension/yuri-schimke/compose-preview) | [`yschimke/compose-preview-vscode`](https://github.com/yschimke/compose-preview-vscode) · [`yschimke/compose-preview-ide`](https://github.com/yschimke/compose-preview-ide) |
+| **Livery** | Server-driven Remote Compose templates for mobile, launcher widgets, Wear OS, and web — signed manifests, contract binding, offline-first cache. | [livery.coo.ee](https://livery.coo.ee/) | [`yschimke/livery`](https://github.com/yschimke/livery) |
+| **Watch Face Tools** | Pure-Kotlin Watch Face Format (WFF) parser, validator, browser-capable APK packager, and Wear OS Watch Face Push marketplace tooling. | [Watch Face guide](https://github.com/yschimke/watchface-tools#readme) | [`yschimke/watchface-tools`](https://github.com/yschimke/watchface-tools) |
 
 ---
 
 ## Get started
 
-Pick your agent and run its one install.
+### With an AI coding agent
+
+Pick the plugin for what you want to do (`compose-render`, `android-simulator`, or `compose-ui-builder`) — they combine cleanly without duplicating servers.
 
 **Claude Code**
 
 ```text
 /plugin marketplace add yschimke/compose-agent-plugins
-/plugin install compose-preview@compose-agent-plugins
+/plugin install compose-render@compose-agent-plugins
 ```
+
+(or `android-simulator@compose-agent-plugins`, `compose-ui-builder@compose-agent-plugins`).
 
 **Codex**
 
@@ -37,7 +55,7 @@ Pick your agent and run its one install.
 codex plugin marketplace add yschimke/compose-agent-plugins
 ```
 
-then enable `compose-preview` from `/plugins`.
+then enable `compose-render`, `android-simulator`, or `compose-ui-builder` from `/plugins`.
 
 **Antigravity**
 
@@ -51,29 +69,25 @@ curl -fsSL https://raw.githubusercontent.com/yschimke/compose-agent-plugins/main
 curl -fsSL https://raw.githubusercontent.com/yschimke/skills/main/scripts/install.sh | bash
 ```
 
-Then: **ask your agent to render one of your previews.** That's the whole onboarding.
-
-Designing a new screen instead? Start at <https://ui.coo.ee/start>.
+Then ask your agent to render a preview, launch your app in the simulator, or design a screen.
 
 [Other hosts and install options](https://github.com/yschimke/compose-agent-plugins/blob/main/docs/host-setup.md)
 
-### Without an agent
+### Standalone CLIs
 
-**VS Code** (or Cursor / Windsurf / VSCodium): search the Extensions view for
-**Compose Preview** and click *Install*. It renders previews inline and needs no
-project changes.
-([Marketplace](https://marketplace.visualstudio.com/items?itemName=yuri-schimke.compose-preview) ·
-[Open VSX](https://open-vsx.org/extension/yuri-schimke/compose-preview))
+Plugins install skills only (their onboarding skill prompts before installing any binary). Install only the CLIs you need:
 
-**Command line.** The `install.sh` one-liner above also installs the
-`compose-preview` CLI. Point it at any Compose project, no build edits required:
+| Tool | Install | Updates |
+| --- | --- | --- |
+| `compose-render` / `compose-preview` | `curl -fsSL https://raw.githubusercontent.com/yschimke/skills/main/scripts/install.sh \| bash -s -- --cli-only` | **Manual** (`compose-preview update` / re-run `install.sh`); **Fixed** via `install.sh <version>` |
+| `compose-preview-mcp` | Auto-fetched by `compose-render mcp serve` | **Auto** (daily refresh); **Fixed** via `COMPOSE_PREVIEW_MCP_VERSION` |
+| `android-simulator` | `curl -fsSL https://raw.githubusercontent.com/yschimke/android-simulator/main/scripts/install.sh \| bash` | **Manual** (`android-simulator self-update` or OS package); **Fixed** via `install.sh <version>` |
+| `compose-preview-server` | `curl -fsSL https://raw.githubusercontent.com/yschimke/compose-preview-server/main/scripts/install.sh \| bash` | **Manual** (re-run `install.sh`); **Fixed** via `install.sh <version>` |
+| `compose-ui-builder` | `curl -fsSL https://raw.githubusercontent.com/yschimke/compose-ui-builder/main/scripts/install.sh \| bash` | **Manual** (re-run `install.sh` or desktop installer); hosted `ui.coo.ee` is **Auto** |
 
-```sh
-compose-preview render    # render every @Preview to PNG
-compose-preview browse    # Storybook-like local component catalog
-```
+### Gradle plugin (no agent required)
 
-**Gradle plugin.** Prefer a version-pinned plugin in your build? It's on
+Prefer a version-pinned plugin in your build? It's on
 [Maven Central](https://central.sonatype.com/artifact/ee.schimke.composeai/compose-preview-plugin)
 — no auth, no token. Replace `<published-version>` with the version shown there.
 
@@ -93,40 +107,9 @@ Render filters, CI recipes and requirements are on the [Install page](./install/
 
 ---
 
-## When you need more
-
-None of this is required to get value from the tool. Your agent will offer the
-relevant one when it comes up.
-
-- **PR review and preview CI.** Before/after renders posted on every pull
-  request by the
-  [`apply`](https://github.com/yschimke/compose-ai-tools/tree/main/.github/actions/apply)
-  action, and the
-  [`compose-preview-review`](https://github.com/yschimke/skills/tree/main/skills/compose-preview-review)
-  and [`compose-preview-ci`](https://github.com/yschimke/skills/tree/main/skills/compose-preview-ci)
-  skills that review a UI PR and set that CI up. Claude Code:
-  `/plugin install compose-review@compose-agent-plugins`; elsewhere,
-  `install.sh --skills compose-preview-review,compose-preview-ci`.
-- **[UI Builder](https://ui.coo.ee/start)** — design a new screen with an agent
-  in the browser, then export it as Compose code.
-- **[Android simulator](./simulator/)** — `compose-preview android-simulator
-  app.apk` runs a whole APK without an emulator: permissions, notifications,
-  home-screen widgets, and [Wear OS](./simulator/wear/) tiles, complications,
-  watch faces and a paired phone.
-- **[Data products](./reference/)** — structured data alongside each PNG:
-  accessibility findings, layout trees, theme tokens, recomposition heat maps,
-  drawn text, and more.
-- **[Agents & MCP](./mcp/)** — the local and hosted MCP servers, and a
-  token-frugal agent loop over Compose UI (semantic refs, semantics diffs,
-  recording to tests).
-- **[Daemon](./daemon/)** — a long-lived renderer that keeps Robolectric /
-  Compose-Desktop warm so re-renders are fast.
-
----
-
 ## More
 
-- **[How it works](https://github.com/yschimke/compose-ai-tools/blob/main/docs/HOW_IT_WORKS.md)** — discovery, renderer pipeline, caching.
-- **[Benchmarks](https://github.com/yschimke/compose-ai-tools/blob/main/docs/BENCHMARKS.md)** — measured latency, memory, and fidelity against `android preview` and `android studio render-compose-preview`.
-- **[Samples](https://github.com/yschimke/compose-ai-tools/tree/compose-preview/main)** — rendered baselines for `samples:android`, `samples:wear`, `samples:cmp`, `samples:remotecompose`, regenerated on every push to `main`.
-- **[Releases](https://github.com/yschimke/compose-ai-tools/releases)** · **[Changelog](https://github.com/yschimke/compose-ai-tools/blob/main/CHANGELOG.md)** · **[License](https://github.com/yschimke/compose-ai-tools/blob/main/LICENSE)** (Apache 2.0).
+- **[PR review & preview CI](https://github.com/yschimke/compose-ai-tools/tree/main/.github/actions/apply)** — before/after renders posted on every pull request (`compose-review` plugin).
+- **[Data products](./reference/)** — accessibility findings, layout trees, theme tokens, recomposition heat maps, drawn text, and more.
+- **[Daemon](./daemon/)** — long-lived renderer that keeps Robolectric / Compose Desktop warm.
+- **[How it works](https://github.com/yschimke/compose-ai-tools/blob/main/docs/HOW_IT_WORKS.md)** · **[Benchmarks](https://github.com/yschimke/compose-ai-tools/blob/main/docs/BENCHMARKS.md)** · **[Samples](https://github.com/yschimke/compose-ai-tools/tree/compose-preview/main)** · **[License](https://github.com/yschimke/compose-ai-tools/blob/main/LICENSE)** (Apache 2.0).
