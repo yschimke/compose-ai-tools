@@ -68,6 +68,27 @@ class ServeRenderHostTest {
   }
 
   @Test
+  fun `a render naming a file outside the session's workspace is not served`() {
+    // The daemon's own code decides what pngPath says. The host must answer with the daemon's
+    // output, never with some other file of this process that the daemon named.
+    val secret =
+      java.nio.file.Files.createTempFile("serve-host-secret", ".txt").toFile().apply {
+        writeText("not a render")
+        deleteOnExit()
+      }
+    lateinit var session: FakeRenderSession
+    session =
+      FakeRenderSession(
+        newRenderRoot(),
+        renderHook = { _, _ -> session.emitFinishedAt(previewId, secret.absolutePath) },
+      )
+    host(session).use { h ->
+      val outcome = h.render(previewId, PreviewOverrides())
+      assertTrue(outcome is RenderOutcome.Failed, "expected Failed, got $outcome")
+    }
+  }
+
+  @Test
   fun `renderFailed completes the wait immediately instead of sleeping out the budget`() {
     // `renderFailed` must complete the pending latch; otherwise a broken preview holds renderLock
     // for the whole render budget.
