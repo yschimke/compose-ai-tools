@@ -4,8 +4,8 @@ import kotlin.system.exitProcess
 
 /**
  * `compose-preview serve` — a forwarding launcher for the standalone preview server. It execs
- * `compose-preview-server`; when the server needs a local build it spawns
- * `compose-preview build-host --stdio` ([BuildHostCommand]). Neither side links the other.
+ * `compose-preview-server`; when the server needs a local build it spawns `compose-preview
+ * build-host --stdio` ([BuildHostCommand]). Neither side links the other.
  *
  * [ServerBinaryDiscovery] picks an installed binary (flag, environment, `PATH`, or an existing
  * cached copy). When none is installed (or launching fails), it prints
