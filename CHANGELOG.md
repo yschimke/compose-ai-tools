@@ -1,5 +1,21 @@
 # Changelog
 
+## [2.109.0](https://github.com/yschimke/compose-ai-tools/compare/v2.108.1...v2.109.0) (2026-12-02)
+
+
+### Features
+
+* **cli:** forward server/simulator without auto-downloading, drop serve-wasm fork and moved docs ([#6829](https://github.com/yschimke/compose-ai-tools/issues/6829)) ([74946d6](https://github.com/yschimke/compose-ai-tools/commit/74946d6637b70933cedd4ea7df6474875fb6e270))
+
+
+### Bug Fixes
+
+* **bundle:** remember a coordinate no repository serves matching bytes for ([#6826](https://github.com/yschimke/compose-ai-tools/issues/6826)) ([c2fe932](https://github.com/yschimke/compose-ai-tools/commit/c2fe932f531ef590ed6aefc487eecaf1bac9f7b7))
+* **deps:** update agp to v9.5.3 ([#6834](https://github.com/yschimke/compose-ai-tools/issues/6834)) ([dafb976](https://github.com/yschimke/compose-ai-tools/commit/dafb9769cc6d4cbe27d55914eca0ef49f794b0e7))
+* **deps:** update dependency com.android.tools.emulator:proto to v32.5.3 ([#6836](https://github.com/yschimke/compose-ai-tools/issues/6836)) ([6140b73](https://github.com/yschimke/compose-ai-tools/commit/6140b73158ac3093ee99b78d44f20ab5720258a1))
+* **deps:** update ktor to v3.6.2 ([#6832](https://github.com/yschimke/compose-ai-tools/issues/6832)) ([c3c9646](https://github.com/yschimke/compose-ai-tools/commit/c3c96461ddceedc78e4f9aee92eacd185f3b7e28))
+* **render-host:** read only daemon outputs inside the session's workspace ([#6833](https://github.com/yschimke/compose-ai-tools/issues/6833)) ([ec104ea](https://github.com/yschimke/compose-ai-tools/commit/ec104ea0b1977ddb6b1d2839f647a465248166ad))
+
 ## [2.108.1](https://github.com/yschimke/compose-ai-tools/compare/v2.108.0...v2.108.1) (2026-12-02)
 
 
