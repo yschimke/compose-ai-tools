@@ -572,8 +572,8 @@ public class CoordinateResolver(
     val repositories =
       remoteRepositories
         .map { it.trimEnd('/') }
+        // In order: the first repository serving `.module` metadata decides the variants tried.
         .distinct()
-        .sorted()
         .joinToString("\n")
         .encodeUtf8()
         .sha256()
