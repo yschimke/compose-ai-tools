@@ -540,10 +540,51 @@ class CoordinateResolverTest {
     val second = strictResolver(network = base).resolve(coord)
 
     assertNull(first.file)
+    assertTrue(first.mismatch)
     assertNull(second.file)
+    assertTrue(second.mismatch, "a recorded miss is still a mismatch, as the search was")
     assertTrue(searched > 1, "the first search probes past the plain artifact: $hits")
     assertEquals(searched, hits.values.sum(), "the second resolution sends no request")
     assertTrue(warnings.any { it.startsWith("not searching remote repositories") }, "$warnings")
+  }
+
+  @Test
+  fun `a recorded miss does not stop a search of another repository`() {
+    val (base, _) = startScriptedRepo(listOf(200), byteArrayOf(7, 7, 7))
+    val good = byteArrayOf(8, 8, 8, 8)
+    val coord = maven(sha = sha256(good))
+    assertNull(strictResolver(network = base).resolve(coord).file)
+    val wrong = server
+
+    val right = startRepo(body = good)
+    val r =
+      try {
+        CoordinateResolver(
+            repositoryRoots = listOf(root),
+            warn = { warnings += it },
+            networkEnabled = true,
+            remoteRepositories = listOf(base, right),
+            downloadCacheDir = cacheDir,
+            requireVerified = true,
+          )
+          .resolve(coord)
+      } finally {
+        wrong?.stop(0)
+      }
+
+    assertContentEquals(good, assertNotNull(r.file).readBytes())
+  }
+
+  @Test
+  fun `a lenient search records no miss`() {
+    val (base, hits) = startScriptedRepo(listOf(200), byteArrayOf(7, 7, 7))
+    val coord = maven(sha = "a".repeat(63) + "b")
+
+    networkResolver(base).resolve(coord)
+    val searched = hits.values.sum()
+    strictResolver(network = base).resolve(coord)
+
+    assertTrue(hits.values.sum() > searched, "a lenient search stops early, so proves nothing")
   }
 
   @Test

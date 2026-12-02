@@ -11,6 +11,7 @@ import io.ktor.http.isSuccess
 import io.ktor.utils.io.jvm.javaio.copyTo
 import java.io.File
 import kotlinx.coroutines.runBlocking
+import okio.ByteString.Companion.encodeUtf8
 import okio.FileSystem
 import okio.HashingSink
 import okio.Path.Companion.toPath
@@ -167,7 +168,14 @@ public class CoordinateResolver(
         // A complete answer: a repository served other bytes, and no classifier or module variant
         // matched either. Without a transient failure that is final for a release, so record it
         // and skip the whole search next time (a Bazel jar transformed under its coordinate, say).
-        if (marker != null && (fetchFailures + probeFailures).none { it.transient }) {
+        // Strict only: there [download] rejects mismatched bytes and so tries every repository
+        // and file name, where a lenient one stops at the first artifact served.
+        if (
+          requireVerified &&
+            fetched == null &&
+            marker != null &&
+            (fetchFailures + probeFailures).none { it.transient }
+        ) {
           writeNoMatchMarker(marker)
         }
       }
@@ -210,6 +218,15 @@ public class CoordinateResolver(
           downloaded = true,
         )
       }
+    }
+
+    // A recorded miss is the same answer the search that recorded it gave: a mismatch.
+    if (knownMiss && candidates.isEmpty()) {
+      warn(
+        "refusing ${coord.group}:${coord.artifact}:${coord.version}: no repository serves " +
+          "bytes matching the bundle's $expected.",
+      )
+      return Resolution(coord, file = null, verified = false, mismatch = true)
     }
 
     // Nothing usable from the network. Fall back to a local mismatch if we have one, else give up.
@@ -541,13 +558,25 @@ public class CoordinateResolver(
   /**
    * Where [resolve] records that no remote repository serves bytes matching [coord]'s recorded
    * hash, or null when such a record would not hold: no hash, or a snapshot whose bytes can change.
-   * A release's published bytes cannot, so the record is permanent for that coordinate and hash.
+   * A release's published bytes cannot, so the record is permanent for that coordinate and hash —
+   * and for the [remoteRepositories] searched: it is named for them, so a resolver given another
+   * repository (a bundle's own, an operator's extra) searches afresh.
    */
   private fun noMatchMarker(coord: BundleReader.ClasspathEntry.Maven): File? {
     val expected = coord.sha256 ?: return null
     if (isSnapshot(coord.version)) return null
     val versionDir = "${coord.group.replace('.', '/')}/${coord.artifact}/${coord.version}"
-    return File(downloadCacheDir, "$versionDir/$expected/$NO_MATCH_MARKER")
+    val repositories =
+      remoteRepositories
+        .map { it.trimEnd('/') }
+        .distinct()
+        .sorted()
+        .joinToString("\n")
+        .encodeUtf8()
+        .sha256()
+        .hex()
+        .take(16)
+    return File(downloadCacheDir, "$versionDir/$expected/$NO_MATCH_MARKER-$repositories")
   }
 
   private fun writeNoMatchMarker(marker: File) {
