@@ -223,15 +223,34 @@ class ServerBinaryDiscoveryTest {
     )
   }
 
-  /** The missing-binary hint must say how to get it and that an automatic fetch was attempted. */
+  /** The missing-binary hint must say how to install it and how to override its path. */
   @Test
-  fun `the installation hint names the binary, the variable and the flag`() {
-    val hint = ServerBinaryDiscovery.installationHint()
+  fun `the installation hint names the binary, install command, variable and flag`() {
+    val serverHint = ServerBinaryDiscovery.installationHint(ReleasedDistribution.SERVER)
+    assertContains(serverHint, ServerBinaryDiscovery.BINARY)
+    assertContains(serverHint, ServerBinaryDiscovery.ENV)
+    assertContains(serverHint, ServerBinaryDiscovery.FLAG)
+    assertTrue(
+      serverHint.contains("compose-preview-server/main/scripts/install.sh"),
+      "the server hint does not give the install command:\n$serverHint",
+    )
+    assertFalse(
+      serverHint.contains("fetches it for you"),
+      "standalone server forwarding should not claim automatic fetching:\n$serverHint",
+    )
 
-    assertContains(hint, ServerBinaryDiscovery.BINARY)
-    assertContains(hint, ServerBinaryDiscovery.ENV)
-    assertContains(hint, ServerBinaryDiscovery.FLAG)
-    assertTrue(hint.contains("compose-preview-server"), "the hint does not say where it comes from")
-    assertTrue(hint.contains("fetches it for you"), "the hint does not say a fetch was attempted")
+    val simulatorHint = ServerBinaryDiscovery.installationHint(ReleasedDistribution.SIMULATOR)
+    assertContains(simulatorHint, ReleasedDistribution.SIMULATOR.binary)
+    assertTrue(
+      simulatorHint.contains("android-simulator/main/scripts/install.sh"),
+      "the simulator hint does not give the install command:\n$simulatorHint",
+    )
+
+    val mcpHint = ServerBinaryDiscovery.installationHint(ReleasedDistribution.MCP)
+    assertContains(mcpHint, ReleasedDistribution.MCP.binary)
+    assertTrue(
+      mcpHint.contains("fetches it for you"),
+      "auto-provisioned MCP hint should say a fetch was attempted:\n$mcpHint",
+    )
   }
 }

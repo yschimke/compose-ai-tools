@@ -164,26 +164,52 @@ internal object ServerBinaryDiscovery {
       ?.firstOrNull { it.isFile && it.canExecute() }
 
   /**
-   * What to tell someone who has no binary and couldn't be given one: the manual route, and that
-   * the automatic fetch will be retried. The failure reason was already printed.
+   * What to tell someone who has no binary (or whose binary failed to start): install instructions
+   * for standalone distributions, or the auto-fetch retry/manual route for auto-provisioned ones.
    */
-  fun installationHint(distribution: ReleasedDistribution = ReleasedDistribution.SERVER): String =
-    """
-    ${distribution.usedBy} needs ${distribution.label}, which ships separately from this CLI.
+  fun installationHint(distribution: ReleasedDistribution = ReleasedDistribution.SERVER): String {
+    val installBlock =
+      if (distribution.autoProvision) {
+        """
+        The CLI normally fetches it for you on first use, from the releases of
+        ${distribution.repository}, into its own cache. That did not work this time — the line above
+        says why (no network, a proxy, or no room on disk are the usual ones). Running the
+        command again retries it.
+        """
+          .trimIndent()
+      } else {
+        val installer =
+          distribution.installCommand?.let { cmd ->
+            """
+            Install it with:
+              $cmd
+            """
+              .trimIndent()
+          }
+            ?: "Download `${distribution.binary}-<version>.tar.gz` from https://github.com/${distribution.repository}/releases."
+        """
+        This command forwards to `${distribution.binary}`, which was not found on PATH (or via
+        ${distribution.env} / ${distribution.flag}).
 
-    The CLI normally fetches it for you on first use, from the releases of
-    ${distribution.repository}, into its own cache. That did not work this time — the line above
-    says why (no network, a proxy, or no room on disk are the usual ones). Running the
-    command again retries it.
+        $installer
+        """
+          .trimIndent()
+      }
 
-    To supply one yourself instead: unpack `${distribution.binary}-<version>.tar.gz` from
-    that repository's releases, then either put `${distribution.binary}` on PATH, set
-    ${distribution.env}=/path/to/${distribution.binary}, or pass
-    ${distribution.flag} /path/to/${distribution.binary}. `compose-preview doctor` reports
-    which one it finds.
+    return """
+      ${distribution.usedBy} needs ${distribution.label}, which ships separately from this CLI.
 
-    The offline commands — render, show, bundle, history, a11y, and `mcp install` /
-    `mcp doctor` — are unaffected and need neither binary.
-    """
+      $installBlock
+
+      Or supply one manually: unpack `${distribution.binary}-<version>.tar.gz` from
+      https://github.com/${distribution.repository}/releases, then either put
+      `${distribution.binary}` on PATH, set ${distribution.env}=/path/to/${distribution.binary},
+      or pass ${distribution.flag} /path/to/${distribution.binary}. `compose-preview doctor` reports
+      which one it finds.
+
+      The offline commands — render, show, bundle, history, a11y, and `mcp install` /
+      `mcp doctor` — are unaffected and need neither binary.
+      """
       .trimIndent()
+  }
 }

@@ -23,6 +23,10 @@ internal data class ReleasedDistribution(
   val repository: String,
   /** Environment variable naming the release to fetch instead of the newest. */
   val versionEnv: String,
+  /** One-line installer command for standalone installs, or null when auto-provisioned. */
+  val installCommand: String? = null,
+  /** Whether the launcher auto-downloads the binary on first use when missing. */
+  val autoProvision: Boolean = false,
 ) {
   internal companion object {
     val SERVER =
@@ -32,9 +36,12 @@ internal data class ReleasedDistribution(
         label = "the preview server",
         flag = "--server-binary",
         env = "COMPOSE_PREVIEW_SERVER",
-        usedBy = "compose-preview serve, browse and ui-builder",
+        usedBy = "compose-preview serve, browse, ui-builder, design and a2ui",
         repository = PREVIEW_SERVER_REPO,
         versionEnv = "COMPOSE_PREVIEW_SERVER_VERSION",
+        installCommand =
+          "curl -fsSL https://raw.githubusercontent.com/yschimke/compose-preview-server/main/scripts/install.sh | bash",
+        autoProvision = false,
       )
 
     val MCP =
@@ -47,6 +54,8 @@ internal data class ReleasedDistribution(
         usedBy = "compose-preview mcp serve",
         repository = PREVIEW_MCP_REPO,
         versionEnv = "COMPOSE_PREVIEW_MCP_VERSION",
+        installCommand = null,
+        autoProvision = true,
       )
 
     val SIMULATOR =
@@ -59,6 +68,9 @@ internal data class ReleasedDistribution(
         usedBy = "compose-preview android-simulator and launch",
         repository = ANDROID_SIMULATOR_REPO,
         versionEnv = "COMPOSE_PREVIEW_SIMULATOR_VERSION",
+        installCommand =
+          "curl -fsSL https://raw.githubusercontent.com/yschimke/android-simulator/main/scripts/install.sh | bash",
+        autoProvision = false,
       )
   }
 }

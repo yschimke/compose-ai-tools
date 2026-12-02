@@ -151,11 +151,6 @@ include(":cli")
 
 // Extracted modules and where they went: docs/build-scripts/SETTINGS.md#extractions
 
-// Compose/Wasm client for the preview server, staged into the CLI distribution as `preview-ui/`.
-// A FORK of compose-preview-server's `wasm-ui`, gated byte-identical against a pinned upstream SHA
-// by `.github/ci/check_serve_wasm_fork.py`: port a change to both, then bump the pin.
-include(":cli:serve-wasm")
-
 // The preview-bundle format: everything a `.previewbundle` reader needs, without `:cli`'s argument
 // parsing. Types keep the `ee.schimke.composeai.cli` package for source compatibility.
 include(":bundle-format")
