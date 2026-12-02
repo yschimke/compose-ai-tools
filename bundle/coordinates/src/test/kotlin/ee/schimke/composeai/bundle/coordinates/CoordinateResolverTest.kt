@@ -529,6 +529,139 @@ class CoordinateResolverTest {
   }
 
   @Test
+  fun `a complete search that matched nothing is not repeated`() {
+    // A Bazel jar transformed under its coordinate: the recorded hash is the built jar's, and no
+    // repository serves those bytes under any name.
+    val (base, hits) = startScriptedRepo(listOf(200), byteArrayOf(7, 7, 7))
+    val coord = maven(sha = "e".repeat(64))
+
+    val first = strictResolver(network = base).resolve(coord)
+    val searched = hits.values.sum()
+    val second = strictResolver(network = base).resolve(coord)
+
+    assertNull(first.file)
+    assertTrue(first.mismatch)
+    assertNull(second.file)
+    assertTrue(second.mismatch, "a recorded miss is still a mismatch, as the search was")
+    assertTrue(searched > 1, "the first search probes past the plain artifact: $hits")
+    assertEquals(searched, hits.values.sum(), "the second resolution sends no request")
+    assertTrue(warnings.any { it.startsWith("not searching remote repositories") }, "$warnings")
+  }
+
+  @Test
+  fun `a recorded miss does not stop a search of another repository`() {
+    val (base, _) = startScriptedRepo(listOf(200), byteArrayOf(7, 7, 7))
+    val good = byteArrayOf(8, 8, 8, 8)
+    val coord = maven(sha = sha256(good))
+    assertNull(strictResolver(network = base).resolve(coord).file)
+    val wrong = server
+
+    val right = startRepo(body = good)
+    val r =
+      try {
+        CoordinateResolver(
+            repositoryRoots = listOf(root),
+            warn = { warnings += it },
+            networkEnabled = true,
+            remoteRepositories = listOf(base, right),
+            downloadCacheDir = cacheDir,
+            requireVerified = true,
+          )
+          .resolve(coord)
+      } finally {
+        wrong?.stop(0)
+      }
+
+    assertContentEquals(good, assertNotNull(r.file).readBytes())
+  }
+
+  @Test
+  fun `a strict miss does not stop a lenient resolver downloading`() {
+    val (base, _) = startScriptedRepo(listOf(200), byteArrayOf(7, 7, 7))
+    val coord = maven(sha = "9".repeat(64))
+    assertNull(strictResolver(network = base).resolve(coord).file)
+
+    val r = networkResolver(base).resolve(coord)
+
+    assertContentEquals(byteArrayOf(7, 7, 7), assertNotNull(r.file).readBytes())
+    assertTrue(r.mismatch)
+  }
+
+  @Test
+  fun `a miss recorded for one artifact type does not stop another`() {
+    // The AAR carries other classes; the plain jar is the recorded bytes. Each type searches its
+    // own file names, so the AAR's recorded miss must not stop the jar's search.
+    val good = byteArrayOf(6, 6, 6, 6)
+    val aar = makeAar(byteArrayOf(5, 5, 5))
+    val s = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+    s.createContext("/") { exchange ->
+      val path = exchange.requestURI.path
+      val body =
+        when {
+          path.endsWith("/widgets-1.2.3.aar") -> aar
+          path.endsWith("/widgets-1.2.3.jar") -> good
+          else -> null
+        }
+      exchange.sendResponseHeaders(if (body != null) 200 else 404, body?.size?.toLong() ?: -1L)
+      exchange.responseBody.use { if (body != null) it.write(body) }
+    }
+    s.start()
+    server = s
+    val base = "http://127.0.0.1:${s.address.port}"
+    val coord = maven(sha = sha256(good))
+
+    val asAar = strictResolver(network = base).resolve(coord.copy(type = "aar"))
+    val asJar = strictResolver(network = base).resolve(coord)
+
+    assertNull(asAar.file)
+    assertTrue(asAar.mismatch)
+    assertContentEquals(good, assertNotNull(asJar.file).readBytes())
+  }
+
+  @Test
+  fun `a lenient search records no miss`() {
+    val (base, hits) = startScriptedRepo(listOf(200), byteArrayOf(7, 7, 7))
+    val coord = maven(sha = "a".repeat(63) + "b")
+
+    networkResolver(base).resolve(coord)
+    val searched = hits.values.sum()
+    strictResolver(network = base).resolve(coord)
+
+    assertTrue(hits.values.sum() > searched, "a lenient search stops early, so proves nothing")
+  }
+
+  @Test
+  fun `a search with a transient failure is repeated`() {
+    val hits = java.util.concurrent.ConcurrentHashMap<String, Int>()
+    val s = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+    s.createContext("/") { exchange ->
+      val path = exchange.requestURI.path
+      hits.merge(path, 1, Int::plus)
+      // The plain artifact is other bytes; the module metadata is throttled, so the search is
+      // incomplete and proves nothing.
+      val status =
+        when {
+          path.endsWith("/widgets-1.2.3.jar") -> 200
+          path.endsWith(".module") -> 503
+          else -> 404
+        }
+      val body = byteArrayOf(7, 7, 7)
+      exchange.sendResponseHeaders(status, if (status == 200) body.size.toLong() else -1L)
+      exchange.responseBody.use { if (status == 200) it.write(body) }
+    }
+    s.start()
+    server = s
+    val base = "http://127.0.0.1:${s.address.port}"
+    val coord = maven(sha = "f".repeat(64))
+
+    strictResolver(network = base).apply { sleeper = {} }.resolve(coord)
+    val searched = hits.values.sum()
+    strictResolver(network = base).apply { sleeper = {} }.resolve(coord)
+
+    assertTrue(hits.values.sum() > searched, "an incomplete search is tried again: $hits")
+  }
+
+  @Test
   fun `requireVerified refuses a coordinate with no recorded hash`() {
     writeMavenJar(byteArrayOf(5, 5, 5))
 
