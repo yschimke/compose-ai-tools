@@ -529,6 +529,55 @@ class CoordinateResolverTest {
   }
 
   @Test
+  fun `a complete search that matched nothing is not repeated`() {
+    // A Bazel jar transformed under its coordinate: the recorded hash is the built jar's, and no
+    // repository serves those bytes under any name.
+    val (base, hits) = startScriptedRepo(listOf(200), byteArrayOf(7, 7, 7))
+    val coord = maven(sha = "e".repeat(64))
+
+    val first = strictResolver(network = base).resolve(coord)
+    val searched = hits.values.sum()
+    val second = strictResolver(network = base).resolve(coord)
+
+    assertNull(first.file)
+    assertNull(second.file)
+    assertTrue(searched > 1, "the first search probes past the plain artifact: $hits")
+    assertEquals(searched, hits.values.sum(), "the second resolution sends no request")
+    assertTrue(warnings.any { it.startsWith("not searching remote repositories") }, "$warnings")
+  }
+
+  @Test
+  fun `a search with a transient failure is repeated`() {
+    val hits = java.util.concurrent.ConcurrentHashMap<String, Int>()
+    val s = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+    s.createContext("/") { exchange ->
+      val path = exchange.requestURI.path
+      hits.merge(path, 1, Int::plus)
+      // The plain artifact is other bytes; the module metadata is throttled, so the search is
+      // incomplete and proves nothing.
+      val status =
+        when {
+          path.endsWith("/widgets-1.2.3.jar") -> 200
+          path.endsWith(".module") -> 503
+          else -> 404
+        }
+      val body = byteArrayOf(7, 7, 7)
+      exchange.sendResponseHeaders(status, if (status == 200) body.size.toLong() else -1L)
+      exchange.responseBody.use { if (status == 200) it.write(body) }
+    }
+    s.start()
+    server = s
+    val base = "http://127.0.0.1:${s.address.port}"
+    val coord = maven(sha = "f".repeat(64))
+
+    strictResolver(network = base).apply { sleeper = {} }.resolve(coord)
+    val searched = hits.values.sum()
+    strictResolver(network = base).apply { sleeper = {} }.resolve(coord)
+
+    assertTrue(hits.values.sum() > searched, "an incomplete search is tried again: $hits")
+  }
+
+  @Test
   fun `requireVerified refuses a coordinate with no recorded hash`() {
     writeMavenJar(byteArrayOf(5, 5, 5))
 

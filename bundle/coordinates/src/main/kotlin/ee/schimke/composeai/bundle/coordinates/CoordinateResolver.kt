@@ -112,9 +112,18 @@ public class CoordinateResolver(
       return Resolution(coord, file = candidates.first(), verified = false, mismatch = false)
     }
 
-    // Nothing local matched: try the network before settling.
+    // Nothing local matched: try the network before settling, unless an earlier complete search
+    // already proved no repository serves these bytes (see [noMatchMarker]).
     val fetchFailures = mutableListOf<FetchFailure>()
-    if (networkEnabled) {
+    val marker = noMatchMarker(coord)
+    val knownMiss = marker != null && isRegularFile(marker)
+    if (knownMiss) {
+      warn(
+        "not searching remote repositories for ${coord.group}:${coord.artifact}:" +
+          "${coord.version}: an earlier search found no copy matching the bundle's $expected.",
+      )
+    }
+    if (networkEnabled && !knownMiss) {
       // Strict: a repository serving other bytes is skipped, not the end of the search; a later
       // repository may hold the recorded build (two builds of one -SNAPSHOT, say).
       var rejectedDownload = false
@@ -143,8 +152,23 @@ public class CoordinateResolver(
       val servedOtherBytes =
         rejectedDownload || (fetched != null && !sha256Hex(fetched).equals(expected, true))
       if (expected != null && servedOtherBytes) {
-        (downloadClassified(coord, expected) ?: downloadModuleVariant(coord, expected))?.let {
-          return Resolution(coord, file = it, verified = true, mismatch = false, downloaded = true)
+        val probeFailures = mutableListOf<FetchFailure>()
+        (downloadClassified(coord, expected, probeFailures)
+            ?: downloadModuleVariant(coord, expected, probeFailures))
+          ?.let {
+            return Resolution(
+              coord,
+              file = it,
+              verified = true,
+              mismatch = false,
+              downloaded = true,
+            )
+          }
+        // A complete answer: a repository served other bytes, and no classifier or module variant
+        // matched either. Without a transient failure that is final for a release, so record it
+        // and skip the whole search next time (a Bazel jar transformed under its coordinate, say).
+        if (marker != null && (fetchFailures + probeFailures).none { it.transient }) {
+          writeNoMatchMarker(marker)
         }
       }
       if (fetched == null && rejectedDownload) {
@@ -374,12 +398,14 @@ public class CoordinateResolver(
   private fun downloadClassified(
     coord: BundleReader.ClasspathEntry.Maven,
     expected: String,
+    failures: MutableList<FetchFailure>,
   ): File? {
     if (isSnapshot(coord.version)) return null
     val extension = coord.type.ifBlank { "jar" }
     val names = PLATFORM_CLASSIFIERS.map { "${coord.artifact}-${coord.version}-$it.$extension" }
-    // Misses here are expected (most names 404) and say nothing about the plain artifact.
-    return download(coord, mutableListOf(), { sha256Hex(it).equals(expected, true) }, names)?.also {
+    // Misses here are expected (most names 404) and say nothing about the plain artifact; they are
+    // collected only so a transient one keeps [resolve] from recording a miss.
+    return download(coord, failures, { sha256Hex(it).equals(expected, true) }, names)?.also {
       warn(
         "resolved ${coord.group}:${coord.artifact}:${coord.version} as ${it.name}, " +
           "the platform variant matching the bundle's sha256",
@@ -469,6 +495,7 @@ public class CoordinateResolver(
   private fun downloadModuleVariant(
     coord: BundleReader.ClasspathEntry.Maven,
     expected: String,
+    failures: MutableList<FetchFailure>,
   ): File? {
     if (isSnapshot(coord.version)) return null
     val versionDir = "${coord.group.replace('.', '/')}/${coord.artifact}/${coord.version}"
@@ -477,8 +504,12 @@ public class CoordinateResolver(
     val module =
       remoteRepositories.firstNotNullOfOrNull { base ->
         val url = "${base.trimEnd('/')}/$versionDir/${coord.artifact}-${coord.version}.module"
-        if (fetchTo(url, moduleFile) == null) runCatching { moduleFile.readText() }.getOrNull()
-        else null
+        val failure = fetchTo(url, moduleFile)
+        if (failure == null) runCatching { moduleFile.readText() }.getOrNull()
+        else {
+          failures += failure
+          null
+        }
       } ?: return null
     val extension = coord.type.ifBlank { "jar" }
     val candidates =
@@ -489,7 +520,10 @@ public class CoordinateResolver(
     for (path in candidates) {
       val dest = File(downloadCacheDir, "$cacheRel/variant/${path.substringAfterLast('/')}")
       for (base in remoteRepositories) {
-        if (fetchTo("${base.trimEnd('/')}/$path", dest) != null) continue
+        fetchTo("${base.trimEnd('/')}/$path", dest)?.let {
+          failures += it
+          continue
+        }
         val match = materializeAll(dest).firstOrNull { sha256Hex(it).equals(expected, true) }
         if (match != null) {
           warn(
@@ -502,6 +536,27 @@ public class CoordinateResolver(
       }
     }
     return null
+  }
+
+  /**
+   * Where [resolve] records that no remote repository serves bytes matching [coord]'s recorded
+   * hash, or null when such a record would not hold: no hash, or a snapshot whose bytes can change.
+   * A release's published bytes cannot, so the record is permanent for that coordinate and hash.
+   */
+  private fun noMatchMarker(coord: BundleReader.ClasspathEntry.Maven): File? {
+    val expected = coord.sha256 ?: return null
+    if (isSnapshot(coord.version)) return null
+    val versionDir = "${coord.group.replace('.', '/')}/${coord.artifact}/${coord.version}"
+    return File(downloadCacheDir, "$versionDir/$expected/$NO_MATCH_MARKER")
+  }
+
+  private fun writeNoMatchMarker(marker: File) {
+    runCatching {
+      marker.parentFile?.mkdirs()
+      fileSystem.write(marker.path.toPath()) {
+        writeUtf8("No remote repository served bytes matching this sha256.\n")
+      }
+    }
   }
 
   private fun materialize(file: File): File? {
@@ -622,6 +677,9 @@ public class CoordinateResolver(
      * four attempts give a dropped connection a 7s window (1s, 2s, 4s).
      */
     internal const val MAX_ATTEMPTS: Int = 4
+
+    /** The file name of [noMatchMarker]'s record. */
+    internal const val NO_MATCH_MARKER: String = "no-match"
 
     /** The longest a server's `Retry-After` is honoured for; past it, the retry is not worth it. */
     internal const val MAX_RETRY_AFTER_MS: Long = 10_000L
