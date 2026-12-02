@@ -117,7 +117,9 @@ public class CoordinateResolver(
     // already proved no repository serves these bytes (see [noMatchMarker]).
     val fetchFailures = mutableListOf<FetchFailure>()
     val marker = noMatchMarker(coord)
-    val knownMiss = marker != null && isRegularFile(marker)
+    // Strict only: the marker says verified bytes are unavailable, not that a lenient resolver
+    // (which takes mismatched bytes with a warning) has nothing to download.
+    val knownMiss = requireVerified && marker != null && isRegularFile(marker)
     if (knownMiss) {
       warn(
         "not searching remote repositories for ${coord.group}:${coord.artifact}:" +
@@ -559,8 +561,9 @@ public class CoordinateResolver(
    * Where [resolve] records that no remote repository serves bytes matching [coord]'s recorded
    * hash, or null when such a record would not hold: no hash, or a snapshot whose bytes can change.
    * A release's published bytes cannot, so the record is permanent for that coordinate and hash —
-   * and for the [remoteRepositories] searched: it is named for them, so a resolver given another
-   * repository (a bundle's own, an operator's extra) searches afresh.
+   * and for the artifact type and the [remoteRepositories] searched: it is named for them, so a
+   * resolver given another repository (a bundle's own, an operator's extra) searches afresh. Only a
+   * strict resolver honours it.
    */
   private fun noMatchMarker(coord: BundleReader.ClasspathEntry.Maven): File? {
     val expected = coord.sha256 ?: return null
@@ -576,7 +579,10 @@ public class CoordinateResolver(
         .sha256()
         .hex()
         .take(16)
-    return File(downloadCacheDir, "$versionDir/$expected/$NO_MATCH_MARKER-$repositories")
+    // The type picks the file names searched (an `aar` and a `jar` search differ), so it is part
+    // of the identity too.
+    val type = coord.type.ifBlank { "jar" }
+    return File(downloadCacheDir, "$versionDir/$expected/$NO_MATCH_MARKER-$type-$repositories")
   }
 
   private fun writeNoMatchMarker(marker: File) {

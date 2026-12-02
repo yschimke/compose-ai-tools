@@ -576,6 +576,49 @@ class CoordinateResolverTest {
   }
 
   @Test
+  fun `a strict miss does not stop a lenient resolver downloading`() {
+    val (base, _) = startScriptedRepo(listOf(200), byteArrayOf(7, 7, 7))
+    val coord = maven(sha = "9".repeat(64))
+    assertNull(strictResolver(network = base).resolve(coord).file)
+
+    val r = networkResolver(base).resolve(coord)
+
+    assertContentEquals(byteArrayOf(7, 7, 7), assertNotNull(r.file).readBytes())
+    assertTrue(r.mismatch)
+  }
+
+  @Test
+  fun `a miss recorded for one artifact type does not stop another`() {
+    // The AAR carries other classes; the plain jar is the recorded bytes. Each type searches its
+    // own file names, so the AAR's recorded miss must not stop the jar's search.
+    val good = byteArrayOf(6, 6, 6, 6)
+    val aar = makeAar(byteArrayOf(5, 5, 5))
+    val s = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+    s.createContext("/") { exchange ->
+      val path = exchange.requestURI.path
+      val body =
+        when {
+          path.endsWith("/widgets-1.2.3.aar") -> aar
+          path.endsWith("/widgets-1.2.3.jar") -> good
+          else -> null
+        }
+      exchange.sendResponseHeaders(if (body != null) 200 else 404, body?.size?.toLong() ?: -1L)
+      exchange.responseBody.use { if (body != null) it.write(body) }
+    }
+    s.start()
+    server = s
+    val base = "http://127.0.0.1:${s.address.port}"
+    val coord = maven(sha = sha256(good))
+
+    val asAar = strictResolver(network = base).resolve(coord.copy(type = "aar"))
+    val asJar = strictResolver(network = base).resolve(coord)
+
+    assertNull(asAar.file)
+    assertTrue(asAar.mismatch)
+    assertContentEquals(good, assertNotNull(asJar.file).readBytes())
+  }
+
+  @Test
   fun `a lenient search records no miss`() {
     val (base, hits) = startScriptedRepo(listOf(200), byteArrayOf(7, 7, 7))
     val coord = maven(sha = "a".repeat(63) + "b")
