@@ -49,16 +49,15 @@ internal class SimulatorLauncherCommand(
       """
       |Usage: compose-preview $invokedAs [options] [<app.apk>]
       |
-      |Launches the standalone Android simulator (`yschimke/android-simulator`).
+      |Forwards to the standalone Android simulator (`yschimke/android-simulator`).
       |Resolves `--simulator-binary`, `COMPOSE_PREVIEW_SIMULATOR`, `android-simulator` on `PATH`,
-      |or auto-provisions the latest release from `yschimke/android-simulator`.
+      |or an already-cached release. Install with:
+      |  ${ReleasedDistribution.SIMULATOR.installCommand}
       """
         .trimMargin()
 
-    internal fun resolveBinary(args: List<String> = emptyList()): ServerBinaryDiscovery.Choice? {
-      val found = ServerBinaryDiscovery.choose(args, ReleasedDistribution.SIMULATOR)
-      return found ?: provisionSimulator()
-    }
+    internal fun resolveBinary(args: List<String> = emptyList()): ServerBinaryDiscovery.Choice? =
+      ServerBinaryDiscovery.choose(args, ReleasedDistribution.SIMULATOR)
 
     /**
      * Ensures `composeai.cli.libSimulatorDir` and `composeai.cli.libDex2jarDir` point at the
@@ -85,11 +84,6 @@ internal class SimulatorLauncherCommand(
         }
       }
     }
-
-    private fun provisionSimulator(): ServerBinaryDiscovery.Choice? =
-      ServerDistributionProvision.ensure(ReleasedDistribution.SIMULATOR)?.let {
-        ServerBinaryDiscovery.Choice(it.path, ServerBinaryDiscovery.CACHE)
-      }
 
     internal fun stripLauncherFlag(args: List<String>): List<String> = buildList {
       val flag = ReleasedDistribution.SIMULATOR.flag

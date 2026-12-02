@@ -39,6 +39,15 @@ class CliNameTest {
   }
 
   @Test
+  fun `server commands point at the compose-preview-server command`() {
+    for (command in listOf("serve", "browse", "ui-builder", "design", "a2ui")) {
+      val text = CliName.notice(command, "compose-preview")!!
+      assertTrue("compose-preview-server" in text, text)
+      assertTrue("compose-preview-server/main/scripts/install.sh" in text, text)
+    }
+  }
+
+  @Test
   fun `the notice prints once a day per command, at a terminal, unless silenced`() {
     val stamps = Files.createTempDirectory("cli-notices").toFile()
     val printed = mutableListOf<String>()

@@ -32,15 +32,36 @@ internal object CliName {
    */
   private val QUIET: Set<String> = setOf("mcp", "version", "help")
 
+  private data class MovedCommand(
+    val replacement: String,
+    val binary: String,
+    val install: String,
+  )
+
   private const val SIMULATOR_INSTALL: String =
     "curl -fsSL https://raw.githubusercontent.com/yschimke/android-simulator/main/scripts/install.sh | bash"
 
+  private const val SERVER_INSTALL: String =
+    "curl -fsSL https://raw.githubusercontent.com/yschimke/compose-preview-server/main/scripts/install.sh | bash"
+
   /** Commands that now belong to another binary, and the command line that replaces them. */
-  private val MOVED: Map<String, String> =
+  private val MOVED: Map<String, MovedCommand> =
     mapOf(
-      "android-simulator" to "android-simulator",
-      "launch" to "android-simulator",
-      "dwf-runtime" to "android-simulator dwf-runtime",
+      "android-simulator" to
+        MovedCommand("android-simulator", "android-simulator", SIMULATOR_INSTALL),
+      "launch" to MovedCommand("android-simulator", "android-simulator", SIMULATOR_INSTALL),
+      "dwf-runtime" to
+        MovedCommand("android-simulator dwf-runtime", "android-simulator", SIMULATOR_INSTALL),
+      "serve" to
+        MovedCommand("compose-preview-server serve", "compose-preview-server", SERVER_INSTALL),
+      "browse" to
+        MovedCommand("compose-preview-server serve", "compose-preview-server", SERVER_INSTALL),
+      "ui-builder" to
+        MovedCommand("compose-preview-server ui", "compose-preview-server", SERVER_INSTALL),
+      "design" to
+        MovedCommand("compose-preview-server design", "compose-preview-server", SERVER_INSTALL),
+      "a2ui" to
+        MovedCommand("compose-preview-server a2ui", "compose-preview-server", SERVER_INSTALL),
     )
 
   /** The name this process was started as. */
@@ -52,8 +73,8 @@ internal object CliName {
     if (invokedAs != LEGACY || command in QUIET) return null
     val moved = MOVED[command]
     return if (moved != null) {
-      "$LEGACY $command now ships as the android-simulator command: run `$moved ...` " +
-        "(install: $SIMULATOR_INSTALL). This alias goes away in a later release."
+      "$LEGACY $command now ships as the ${moved.binary} command: run `${moved.replacement} ...` " +
+        "(install: ${moved.install}). This alias goes away in a later release."
     } else {
       "$LEGACY is now $CURRENT: run `$CURRENT $command ...`. " +
         "The $LEGACY name goes away in a later release."

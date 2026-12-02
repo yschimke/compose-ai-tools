@@ -339,10 +339,6 @@ dependencies {
 
 val rcPlayerWasmDist = provider { zipTree(composePreviewRcPlayerWasm.singleFile) }
 
-val previewUiWasmDist =
-  files(project(":cli:serve-wasm").layout.buildDirectory.dir("wasmDist"))
-    .builtBy(":cli:serve-wasm:wasmFrontendDist")
-
 distributions {
   named("main") {
     contents {
@@ -350,8 +346,6 @@ distributions {
       into("lib-bta") { from(stageBtaLibs) }
       // Static browser sidecar: release-matched CMP/Skiko Remote Compose player assets.
       into("rc-player-wasm") { from(rcPlayerWasmDist) }
-      // The experimental Compose/Wasm preview browser, a release-matched static sidecar.
-      into("preview-ui") { from(previewUiWasmDist) }
     }
   }
 }
