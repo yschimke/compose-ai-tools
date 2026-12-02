@@ -15,7 +15,8 @@ Start with the tool you need. Each product ships independently with its own CLI,
 [Explore the tools](#the-tools){: .btn .btn-primary .fs-5 .mb-4 .mb-md-0 .mr-2 }
 [Get started](#get-started){: .btn .fs-5 .mb-4 .mb-md-0 .mr-2 }
 [UI Builder](https://ui.coo.ee/start){: .btn .fs-5 .mb-4 .mb-md-0 .mr-2 }
-[Android Simulator](https://preview.coo.ee/simulator/){: .btn .fs-5 .mb-4 .mb-md-0 }
+[Android Simulator](https://preview.coo.ee/simulator/){: .btn .fs-5 .mb-4 .mb-md-0 .mr-2 }
+[Livery](https://livery.coo.ee/){: .btn .fs-5 .mb-4 .mb-md-0 }
 
 ---
 
@@ -28,7 +29,7 @@ Start with the tool you need. Each product ships independently with its own CLI,
 | **Compose UI Builder** (`compose-ui-builder`) | Design screens and Wear widgets visually (or with an agent) from real Material 3 & Wear catalogs, then export Figma-compatible SVG or readable Compose source. | [UI Builder guide](https://ui.coo.ee/start) · [ui.coo.ee](https://ui.coo.ee/) | [`yschimke/compose-ui-builder`](https://github.com/yschimke/compose-ui-builder) |
 | **Compose Preview Server** (`compose-preview-server`) | Host browsable component catalogs, live interactive preview sessions, the Compose playground, and the hosted catalog MCP server. | [preview.coo.ee](https://preview.coo.ee/) | [`yschimke/compose-preview-server`](https://github.com/yschimke/compose-preview-server) |
 | **Agent Plugins & Skills** | One-command setup for Claude Code, Codex, Antigravity, Cursor, Gemini CLI, and OpenCode — targeted plugins per tool (`compose-render`, `android-simulator`, `compose-ui-builder`). | [Host setup](https://github.com/yschimke/compose-agent-plugins/blob/main/docs/host-setup.md) · [MCP](./mcp/) | [`yschimke/compose-agent-plugins`](https://github.com/yschimke/compose-agent-plugins) · [`yschimke/skills`](https://github.com/yschimke/skills) |
-| **Editor Extensions** | Inline Compose previews in VS Code / Cursor / Windsurf, plus UI Builder and Simulator plugins for IntelliJ & Android Studio. | [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=yuri-schimke.compose-preview) · [Open VSX](https://open-vsx.org/extension/yuri-schimke/compose-preview) | [`yschimke/compose-preview-vscode`](https://github.com/yschimke/compose-preview-vscode) · [`yschimke/compose-preview-ide`](https://github.com/yschimke/compose-preview-ide) |
+| **Editor Extensions** | Inline Compose previews in VS Code / Cursor / Windsurf, plus UI Builder and Simulator plugins for IntelliJ & Android Studio. | [VS Code](./ide/vscode/) · [IntelliJ & Android Studio](./ide/intellij/) | [`yschimke/compose-preview-vscode`](https://github.com/yschimke/compose-preview-vscode) · [`yschimke/compose-preview-ide`](https://github.com/yschimke/compose-preview-ide) |
 | **Livery** | Server-driven Remote Compose templates for mobile, launcher widgets, Wear OS, and web — signed manifests, contract binding, offline-first cache. | [livery.coo.ee](https://livery.coo.ee/) | [`yschimke/livery`](https://github.com/yschimke/livery) |
 | **Watch Face Tools** | Pure-Kotlin Watch Face Format (WFF) parser, validator, browser-capable APK packager, and Wear OS Watch Face Push marketplace tooling. | [Watch Face guide](https://github.com/yschimke/watchface-tools#readme) | [`yschimke/watchface-tools`](https://github.com/yschimke/watchface-tools) |
 
