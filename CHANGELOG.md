@@ -1,5 +1,14 @@
 # Changelog
 
+## [2.108.1](https://github.com/yschimke/compose-ai-tools/compare/v2.108.0...v2.108.1) (2026-12-02)
+
+
+### Bug Fixes
+
+* **deps:** update dependency com.github.luben:zstd-jni to v1.6.0-1 ([#6823](https://github.com/yschimke/compose-ai-tools/issues/6823)) ([2702999](https://github.com/yschimke/compose-ai-tools/commit/27029997ae10a750c09396cc382548724ce20ac7))
+* **deps:** update dependency ee.schimke.composeai:rc-players-bom to v4.3.0 ([#6824](https://github.com/yschimke/compose-ai-tools/issues/6824)) ([02a267b](https://github.com/yschimke/compose-ai-tools/commit/02a267b135324c7e40f3f8a4e92a0494f667176c))
+* **deps:** update rc-players to 4.3.0 ([#6821](https://github.com/yschimke/compose-ai-tools/issues/6821)) ([3681aad](https://github.com/yschimke/compose-ai-tools/commit/3681aad0e41f6c8c950397ec9c92fcbddd36673a))
+
 ## [2.108.0](https://github.com/yschimke/compose-ai-tools/compare/v2.107.3...v2.108.0) (2026-12-01)
 
 
