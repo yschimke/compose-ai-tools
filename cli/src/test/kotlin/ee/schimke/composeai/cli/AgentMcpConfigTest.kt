@@ -265,7 +265,7 @@ class AgentMcpConfigTest {
     assertEquals(listOf("claude", "claude", "codex", "codex"), hints.map { it.host })
     assertTrue(
       hints.any {
-        it.command == "/plugins" && it.note == "enable compose-preview in the plugin manager"
+        it.command == "/plugins" && it.note == "enable compose-render in the plugin manager"
       },
     )
     assertTrue(
@@ -283,14 +283,14 @@ class AgentMcpConfigTest {
       """
       |  antigravity:
       |      git clone https://github.com/yschimke/compose-agent-plugins.git && cd compose-agent-plugins
-      |      agy plugin install ./plugins/compose-preview && agy plugin enable compose-preview
+      |      agy plugin install ./plugins/compose-render && agy plugin enable compose-render
       |  claude (in Claude Code):
       |      /plugin marketplace add yschimke/compose-agent-plugins
-      |      /plugin install compose-preview@compose-agent-plugins
+      |      /plugin install compose-render@compose-agent-plugins
       |  codex (in a shell, then in Codex):
       |      codex plugin marketplace add yschimke/compose-agent-plugins
       |      /plugins
-      |        (enable compose-preview in the plugin manager)
+      |        (enable compose-render in the plugin manager)
       |"""
         .trimMargin(),
       text,

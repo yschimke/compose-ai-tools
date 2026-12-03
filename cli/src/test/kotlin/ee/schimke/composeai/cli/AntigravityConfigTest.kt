@@ -67,7 +67,7 @@ class AntigravityConfigTest {
       listOf(
         "info" to "${config.legacyConfig.path}: has compose-preview-mcp",
         "info" to "${config.currentConfig.path}: not present",
-        "info" to "compose-preview plugin not installed",
+        "info" to "compose-render plugin not installed",
       ),
       messages,
     )
@@ -87,6 +87,20 @@ class AntigravityConfigTest {
     val warnings = findings.filter { it.level == "warning" }
     assertEquals(listOf("antigravity.duplicate"), warnings.map { it.id })
     assertTrue(config.currentConfig.path in warnings.single().message)
+  }
+
+  @Test
+  fun `the per-tool compose-render plugin provides the server too`() {
+    assertEquals("compose-render", config.pluginDir.name)
+    File(home, ".gemini/config/plugins/compose-render").mkdirs()
+    write(config.currentConfig, entry)
+    assertTrue(config.pluginInstalled)
+    val findings = inspectAntigravity(config)
+    assertTrue(findings.any { it.message.startsWith("compose-render plugin installed at") })
+    assertEquals(
+      listOf("antigravity.duplicate"),
+      findings.filter { it.level == "warning" }.map { it.id },
+    )
   }
 
   @Test

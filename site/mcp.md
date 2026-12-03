@@ -120,8 +120,8 @@ without touching Gradle; `compose-render mcp doctor` reports what is set up.
   `compose-render mcp repair` (run by `compose-render update`) points existing
   entries at the stable launcher and drops a global `--project`, for example
   after an upgrade removed an old versioned directory.
-- **Plugins win.** With the Antigravity `compose-preview` plugin installed
-  (`~/.gemini/config/plugins/compose-preview`), `mcp install` and `mcp register`
+- **Plugins win.** With the Antigravity `compose-render` (or combined `compose-preview`) plugin
+  installed (`~/.gemini/config/plugins/<name>`), `mcp install` and `mcp register`
   write no global Antigravity entry, since the plugin already provides the
   server; `mcp doctor` names any older global `compose-preview-mcp` entry (in
   `~/.gemini/antigravity/mcp_config.json` or `~/.gemini/config/mcp_config.json`)

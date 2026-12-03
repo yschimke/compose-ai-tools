@@ -40,16 +40,18 @@ internal class ClaudeConfig(
   /** User settings, where `claude plugin install --scope user` records `enabledPlugins`. */
   val userSettings: File = File(configDir, "settings.json")
 
-  /** True when `installed_plugins.json` lists a `compose-preview@<marketplace>` plugin. */
+  /**
+   * True when `installed_plugins.json` lists a plugin carrying the server: `compose-render@…` or
+   * `compose-preview@…`.
+   */
   val pluginInstalled: Boolean
     get() = installedPluginRecords().isNotEmpty()
 
   /**
    * True only when the plugin certainly serves every session: `installed_plugins.json` holds a
-   * user-scope install of `compose-preview@<marketplace>` and the user settings enable that same
-   * id. This gates *removing* a user-scope entry, so anything less certain (a project- or
-   * local-scope install, no `enabledPlugins` record, `false`, an unreadable file) is false and the
-   * entry stays.
+   * user-scope install of one of [PLUGIN_NAMES] and the user settings enable that same id. This
+   * gates *removing* a user-scope entry, so anything less certain (a project- or local-scope
+   * install, no `enabledPlugins` record, `false`, an unreadable file) is false and the entry stays.
    */
   val pluginEnabledForUser: Boolean
     get() {
@@ -66,7 +68,7 @@ internal class ClaudeConfig(
   private fun installedPluginRecords(): Map<String, List<JsonObject>> {
     val plugins = readObject(installedPlugins)?.get("plugins") as? JsonObject ?: return emptyMap()
     return plugins
-      .filterKeys { it.startsWith("$PLUGIN_NAME@") }
+      .filterKeys { id -> PLUGIN_NAMES.any { id.startsWith("$it@") } }
       .mapValues { (_, value) ->
         when (value) {
           is JsonArray -> value.filterIsInstance<JsonObject>()
@@ -103,7 +105,11 @@ internal class ClaudeConfig(
     McpHostRepair.hasClaudeUserEntry(claudeJson.takeIf { it.isFile }?.readText())
 
   companion object {
-    const val PLUGIN_NAME = "compose-preview"
+    /**
+     * The plugins that carry `compose-preview-mcp`: per-tool `compose-render`, then the combined
+     * one.
+     */
+    val PLUGIN_NAMES = listOf("compose-render", "compose-preview")
   }
 }
 

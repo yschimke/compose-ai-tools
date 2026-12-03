@@ -222,12 +222,12 @@ internal object AgentMcpConfig {
       ),
       PluginInstallHint(
         "antigravity",
-        "agy plugin install ./plugins/compose-preview && agy plugin enable compose-preview",
+        "agy plugin install ./plugins/compose-render && agy plugin enable compose-render",
       ),
       PluginInstallHint("claude", "/plugin marketplace add yschimke/compose-agent-plugins"),
-      PluginInstallHint("claude", "/plugin install compose-preview@compose-agent-plugins"),
+      PluginInstallHint("claude", "/plugin install compose-render@compose-agent-plugins"),
       PluginInstallHint("codex", "codex plugin marketplace add yschimke/compose-agent-plugins"),
-      PluginInstallHint("codex", "/plugins", "enable compose-preview in the plugin manager"),
+      PluginInstallHint("codex", "/plugins", "enable compose-render in the plugin manager"),
     )
 }
 
