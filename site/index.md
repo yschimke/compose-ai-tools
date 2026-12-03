@@ -118,7 +118,7 @@ which bootstraps `compose-render`.
 
 | Tool | Install | Updates |
 | --- | --- | --- |
-| `compose-render` (`compose-preview` is its deprecated alias) | `curl -fsSL https://raw.githubusercontent.com/yschimke/compose-ai-tools/main/scripts/install.sh \| bash -s -- --cli-only` | **Manual** (`compose-render update` / re-run `install.sh`); **Fixed** via `install.sh <version>` |
+| `compose-render` (`compose-preview` is its deprecated alias) | `curl -fsSL https://raw.githubusercontent.com/yschimke/compose-ai-tools/main/scripts/install.sh \| bash -s -- --cli-only` | **Manual** (`compose-render self-update` / re-run `install.sh`); **Fixed** via `install.sh <version>` |
 | `compose-preview-mcp` | Auto-fetched by `compose-render mcp serve` | **Auto** (daily refresh); **Fixed** via `COMPOSE_PREVIEW_MCP_VERSION` |
 | `android-simulator` | `curl -fsSL https://raw.githubusercontent.com/yschimke/android-simulator/main/scripts/install.sh \| bash` | **Manual** (`android-simulator self-update` or OS package); **Fixed** via `install.sh <version>` |
 | `compose-preview-server` | `curl -fsSL https://raw.githubusercontent.com/yschimke/compose-preview-server/main/scripts/install.sh \| bash` | **Manual** (re-run `install.sh`); **Fixed** via `install.sh <version>` |
