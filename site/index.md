@@ -60,17 +60,16 @@ PNG) and the **Android Simulator** (run a whole app with no emulator); install e
 curl -fsSL https://raw.githubusercontent.com/yschimke/compose-agent-plugins/main/scripts/cursor-install.py | python3 - --plugin compose-render --plugin android-simulator
 ```
 
-**Antigravity** has no per-tool plugins yet, so its installer adds the combined `compose-preview`
-plugin, which carries both tools:
+**Antigravity** — the same per-tool plugins, from an installer, then restart Antigravity:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/yschimke/compose-agent-plugins/main/scripts/antigravity-install.py | python3 -
+curl -fsSL https://raw.githubusercontent.com/yschimke/compose-agent-plugins/main/scripts/antigravity-install.py | python3 - --plugin compose-render --plugin android-simulator
 ```
 
 A plugin brings the skills and MCP servers. On first use its setup skill checks for the command it
 needs — `compose-render` (Java 17) or `android-simulator` (Java 21) — and offers to install just that
 command. Then ask your agent to *render one of my previews* or *launch my app in
-the simulator*. OpenCode and other hosts:
+the simulator*. OpenCode (whose installer takes the same `--plugin` options) and other hosts:
 [host setup](https://github.com/yschimke/compose-agent-plugins/blob/main/docs/host-setup.md).
 
 ### With any other agent (Gemini CLI, Copilot, …)

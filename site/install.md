@@ -267,9 +267,8 @@ on every Gradle invocation it makes — no project changes needed.
 ## Agents
 
 Claude Code and Codex take one plugin per tool: `compose-render` (render your previews),
-`android-simulator` (run your app) and `compose-ui-builder` (design screens), and Cursor takes
-the same plugins from an installer. Only Antigravity still uses the combined `compose-preview`
-plugin, until its installer learns the per-tool ones.
+`android-simulator` (run your app) and `compose-ui-builder` (design screens), and Cursor, Antigravity
+and OpenCode take the same plugins from their installers' `--plugin` option.
 
 Claude Code:
 
@@ -290,10 +289,10 @@ codex plugin marketplace add yschimke/compose-agent-plugins
 then enable `compose-render` (and optionally `android-simulator`, `compose-ui-builder`) from
 `/plugins`.
 
-Antigravity (the combined `compose-preview` plugin):
+Antigravity (the same per-tool plugins), then restart Antigravity:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/yschimke/compose-agent-plugins/main/scripts/antigravity-install.py | python3 -
+curl -fsSL https://raw.githubusercontent.com/yschimke/compose-agent-plugins/main/scripts/antigravity-install.py | python3 - --plugin compose-render --plugin android-simulator
 ```
 
 Cursor (the same per-tool plugins), then Developer: Reload Window:
