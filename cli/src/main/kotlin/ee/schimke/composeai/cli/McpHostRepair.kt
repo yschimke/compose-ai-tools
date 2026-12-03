@@ -403,13 +403,13 @@ internal object McpHostRepair {
     if (!isCliWrittenClaudeUserEntry(text)) {
       return DuplicateRemoval(
         false,
-        "kept $where: it duplicates the compose-preview plugin's server but was not written by " +
+        "kept $where: it duplicates the compose-render plugin's server but was not written by " +
           "compose-preview; remove it yourself with " +
           "`claude mcp remove $SERVER --scope user` if it is not needed",
         text,
       )
     }
-    val because = "it duplicates the compose-preview plugin's server"
+    val because = "it duplicates the compose-render plugin's server"
     if (claude != null) {
       val exit = claude(claudeUserRemoveCommand(), null)
       return if (exit == 0) {

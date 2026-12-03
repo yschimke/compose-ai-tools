@@ -79,6 +79,12 @@ class ClaudePluginDuplicateTest {
   }
 
   @Test
+  fun `the per-tool compose-render plugin is enabled for the user too`() {
+    installPlugin(id = "compose-render@compose-agent-plugins")
+    assertTrue(claude.pluginEnabledForUser)
+  }
+
+  @Test
   fun `the extended enabledPlugins form counts as enabled`() {
     installPlugin(enabled = "\"^1.0.0\"")
     assertTrue(claude.pluginEnabledForUser)

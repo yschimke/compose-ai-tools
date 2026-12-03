@@ -90,7 +90,7 @@ internal class McpCommand(
                  Codex and OpenCode configs: a missing or versioned launcher path
                  (…/compose-preview-<version>/bin/) becomes the stable one, and a global
                  entry's --project is dropped. Never adds entries. When the Claude Code
-                 compose-preview plugin is installed and enabled for the user, removes the
+                 compose-render plugin is installed and enabled for the user, removes the
                  user-scope entry an earlier install wrote, since the plugin serves the same
                  tools. `update` runs it.
         doctor   Report per-module descriptor state (no mutations).
@@ -131,7 +131,7 @@ internal class McpCommand(
                              Run `claude mcp add --scope user` for compose-preview-mcp
                              when absent (repaired in place when broken). Detected when
                              `claude` is on PATH or ~/.claude/ exists. Skipped when the
-                             compose-preview plugin is installed (it provides the server).
+                             compose-render plugin is installed (it provides the server).
         --codex / --no-codex
                              Merge a [mcp_servers.compose-preview-mcp] table into Codex's
                              config.toml. Detected when `codex` is on PATH or ~/.codex/
@@ -722,7 +722,7 @@ internal class McpCommand(
       true,
       antigravity.pluginDir.absolutePath,
       null,
-      "provided by the compose-preview plugin; no global entry written",
+      "provided by the ${antigravity.pluginDir.name} plugin; no global entry written",
       antigravity.found().filter { it.hasEntry }.map { duplicateAntigravityEntry(it.file) },
     )
 
@@ -754,7 +754,7 @@ internal class McpCommand(
       true,
       claude.installedPlugins.absolutePath,
       null,
-      "provided by the compose-preview plugin; no global entry written",
+      "provided by the compose-render plugin; no global entry written",
       changes,
     )
   }

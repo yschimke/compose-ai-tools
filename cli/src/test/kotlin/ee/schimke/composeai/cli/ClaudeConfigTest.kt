@@ -60,6 +60,13 @@ class ClaudeConfigTest {
   }
 
   @Test
+  fun `the per-tool compose-render plugin counts`() {
+    val config = ClaudeConfig(home, configDirOverride = null)
+    write(config.installedPlugins, installed("compose-render@compose-agent-plugins"))
+    assertTrue(config.pluginInstalled)
+  }
+
+  @Test
   fun `other plugins with a similar name do not count`() {
     val config = ClaudeConfig(home, configDirOverride = null)
     write(
