@@ -25,10 +25,10 @@ codex plugin marketplace add yschimke/compose-agent-plugins
 then enable `compose-render` (and optionally `android-simulator`, `compose-ui-builder`) from
 `/plugins`.
 
-Antigravity (the combined `compose-preview` plugin):
+Antigravity (the same per-tool plugins), then restart Antigravity:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/yschimke/compose-agent-plugins/main/scripts/antigravity-install.py | python3 -
+curl -fsSL https://raw.githubusercontent.com/yschimke/compose-agent-plugins/main/scripts/antigravity-install.py | python3 - --plugin compose-render --plugin android-simulator
 ```
 
 Any other agent (Gemini CLI, Copilot, …), or no plugin system — each tool's own installer, then
