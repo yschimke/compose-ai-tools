@@ -10,8 +10,11 @@ Claude Code:
 
 ```text
 /plugin marketplace add yschimke/compose-agent-plugins
-/plugin install compose-preview@compose-agent-plugins
+/plugin install compose-render@compose-agent-plugins
 ```
+
+(add `android-simulator@compose-agent-plugins` to run your app without an emulator, or
+`compose-ui-builder@compose-agent-plugins` to design screens; they combine).
 
 Codex:
 
@@ -19,9 +22,10 @@ Codex:
 codex plugin marketplace add yschimke/compose-agent-plugins
 ```
 
-then enable `compose-preview` from `/plugins`.
+then enable `compose-render` (and optionally `android-simulator`, `compose-ui-builder`) from
+`/plugins`.
 
-Antigravity:
+Antigravity (the combined `compose-preview` plugin):
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/yschimke/compose-agent-plugins/main/scripts/antigravity-install.py | python3 -
@@ -33,7 +37,8 @@ Any other agent (Gemini CLI, OpenCode, Cursor, Copilot, …), or no plugin syste
 curl -fsSL https://raw.githubusercontent.com/yschimke/skills/main/scripts/install.sh | bash
 ```
 
-Then **ask your agent to render one of your previews.**
+Then **ask your agent to render one of your previews.** Desktop installs (VS Code, the CLI, the
+simulator's installers) and every other route: <https://preview.coo.ee/start/#get-started>.
 [Other hosts and install options](https://github.com/yschimke/compose-agent-plugins/blob/main/docs/host-setup.md).
 
 ### Without an agent

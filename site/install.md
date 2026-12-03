@@ -13,7 +13,8 @@ CI, and requirements.
 
 | You want | Go to |
 |---|---|
-| Your coding agent rendering previews (Claude Code, Codex, Antigravity) | The `compose-preview` plugin from [compose-agent-plugins](https://github.com/yschimke/compose-agent-plugins); the commands are under [Agents](#agents) |
+| Your coding agent rendering previews (Claude Code, Codex, Antigravity, Cursor) | A plugin from [compose-agent-plugins](https://github.com/yschimke/compose-agent-plugins) (`compose-render`, or the combined `compose-preview`); the commands are under [Agents](#agents) |
+| The Android Simulator (desktop or agent) | [Get started](../#get-started) on the home page |
 | Any other agent, or just the CLI | `install.sh`, under [CLI](#cli); flags, `npx skills` and updating are in [compose-preview setup](https://github.com/yschimke/skills/blob/main/skills/compose-preview/references/setup.md) |
 | Other hosts, and per-host MCP wiring | [host setup](https://github.com/yschimke/compose-agent-plugins/blob/main/docs/host-setup.md) |
 | The local vs hosted MCP server, and the one hosted URL | [Agents & MCP](../mcp/#two-mcp-servers-local-and-hosted) |
@@ -22,7 +23,7 @@ CI, and requirements.
 
 The `compose-preview` binary works against any Compose project with **no
 build edits** — it injects the preview plugin at runtime via a bundled
-Gradle init script. Install it (and the two default agent skills) with:
+Gradle init script. Install it (and the five default agent skills) with:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/yschimke/skills/main/scripts/install.sh | bash
@@ -263,15 +264,19 @@ on every Gradle invocation it makes — no project changes needed.
 
 ## Agents
 
-One install per host. Each gives the agent the `compose-preview` and
-`compose-ui-builder` skills, the local MCP server and the hosted catalog server.
+Claude Code and Codex take one plugin per tool: `compose-render` (render your previews),
+`android-simulator` (run your app) and `compose-ui-builder` (design screens). Antigravity and
+Cursor take the combined `compose-preview` plugin, which carries all three.
 
 Claude Code:
 
 ```text
 /plugin marketplace add yschimke/compose-agent-plugins
-/plugin install compose-preview@compose-agent-plugins
+/plugin install compose-render@compose-agent-plugins
 ```
+
+(add `android-simulator@compose-agent-plugins` to run your app without an emulator, or
+`compose-ui-builder@compose-agent-plugins` to design screens; they combine).
 
 Codex:
 
@@ -279,12 +284,19 @@ Codex:
 codex plugin marketplace add yschimke/compose-agent-plugins
 ```
 
-then enable `compose-preview` from `/plugins`.
+then enable `compose-render` (and optionally `android-simulator`, `compose-ui-builder`) from
+`/plugins`.
 
-Antigravity:
+Antigravity (the combined `compose-preview` plugin):
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/yschimke/compose-agent-plugins/main/scripts/antigravity-install.py | python3 -
+```
+
+Cursor (the combined `compose-preview` plugin), then Developer: Reload Window:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/yschimke/compose-agent-plugins/main/scripts/cursor-install.py | python3 -
 ```
 
 Any other agent (Gemini CLI, OpenCode, Cursor, Copilot, …), or no plugin system:

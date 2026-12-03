@@ -35,6 +35,14 @@ test with it today and where the gaps are. The flag-by-flag and
 command-by-command reference is
 [`docs/SIMULATOR.md`][ref].
 
+## Install
+
+The simulator is its own command, `android-simulator`; `compose-preview android-simulator` runs the
+same thing through the preview CLI. Desktop installers (`.dmg`, `.msi`, `.deb`, Arch), the install
+script, and the `android-simulator` agent plugin are all under
+[Get started](../#get-started). With the standalone command, drop the `compose-preview` prefix
+from the examples on this page: `android-simulator app-debug.apk`.
+
 ## Requirements
 
 - **Java 21+** for the simulator JVM (`--java <jdk>` or
