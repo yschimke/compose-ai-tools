@@ -13,32 +13,34 @@ CI, and requirements.
 
 | You want | Go to |
 |---|---|
-| Your coding agent rendering previews (Claude Code, Codex, Antigravity, Cursor) | A plugin from [compose-agent-plugins](https://github.com/yschimke/compose-agent-plugins) (`compose-render`, or the combined `compose-preview`); the commands are under [Agents](#agents) |
+| Your coding agent rendering previews (Claude Code, Codex, Antigravity, Cursor) | The `compose-render` plugin from [compose-agent-plugins](https://github.com/yschimke/compose-agent-plugins); the commands are under [Agents](#agents) |
 | The Android Simulator (desktop or agent) | [Get started](../#get-started) on the home page |
-| Any other agent, or just the CLI | `install.sh`, under [CLI](#cli); flags, `npx skills` and updating are in [compose-preview setup](https://github.com/yschimke/skills/blob/main/skills/compose-preview/references/setup.md) |
+| Any other agent, or just the CLI | `install.sh`, under [CLI](#cli); flags, `npx skills` and updating are in [compose-render setup](https://github.com/yschimke/skills/blob/main/skills/compose-preview/references/setup.md) |
 | Other hosts, and per-host MCP wiring | [host setup](https://github.com/yschimke/compose-agent-plugins/blob/main/docs/host-setup.md) |
 | The local vs hosted MCP server, and the one hosted URL | [Agents & MCP](../mcp/#two-mcp-servers-local-and-hosted) |
 
 ## CLI
 
-The `compose-preview` binary works against any Compose project with **no
+The `compose-render` binary works against any Compose project with **no
 build edits** — it injects the preview plugin at runtime via a bundled
-Gradle init script. Install it (and the five default agent skills) with:
+Gradle init script. Install it with its own installer:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/yschimke/skills/main/scripts/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/yschimke/compose-ai-tools/main/scripts/install.sh | bash -s -- --cli-only
 ```
+
+(Without `--cli-only` the same script also installs the agent skills.)
 
 Then:
 
 ```sh
-compose-preview doctor    # check Java + project compatibility
-compose-preview list      # scan @Preview annotations
-compose-preview render    # render every @Preview to PNG
-compose-preview browse    # Storybook-like local component browser
-compose-preview render-matrix --id com.example.MyPreview \
+compose-render doctor    # check Java + project compatibility
+compose-render list      # scan @Preview annotations
+compose-render render    # render every @Preview to PNG
+compose-render browse    # Storybook-like local component browser
+compose-render render-matrix --id com.example.MyPreview \
     --ui-mode light,dark --font-scale 1.0,2.0   # one preview across a grid
-compose-preview render-cases remote-document-cases.json --id com.example.MyRemotePreview \
+compose-render render-cases remote-document-cases.json --id com.example.MyRemotePreview \
     --contact-sheet                             # Remote Compose documents with their data
 ```
 
@@ -65,7 +67,7 @@ plugin are detected and left alone, so mixed setups don't conflict.
 
 ## Pinning one version for every entrypoint
 
-compose-preview reaches a project through several doors — the CLI, the VS Code
+compose-render reaches a project through several doors — the CLI, the VS Code
 extension, the CI actions, an explicitly applied Gradle plugin — and by default
 each one uses whatever version *it* was installed at. On a project with more
 than one door in use that drifts, and a CLI newer than the plugin it's driving
@@ -75,9 +77,9 @@ compose-preview plugin applied") rather than the version skew it is.
 Pin the project once:
 
 ```sh
-compose-preview pin --cli      # pin to the CLI you just installed
-compose-preview pin 1.1.0      # …or to a specific release
-compose-preview pin            # show the pin, and whether your CLI matches
+compose-render pin --cli      # pin to the CLI you just installed
+compose-render pin 1.1.0      # …or to a specific release
+compose-render pin            # show the pin, and whether your CLI matches
 ```
 
 That writes a single line to your `gradle.properties`:
@@ -94,13 +96,13 @@ action's default `cli-version: auto` picks it up with no workflow change). If a
 project already pins `composePreviewCli` in `gradle/libs.versions.toml`, that's
 read as a pin too — nothing to add.
 
-`compose-preview doctor` reports the pin, its source, and whether the CLI on your
+`compose-render doctor` reports the pin, its source, and whether the CLI on your
 `$PATH` matches it. Unpinned projects keep working exactly as before; the pin is
 opt-in.
 
 The pin governs the **auto-injected** plugin — the zero-config path above. A module
 that declares `id("ee.schimke.composeai.preview") version "…"` itself keeps its own
-version, and `compose-preview pin` never edits build scripts or version catalogs:
+version, and `compose-render pin` never edits build scripts or version catalogs:
 auto-inject already leaves such a module alone, so its declaration is the single
 source of truth there. Full model:
 [VERSION_PIN.md](https://github.com/yschimke/compose-ai-tools/blob/main/docs/VERSION_PIN.md).
@@ -168,7 +170,7 @@ included-build apply and skips auto-inject automatically (no
    leaves your build alone:
 
    ```sh
-   compose-preview render
+   compose-render render
    ```
 
 This is the explicit "apply manually via your convention plugin" integration
@@ -249,7 +251,7 @@ needs extra Gradle flags), materialise the init script once and thread its
 path through each invocation:
 
 ```sh
-INIT_SCRIPT="$(compose-preview init-script --path)"
+INIT_SCRIPT="$(compose-render init-script --path)"
 ./gradlew --init-script "$INIT_SCRIPT" :app:composePreviewRenderAll
 ```
 
@@ -265,8 +267,9 @@ on every Gradle invocation it makes — no project changes needed.
 ## Agents
 
 Claude Code and Codex take one plugin per tool: `compose-render` (render your previews),
-`android-simulator` (run your app) and `compose-ui-builder` (design screens). Antigravity and
-Cursor take the combined `compose-preview` plugin, which carries all three.
+`android-simulator` (run your app) and `compose-ui-builder` (design screens), and Cursor takes
+the same plugins from an installer. Only Antigravity still uses the combined `compose-preview`
+plugin, until its installer learns the per-tool ones.
 
 Claude Code:
 
@@ -293,25 +296,28 @@ Antigravity (the combined `compose-preview` plugin):
 curl -fsSL https://raw.githubusercontent.com/yschimke/compose-agent-plugins/main/scripts/antigravity-install.py | python3 -
 ```
 
-Cursor (the combined `compose-preview` plugin), then Developer: Reload Window:
+Cursor (the same per-tool plugins), then Developer: Reload Window:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/yschimke/compose-agent-plugins/main/scripts/cursor-install.py | python3 -
+curl -fsSL https://raw.githubusercontent.com/yschimke/compose-agent-plugins/main/scripts/cursor-install.py | python3 - --plugin compose-render --plugin android-simulator
 ```
 
-Any other agent (Gemini CLI, OpenCode, Cursor, Copilot, …), or no plugin system:
+Any other agent (Gemini CLI, Copilot, …), or no plugin system — each tool's own installer, then
+the skills:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/yschimke/skills/main/scripts/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/yschimke/compose-ai-tools/main/scripts/install.sh | bash -s -- --cli-only  # compose-render
+curl -fsSL https://raw.githubusercontent.com/yschimke/android-simulator/main/scripts/install.sh | bash                 # android-simulator (optional)
+npx skills add yschimke/skills --global --yes --skill compose-preview --skill compose-design-review --skill android-simulator
 ```
 
 Then ask your agent to render one of your previews. An agent that can only
 fetch URLs can read the
 [`compose-preview` skill](https://github.com/yschimke/skills/blob/main/skills/compose-preview/SKILL.md),
-which checks for the CLI and bootstraps it if missing. Other hosts and MCP
+which checks for `compose-render` and bootstraps it if missing. Other hosts and MCP
 registration are in the
 [host setup notes](https://github.com/yschimke/compose-agent-plugins/blob/main/docs/host-setup.md);
-what `compose-preview mcp install` writes is on [Agents & MCP](../mcp/#register-the-local-server).
+what `compose-render mcp install` writes is on [Agents & MCP](../mcp/#register-the-local-server).
 
 ## CI / GitHub Actions
 

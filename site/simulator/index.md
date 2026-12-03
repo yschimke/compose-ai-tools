@@ -10,7 +10,7 @@ permalink: /simulator/
 
 # Android simulator
 
-`compose-preview android-simulator` runs a whole Android app — a debug APK, as
+`android-simulator` runs a whole Android app — a debug APK, as
 you'd install it on a device — in [Robolectric's simulator][robolectric-sim]. You get a
 desktop window you drive with the mouse and keyboard, or a JSON-lines control
 channel an agent drives. No emulator, no device, no `adb`, no GPU. It boots in
@@ -18,16 +18,17 @@ seconds, runs headless in CI and cloud sandboxes, and its system UI answers
 questions an emulator would make you click through by hand.
 
 ```sh
-compose-preview android-simulator app-debug.apk                      # a window
-compose-preview android-simulator app-debug.apk --control stdio      # an agent drives it
-compose-preview android-simulator app-debug.apk --launcher           # over a home screen
-compose-preview android-simulator phone.apk --pair watch.apk         # a phone and its watch
-compose-preview android-simulator --adb                              # a device adb and Studio see
+android-simulator app-debug.apk                      # a window
+android-simulator app-debug.apk --control stdio      # an agent drives it
+android-simulator app-debug.apk --launcher           # over a home screen
+android-simulator phone.apk --pair watch.apk         # a phone and its watch
+android-simulator --adb                              # a device adb and Studio see
 ```
 
-`compose-preview launch` is the command's original name. It's still there as
-an alias that takes the same flags, so existing scripts and MCP hosts keep
-working.
+`compose-preview android-simulator` and `compose-preview launch` are the
+command's older names. They still work as deprecated aliases that take the same
+flags, so existing scripts keep working; new setups install `android-simulator`
+itself.
 
 {: .warning }
 The simulator is a prototype that grows quickly. This page says what you can
@@ -37,11 +38,10 @@ command-by-command reference is
 
 ## Install
 
-The simulator is its own command, `android-simulator`; `compose-preview android-simulator` runs the
-same thing through the preview CLI. Desktop installers (`.dmg`, `.msi`, `.deb`, Arch), the install
-script, and the `android-simulator` agent plugin are all under
-[Get started](../#get-started). With the standalone command, drop the `compose-preview` prefix
-from the examples on this page: `android-simulator app-debug.apk`.
+The simulator is its own command, `android-simulator`, with its own installer and its own
+release. Desktop installers (`.dmg`, `.msi`, `.deb`, Arch), the install script, and the
+`android-simulator` agent plugin are all under [Get started](../#get-started). It doesn't need
+`compose-render` or Gradle: give it a debug APK.
 
 ## Requirements
 
@@ -80,23 +80,23 @@ default when there's no display.
 
 ![An agent's tap and swipe drawn over the window]({{ ev }}/agent-tap.png)
 
-**From an MCP host.** The local MCP server (`compose-preview mcp serve`, see
-[Agents & MCP](../mcp/)) wraps the control channel as its own set of tools,
-each titled "Android simulator: …" so they read apart from the preview tools:
+**From an MCP host.** `android-simulator mcp serve` (what the `android-simulator`
+agent plugin runs) wraps the control channel as its own set of tools:
 
 | Tool | Does |
 | --- | --- |
-| `android_simulator_launch` | starts an APK (or a Gradle `project`, a watch face, a pair) and returns a simulator id |
-| `android_simulator_command` | sends one control-channel command and returns its result and events |
-| `android_simulator_screenshot` | the display as an image |
-| `android_simulator_watchface_snapshot` | a watch face's status and a frame |
-| `android_simulator_logs` | the tail of the app's logcat and Robolectric's log |
-| `android_simulator_restart` / `_update` / `_reload` | a fresh JVM, a rebuilt APK, or a hot-swapped edit |
-| `android_simulator_adb` | adb against a simulator launched with `adb` |
-| `android_simulator_stop` | ends one |
+| `simulator_launch` | starts an APK (or a Gradle `project`, a watch face, a pair) and returns a simulator id |
+| `simulator_command` | sends one control-channel command and returns its result and events |
+| `simulator_screenshot` | the display as an image |
+| `simulator_watchface_snapshot` | a watch face's status and a frame |
+| `simulator_logs` | the tail of the app's logcat and Robolectric's log |
+| `simulator_restart` / `_update` / `_reload` | a fresh JVM, a rebuilt APK, or a hot-swapped edit |
+| `simulator_adb` | adb against a simulator launched with `adb` |
+| `simulator_stop` | ends one |
 
-Earlier MCP releases called these `simulator_*`. Those names still work but
-are no longer listed.
+Register it with any MCP host as a stdio server: command `android-simulator`, arguments
+`mcp serve`. The `compose-render` MCP server (`compose-render mcp serve`) still carries the same
+tools as `android_simulator_*` for older setups; don't register both.
 
 **As a device.** `--adb` makes the simulator a device that `adb` and Android
 Studio see, the way they see an emulator (`emulator-5554`): `adb install`,

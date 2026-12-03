@@ -12,7 +12,7 @@ PNG already lets an agent see its work. This page is for when you want a
 tighter, push-based loop than "run a command, read a file."
 
 Configuring an MCP client? The hosted server's one URL is
-`https://preview.coo.ee/mcp`; the local server is `compose-preview mcp serve`.
+`https://preview.coo.ee/mcp`; the local server is `compose-render mcp serve`.
 See [Two MCP servers](#two-mcp-servers-local-and-hosted) before adding either.
 
 ## The agent loop
@@ -21,7 +21,7 @@ A token-frugal feedback loop over Compose UI — the way
 [Playwright](https://playwright.dev) gave web agents one over the DOM: act by
 a stable reference, observe structure rather than pixels, and turn
 exploration into durable tests. These are exposed by the preview daemon's MCP
-server (and the `compose-preview` CLI where noted).
+server (and the `compose-render` CLI where noted).
 
 - **Target by semantic ref, not pixels.** `interactive/input` and
   `record_preview` accept a `target` (`testTag` / `role`+`text` / a stable
@@ -37,7 +37,7 @@ server (and the `compose-preview` CLI where noted).
   *semantically* (text, label, role, testTag, overflow…), matched by stable
   ref — a deterministic, pixel-free regression signal, the Compose analogue
   of Playwright's aria-snapshot diff.
-- **Matrix render.** `render_matrix` (and `compose-preview render-matrix`)
+- **Matrix render.** `render_matrix` (and `compose-render render-matrix`)
   renders one preview across a cross-product of
   `device × locale × uiMode × fontScale` in a single call, returning a
   per-cell hash and which cells changed — "does this survive small screen +
@@ -62,7 +62,7 @@ There are two different MCP servers. Configure each at most once.
 | | Local daemon MCP | Hosted catalog MCP |
 |---|---|---|
 | What it renders | **Your** project's `@Preview`s, on your machine | Published design-system catalogs (Material 3, Wear M3, …) and the UI Builder |
-| How it runs | stdio: `compose-preview mcp serve` | Streamable HTTP at **`https://preview.coo.ee/mcp`** |
+| How it runs | stdio: `compose-render mcp serve` | Streamable HTTP at **`https://preview.coo.ee/mcp`** |
 | Server name in configs | `compose-preview-mcp` | `compose-preview-catalog` |
 | Needs | The CLI on `PATH`, Java 17+, a Gradle project | Nothing local |
 
@@ -83,7 +83,7 @@ The rest of this page is about the local server.
 
 ## The local MCP server
 
-`compose-preview mcp serve` launches the local server (published from
+`compose-render mcp serve` launches the local server (published from
 [`compose-preview-mcp`](https://github.com/yschimke/compose-preview-mcp) and
 fetched on first use). It exposes the preview daemon's JSON-RPC over stdio, so
 MCP-aware agents can render previews on demand and be *notified* when bytes
@@ -102,12 +102,12 @@ For the full tool surface, URI scheme, and wire protocol see
 
 ### Register the local server
 
-Run `compose-preview mcp install` once from each Compose project's root. It
+Run `compose-render mcp install` once from each Compose project's root. It
 writes daemon descriptors and runs discovery for every module with the plugin
 applied, then registers `compose-preview-mcp` with each agent host it detects
 (Claude Code, Codex, OpenCode, Antigravity; `--<host>` / `--no-<host>` force or
-skip one). `compose-preview mcp register` does only the host registration,
-without touching Gradle; `compose-preview mcp doctor` reports what is set up.
+skip one). `compose-render mcp register` does only the host registration,
+without touching Gradle; `compose-render mcp doctor` reports what is set up.
 
 - **One global entry per host.** Each entry is `<stable launcher> mcp serve`
   (for example `~/.local/bin/compose-preview`), never a versioned
@@ -117,7 +117,7 @@ without touching Gradle; `compose-preview mcp doctor` reports what is set up.
   `opencode.json` with `--project=<dir>`.
 - **Healthy entries are left alone.** `mcp install` only adds a missing entry or
   repairs a broken one, preserving sibling keys and servers.
-  `compose-preview mcp repair` (run by `compose-preview update`) points existing
+  `compose-render mcp repair` (run by `compose-render update`) points existing
   entries at the stable launcher and drops a global `--project`, for example
   after an upgrade removed an old versioned directory.
 - **Plugins win.** With the Antigravity `compose-preview` plugin installed
@@ -134,7 +134,7 @@ without touching Gradle; `compose-preview mcp doctor` reports what is set up.
   `mcp.compose-preview-mcp` shape with `enabled: true` is not v2 configuration.
 
 `--codex-config`, `--opencode-config` and `--antigravity-config` name an
-explicit config file. Full flag list: `compose-preview mcp --help`. Per-host
+explicit config file. Full flag list: `compose-render mcp --help`. Per-host
 paths and verification steps (`opencode mcp list`, …):
 [host setup notes](https://github.com/yschimke/compose-agent-plugins/blob/main/docs/host-setup.md#registering-the-local-mcp-server)
 and the [OpenCode guide](https://github.com/yschimke/compose-agent-plugins/blob/main/docs/opencode.md).
@@ -148,7 +148,7 @@ variable, keeping the secret out of process arguments:
 
 ```sh
 COMPOSE_PREVIEW_UI_BUILDER_TOKEN='<grant>' \
-  compose-preview mcp serve --ui-builder-url https://preview.example/
+  compose-render mcp serve --ui-builder-url https://preview.example/
 ```
 
 Grants keep `ui-builder-read`, `ui-builder-write`, and `ui-builder-export`
@@ -166,7 +166,7 @@ points:
 { "schema": "compose-preview-settings/v1", "values": { "darkTheme": true, "locale": "fr" } }
 ```
 
-The `compose-preview` CLI reads the same file (it never writes it) with the
+The `compose-render` CLI reads the same file (it never writes it) with the
 server's precedence: **an explicit flag beats a setting, which beats the
 built-in default.**
 
@@ -190,11 +190,11 @@ warns once and every default applies.
 ## Deep links into the ChatGPT / Codex sidebar
 
 The local server's `previews_library` tool is a sidebar app, and
-`compose-preview show --link` prints a link per preview that opens it there,
+`compose-render show --link` prints a link per preview that opens it there,
 rendered on open:
 
 ```
-compose-preview show --id com.example.HomeKt.HomePreview --link \
+compose-render show --id com.example.HomeKt.HomePreview --link \
   --openai-plugin-id <plugin id> --openai-marketplace <marketplace>
 ```
 

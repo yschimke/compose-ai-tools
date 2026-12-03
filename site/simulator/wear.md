@@ -19,12 +19,12 @@ watch face, the app launcher, the notification stream, the tiles and widgets
 carousel, and quick settings.
 
 ```sh
-compose-preview android-simulator wear.apk --launcher                 # the app, over a watch face
-compose-preview android-simulator wear.apk --tile .MyTileService      # a tile in the carousel
-compose-preview android-simulator --watchface face.apk                # a WFF watch face, nothing else
-compose-preview android-simulator --watchface face.apk --install comp.apk   # face + complication app
-compose-preview android-simulator phone.apk --pair wear.apk           # a phone and its watch
-compose-preview android-simulator wear.apk --data-layer agent --control stdio  # the agent as the phone
+android-simulator wear.apk --launcher                 # the app, over a watch face
+android-simulator wear.apk --tile .MyTileService      # a tile in the carousel
+android-simulator --watchface face.apk                # a WFF watch face, nothing else
+android-simulator --watchface face.apk --install comp.apk   # face + complication app
+android-simulator phone.apk --pair wear.apk           # a phone and its watch
+android-simulator wear.apk --data-layer agent --control stdio  # the agent as the phone
 ```
 
 | On a watch | Goes to | Command |
@@ -80,7 +80,7 @@ replaces the demo face with one of two kinds:
   `watch_face_info.xml`) run one of two ways:
   - **Google's runtime.** When `DeclarativeWatchFaceRuntime.apk` is cached,
     the simulator hosts the WFF package in Google's own runtime. The APK is
-    never redistributed: `compose-preview android-simulator dwf-runtime pull
+    never redistributed: `android-simulator dwf-runtime pull
     --from-adb` copies it from your own Wear emulator, and `dwf-runtime
     install <apk>` registers a local copy.
   - **The built-in compiler.** Without the runtime (or with `--dwf-runtime

@@ -195,7 +195,7 @@ warns when it finds one.
 `@AnimatedPreview` and `@InteractionPreview` stop at 5 s and 10 s. Some recordings tell a longer
 story made of several changes, each driven by the host: a door opening, then dusk falling for
 three simulated hours, then the door closing. Put that story in the preview and record it with
-`compose-preview record`. You don't need to step frames by hand.
+`compose-render record`. You don't need to step frames by hand.
 
 1. **The preview owns the timeline.** Drive state from a `LaunchedEffect` with `delay()`. A
    recording runs on the virtual frame clock, so every `delay` lands exactly where you put it,
@@ -232,7 +232,7 @@ three simulated hours, then the door closing. Put that story in the preview and 
    ```
 
    ```shell
-   compose-preview record --preview GarageAtDusk --script length.json --out garage.apng
+   compose-render record --preview GarageAtDusk --script length.json --out garage.apng
    ```
 
 4. **Choose the size, and the format for where it goes.** The cost is the number of frames times

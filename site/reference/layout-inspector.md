@@ -82,7 +82,7 @@ Backed on Android by the daemon's `RootForTest` carried on
 `build/compose-previews/data/<id>/layout-inspector.json` and
 `compose-semantics.json`.
 
-The `compose-preview serve` viewer projects the same tree into three
+The `compose-render browse` viewer projects the same tree into three
 inspection layers over the rendered frame — **Overlays → Inspect →
 Typography** (per text node: resolved size / line height / face / weight,
 from `ComposeSemanticsNode.typography`), **Theme attributes** (per

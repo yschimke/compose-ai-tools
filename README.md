@@ -31,10 +31,13 @@ Antigravity (the combined `compose-preview` plugin):
 curl -fsSL https://raw.githubusercontent.com/yschimke/compose-agent-plugins/main/scripts/antigravity-install.py | python3 -
 ```
 
-Any other agent (Gemini CLI, OpenCode, Cursor, Copilot, …), or no plugin system:
+Any other agent (Gemini CLI, Copilot, …), or no plugin system — each tool's own installer, then
+the skills:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/yschimke/skills/main/scripts/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/yschimke/compose-ai-tools/main/scripts/install.sh | bash -s -- --cli-only  # compose-render
+curl -fsSL https://raw.githubusercontent.com/yschimke/android-simulator/main/scripts/install.sh | bash                 # android-simulator (optional)
+npx skills add yschimke/skills --global --yes --skill compose-preview --skill compose-design-review --skill android-simulator
 ```
 
 Then **ask your agent to render one of your previews.** Desktop installs (VS Code, the CLI, the
@@ -46,8 +49,8 @@ simulator's installers) and every other route: <https://preview.coo.ee/start/#ge
 - **VS Code** (or Cursor / Windsurf / VSCodium): install **Compose Preview** from the
   [Marketplace](https://marketplace.visualstudio.com/items?itemName=yuri-schimke.compose-preview) or
   [Open VSX](https://open-vsx.org/extension/yuri-schimke/compose-preview). No project changes.
-- **CLI**: the `install.sh` one-liner above installs `compose-preview`; then
-  `compose-preview render` (every `@Preview` to PNG) or `compose-preview browse`. No build edits:
+- **CLI**: the `compose-ai-tools` one-liner above installs `compose-render`; then
+  `compose-render render` (every `@Preview` to PNG) or `compose-render browse`. No build edits:
   it injects itself into projects that already apply `com.android.application` /
   `com.android.library` / `org.jetbrains.compose`.
 - **Gradle plugin**: version-pinned, on
@@ -65,7 +68,7 @@ None of this is required to get value from the tool.
   and [`compose-preview-ci`](https://github.com/yschimke/skills/tree/main/skills/compose-preview-ci)
   skills review UI PRs and set that CI up.
 - **[UI Builder](https://ui.coo.ee/start)** — design a new screen with an agent.
-- **[Whole-app simulator](docs/SIMULATOR.md)** — `compose-preview android-simulator app.apk`, no emulator ([site](https://preview.coo.ee/start/simulator/)).
+- **[Whole-app simulator](docs/SIMULATOR.md)** — `android-simulator app.apk`, no emulator ([site](https://preview.coo.ee/start/simulator/)).
 - **[Data products](https://preview.coo.ee/start/reference/)** — structured data
   alongside each PNG: accessibility findings, layout trees, theme tokens, recomposition heat maps,
   drawn text, resource captures, and more.
