@@ -4,20 +4,21 @@
 
 Core path: install one thing for your agent, then ask it to render one of your previews.
 
-- Claude Code: `/plugin marketplace add yschimke/compose-agent-plugins` then `/plugin install compose-preview@compose-agent-plugins`.
-- Codex: `codex plugin marketplace add yschimke/compose-agent-plugins`, then enable `compose-preview` from `/plugins`.
-- Antigravity: `curl -fsSL https://raw.githubusercontent.com/yschimke/compose-agent-plugins/main/scripts/antigravity-install.py | python3 -`
-- Any other agent, or no plugin system: `curl -fsSL https://raw.githubusercontent.com/yschimke/skills/main/scripts/install.sh | bash` (installs the `compose-preview` CLI and the two default skills).
+- Claude Code: `/plugin marketplace add yschimke/compose-agent-plugins` then `/plugin install compose-render@compose-agent-plugins` (add `android-simulator@compose-agent-plugins` to run the app without an emulator, `compose-ui-builder@compose-agent-plugins` to design screens).
+- Codex: `codex plugin marketplace add yschimke/compose-agent-plugins`, then enable `compose-render` (and optionally `android-simulator`, `compose-ui-builder`) from `/plugins`.
+- Antigravity: `curl -fsSL https://raw.githubusercontent.com/yschimke/compose-agent-plugins/main/scripts/antigravity-install.py | python3 -` (the combined `compose-preview` plugin).
+- Cursor: `curl -fsSL https://raw.githubusercontent.com/yschimke/compose-agent-plugins/main/scripts/cursor-install.py | python3 -` with `--plugin compose-render --plugin android-simulator` (the same per-tool plugins).
+- Any other agent, or no plugin system: each tool's own installer — `curl -fsSL https://raw.githubusercontent.com/yschimke/compose-ai-tools/main/scripts/install.sh | bash -s -- --cli-only` for `compose-render` (MCP: `compose-render mcp serve`), `curl -fsSL https://raw.githubusercontent.com/yschimke/android-simulator/main/scripts/install.sh | bash` for `android-simulator` (MCP: `android-simulator mcp serve`) — then the skills with `npx skills add yschimke/skills --global --yes --skill compose-preview --skill compose-design-review --skill android-simulator`.
 
-The `compose-preview` plugin carries the `compose-preview` and `compose-ui-builder` skills, the local MCP server and the hosted catalog server. Install only that one plugin in a coding agent.
+The per-tool plugins combine without duplicating servers. Only Antigravity still uses the combined `compose-preview` plugin; don't install it alongside the per-tool ones. `compose-preview` as a command is the deprecated alias of `compose-render`; the simulator is the separate `android-simulator` command.
 
 Start pages: https://preview.coo.ee/start/ for the CLI and project previews; https://ui.coo.ee/start for designing a new screen in the UI Builder. Without an agent there is also a zero-build-edit CLI, a version-pinned Gradle plugin, a VS Code extension and CI actions. Java 17 or newer and Gradle 8.13 or newer are required for local rendering.
 
-MCP: there are two servers. The local one is `compose-preview mcp serve` (stdio, renders the user's own project). The hosted catalog server has one URL, `https://preview.coo.ee/mcp`; `https://ui.coo.ee/mcp` is an alias of the same server, so never configure both.
+MCP: there are two servers. The local one is `compose-render mcp serve` (stdio, renders the user's own project). The hosted catalog server has one URL, `https://preview.coo.ee/mcp`; `https://ui.coo.ee/mcp` is an alias of the same server, so never configure both.
 
 ## Getting started
 
-- [Overview](https://preview.coo.ee/start/): The one install per agent host, then the alternatives for people (VS Code, CLI, Gradle plugin) and what to reach for next.
+- [Overview](https://preview.coo.ee/start/): Install Compose Preview and the Android Simulator with an agent plugin, for any other agent, or on a desktop (VS Code, IntelliJ, CLI, simulator installers, Gradle plugin).
 - [Compose Preview agent skill](https://github.com/yschimke/skills/blob/main/skills/compose-preview/SKILL.md): Agent-oriented instructions for installing, rendering, inspecting, and iterating on Compose previews; an agent that can only fetch URLs can bootstrap the CLI from it.
 - [Installation and requirements](https://preview.coo.ee/start/install/): Gradle plugin, CLI build integration, CI actions, compatibility requirements and configuration examples.
 - [Other hosts and install options](https://github.com/yschimke/compose-agent-plugins/blob/main/docs/host-setup.md): Per-host plugin and MCP wiring beyond the core path.
@@ -27,7 +28,7 @@ MCP: there are two servers. The local one is `compose-preview mcp serve` (stdio,
 
 - [PR review and preview CI](https://github.com/yschimke/skills/tree/main/skills/compose-preview-review): Optional review and CI skills (`compose-preview-review`, `compose-preview-ci`; Claude Code: `/plugin install compose-review@compose-agent-plugins`) and the `apply` GitHub Action that posts before/after renders on PRs.
 - [UI Builder](https://ui.coo.ee/start): Design a new screen with an agent, then export Compose code.
-- [Android simulator](https://preview.coo.ee/start/simulator/): Run an APK without an emulator with `compose-preview android-simulator` (formerly `launch`); permissions, notifications, launcher widgets, sign-in, backup and restore.
+- [Android simulator](https://preview.coo.ee/start/simulator/): Run an APK without an emulator with the standalone `android-simulator` command (formerly `compose-preview android-simulator`); permissions, notifications, launcher widgets, sign-in, backup and restore.
 - [Android simulator: Wear OS](https://preview.coo.ee/start/simulator/wear/): Tiles, Wear Widgets, complications, Declarative Watch Faces and Data Layer pairing in the simulator.
 
 ## Core documentation

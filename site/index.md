@@ -24,7 +24,7 @@ Start with the tool you need. Each product ships independently with its own CLI,
 
 | Tool | What it does | Start / Live | Code |
 | --- | --- | --- | --- |
-| **Compose Render** (`compose-render` / `compose-preview`) | Render `@Preview` composables (Android & CMP Desktop) to PNG and structured data products (a11y, layout, theme, recomposition) offline via CLI or Gradle plugin. | [Install & guide](./install/) · [Reference](./reference/) | [`yschimke/compose-ai-tools`](https://github.com/yschimke/compose-ai-tools) · [Daemon](https://github.com/yschimke/compose-preview-daemon) · [Local MCP](https://github.com/yschimke/compose-preview-mcp) |
+| **Compose Render** (`compose-render`) | Render `@Preview` composables (Android & CMP Desktop) to PNG and structured data products (a11y, layout, theme, recomposition) offline via CLI or Gradle plugin. | [Install & guide](./install/) · [Reference](./reference/) | [`yschimke/compose-ai-tools`](https://github.com/yschimke/compose-ai-tools) · [Daemon](https://github.com/yschimke/compose-preview-daemon) · [Local MCP](https://github.com/yschimke/compose-preview-mcp) |
 | **Android Simulator** (`android-simulator`) | Run a whole Android, Wear OS, car, or XR APK on the JVM without an emulator — desktop window, agent stdio/MCP control, live reload, and `androidTest` suites. | [Simulator guide](https://preview.coo.ee/simulator/) · [sim.coo.ee](https://sim.coo.ee/) | [`yschimke/android-simulator`](https://github.com/yschimke/android-simulator) |
 | **Compose UI Builder** (`compose-ui-builder`) | Design screens and Wear widgets visually (or with an agent) from real Material 3 & Wear catalogs, then export Figma-compatible SVG or readable Compose source. | [UI Builder guide](https://ui.coo.ee/start) · [ui.coo.ee](https://ui.coo.ee/) | [`yschimke/compose-ui-builder`](https://github.com/yschimke/compose-ui-builder) |
 | **Compose Preview Server** (`compose-preview-server`) | Host browsable component catalogs, live interactive preview sessions, the Compose playground, and the hosted catalog MCP server. | [preview.coo.ee](https://preview.coo.ee/) | [`yschimke/compose-preview-server`](https://github.com/yschimke/compose-preview-server) |
@@ -37,50 +37,88 @@ Start with the tool you need. Each product ships independently with its own CLI,
 
 ## Get started
 
-### With an AI coding agent
+Pick where you'll use it. Each route covers both **Compose Preview** (render your `@Preview`s to
+PNG) and the **Android Simulator** (run a whole app with no emulator); install either or both.
 
-Pick the plugin for what you want to do (`compose-render`, `android-simulator`, or `compose-ui-builder`) — they combine cleanly without duplicating servers.
+### With an agent that takes plugins
 
-**Claude Code**
+**Claude Code** — one plugin per tool; they combine without duplicating anything:
 
 ```text
 /plugin marketplace add yschimke/compose-agent-plugins
-/plugin install compose-render@compose-agent-plugins
+/plugin install compose-render@compose-agent-plugins       # Compose Preview: render your previews
+/plugin install android-simulator@compose-agent-plugins    # Android Simulator: run your app
+/plugin install compose-ui-builder@compose-agent-plugins   # optional: design screens from the catalogs
 ```
 
-(or `android-simulator@compose-agent-plugins`, `compose-ui-builder@compose-agent-plugins`).
+**Codex** — `codex plugin marketplace add yschimke/compose-agent-plugins`, then enable
+`compose-render`, `android-simulator` and/or `compose-ui-builder` from `/plugins`.
 
-**Codex**
+**Cursor** — the same per-tool plugins, from an installer, then Developer: Reload Window:
 
 ```sh
-codex plugin marketplace add yschimke/compose-agent-plugins
+curl -fsSL https://raw.githubusercontent.com/yschimke/compose-agent-plugins/main/scripts/cursor-install.py | python3 - --plugin compose-render --plugin android-simulator
 ```
 
-then enable `compose-render`, `android-simulator`, or `compose-ui-builder` from `/plugins`.
-
-**Antigravity**
+**Antigravity** has no per-tool plugins yet, so its installer adds the combined `compose-preview`
+plugin, which carries both tools:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/yschimke/compose-agent-plugins/main/scripts/antigravity-install.py | python3 -
 ```
 
-**Any other agent** (Gemini CLI, OpenCode, Cursor, Copilot, …), or no plugin system:
+A plugin brings the skills and MCP servers. On first use its setup skill checks for the command it
+needs — `compose-render` (Java 17) or `android-simulator` (Java 21) — and offers to install just that
+command. Then ask your agent to *render one of my previews* or *launch my app in
+the simulator*. OpenCode and other hosts:
+[host setup](https://github.com/yschimke/compose-agent-plugins/blob/main/docs/host-setup.md).
+
+### With any other agent (Gemini CLI, Copilot, …)
+
+Each tool is its own command with its own installer; install the ones you want, then the skills
+that tell your agent how to use them:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/yschimke/skills/main/scripts/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/yschimke/compose-ai-tools/main/scripts/install.sh | bash -s -- --cli-only  # compose-render
+curl -fsSL https://raw.githubusercontent.com/yschimke/android-simulator/main/scripts/install.sh | bash                 # android-simulator
+npx skills add yschimke/skills --global --yes --skill compose-preview --skill compose-design-review --skill android-simulator
 ```
 
-Then ask your agent to render a preview, launch your app in the simulator, or design a screen.
+Without Node, `curl -fsSL https://raw.githubusercontent.com/yschimke/skills/main/scripts/install.sh | bash`
+installs the skills (and `compose-render` with them). Register the MCP servers: `compose-render mcp
+install` adds the render server to the hosts it detects, and the simulator's is a stdio server with
+command `android-simulator` and arguments `mcp serve`. An agent that can only fetch URLs can start
+from the [`compose-preview` skill](https://github.com/yschimke/skills/blob/main/skills/compose-preview/SKILL.md),
+which bootstraps `compose-render`.
 
-[Other hosts and install options](https://github.com/yschimke/compose-agent-plugins/blob/main/docs/host-setup.md)
+### On your desktop (no agent)
 
-### Standalone CLIs
+**Compose Preview**
 
-Plugins install skills only (their onboarding skill prompts before installing any binary). Install only the CLIs you need:
+- **VS Code** (or Cursor / Windsurf / VSCodium): install **Compose Preview** from the
+  [Marketplace](https://marketplace.visualstudio.com/items?itemName=yuri-schimke.compose-preview) or
+  [Open VSX](https://open-vsx.org/extension/yuri-schimke/compose-preview). No project changes.
+- **IntelliJ IDEA / Android Studio**: see [IntelliJ & Android Studio](./ide/intellij/).
+- **CLI**: `curl -fsSL https://raw.githubusercontent.com/yschimke/compose-ai-tools/main/scripts/install.sh | bash -s -- --cli-only`
+  installs `compose-render`; then `compose-render render` or `compose-render browse` in your
+  project. No build edits.
+
+**Android Simulator**
+
+- **Installers** that bring their own Java, from the
+  [latest release](https://github.com/yschimke/android-simulator/releases/latest): `.dmg` (macOS,
+  Apple silicon), `.msi` (Windows), `.deb` (Debian / Ubuntu); Arch has `android-simulator-bin`
+  ([Linux packages](https://github.com/yschimke/android-simulator/blob/main/docs/desktop-linux.md)).
+- **Script** (needs Java 21): `curl -fsSL https://raw.githubusercontent.com/yschimke/android-simulator/main/scripts/install.sh | bash`.
+- Then `android-simulator app-debug.apk` opens your app in a window. It needs an Android SDK
+  platform (Android Studio's, or `sdkmanager "platforms;android-36"`). More in the
+  [simulator guide](./simulator/).
+
+### Updating each CLI
 
 | Tool | Install | Updates |
 | --- | --- | --- |
-| `compose-render` / `compose-preview` | `curl -fsSL https://raw.githubusercontent.com/yschimke/skills/main/scripts/install.sh \| bash -s -- --cli-only` | **Manual** (`compose-preview update` / re-run `install.sh`); **Fixed** via `install.sh <version>` |
+| `compose-render` (`compose-preview` is its deprecated alias) | `curl -fsSL https://raw.githubusercontent.com/yschimke/compose-ai-tools/main/scripts/install.sh \| bash -s -- --cli-only` | **Manual** (`compose-render self-update` / re-run `install.sh`); **Fixed** via `install.sh <version>` |
 | `compose-preview-mcp` | Auto-fetched by `compose-render mcp serve` | **Auto** (daily refresh); **Fixed** via `COMPOSE_PREVIEW_MCP_VERSION` |
 | `android-simulator` | `curl -fsSL https://raw.githubusercontent.com/yschimke/android-simulator/main/scripts/install.sh \| bash` | **Manual** (`android-simulator self-update` or OS package); **Fixed** via `install.sh <version>` |
 | `compose-preview-server` | `curl -fsSL https://raw.githubusercontent.com/yschimke/compose-preview-server/main/scripts/install.sh \| bash` | **Manual** (re-run `install.sh`); **Fixed** via `install.sh <version>` |
