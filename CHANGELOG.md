@@ -1,5 +1,17 @@
 # Changelog
 
+## [2.109.1](https://github.com/yschimke/compose-ai-tools/compare/v2.109.0...v2.109.1) (2026-12-06)
+
+
+### Bug Fixes
+
+* **deps:** update dependency ee.schimke.composeai:compose-preview-daemon-bom to v3.30.2 ([#6844](https://github.com/yschimke/compose-ai-tools/issues/6844)) ([dc8489a](https://github.com/yschimke/compose-ai-tools/commit/dc8489a9b3c5094749d852182a73cc0d35e4dbc2))
+* **deps:** update dependency ee.schimke.composeai:rc-players-bom to v4.5.1 ([#6845](https://github.com/yschimke/compose-ai-tools/issues/6845)) ([81839f3](https://github.com/yschimke/compose-ai-tools/commit/81839f312d1ce9e9302876fa6ac4c1f2148a504b))
+* **deps:** update dependency ee.schimke.composeai:rc-players-bom to v4.5.2 ([#6850](https://github.com/yschimke/compose-ai-tools/issues/6850)) ([0833fa3](https://github.com/yschimke/compose-ai-tools/commit/0833fa3ee4f2ed73c70c2a4f78aa1b9d7dd01237))
+* **deps:** update dependency ee.schimke.composeai:rc-players-bom to v4.6.0 ([#6851](https://github.com/yschimke/compose-ai-tools/issues/6851)) ([06c2e76](https://github.com/yschimke/compose-ai-tools/commit/06c2e76fb9240ca9fc7ee274873b855886afee24))
+* **deps:** update dependency org.gradle:gradle-tooling-api to v9.9.3 ([#6849](https://github.com/yschimke/compose-ai-tools/issues/6849)) ([17649a9](https://github.com/yschimke/compose-ai-tools/commit/17649a9090b44e92a7987a6753cacb9295dfcbef))
+* treat the per-tool compose-render plugin as providing the MCP server ([#6842](https://github.com/yschimke/compose-ai-tools/issues/6842)) ([e30a989](https://github.com/yschimke/compose-ai-tools/commit/e30a98951247dccc1f568644804a50d3a73bd5d2))
+
 ## [2.109.0](https://github.com/yschimke/compose-ai-tools/compare/v2.108.1...v2.109.0) (2026-12-02)
 
 
