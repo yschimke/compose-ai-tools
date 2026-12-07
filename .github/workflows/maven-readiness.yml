@@ -122,23 +122,90 @@ jobs:
           mkdir -p "$smoke" "$gradle_home"
           printf 'rootProject.name = "compose-preview-maven-readiness"\n' \
             > "$smoke/settings.gradle.kts"
-          printf '%s\n' \
-            'buildscript {' \
-            '  repositories { mavenCentral() }' \
-            "  dependencies { classpath(\"ee.schimke.composeai.preview:ee.schimke.composeai.preview.gradle.plugin:${PLUGIN_V}\") }" \
-            '}' \
-            > "$smoke/build.gradle.kts"
+
+          write_build_script() {
+            local repo_decl="$1"
+            printf '%s\n' \
+              'buildscript {' \
+              "  repositories { ${repo_decl} }" \
+              "  dependencies { classpath(\"ee.schimke.composeai.preview:ee.schimke.composeai.preview.gradle.plugin:${PLUGIN_V}\") }" \
+              '}' \
+              > "$smoke/build.gradle.kts"
+          }
+
+          # Probe a single POM URL without spawning Gradle. Prints "<http_code> <retry_after>".
+          probe_pom() {
+            local url="$1"
+            local headers="$smoke/probe.headers"
+            local code retry_after
+            code="$(curl -sS -o /dev/null -D "$headers" -w '%{http_code}' --max-time 20 "$url" || echo 000)"
+            retry_after="$(awk 'BEGIN{IGNORECASE=1} /^retry-after:/ {gsub(/\r/, "", $2); print $2; exit}' "$headers" 2>/dev/null || true)"
+            printf '%s %s\n' "$code" "$retry_after"
+          }
+
+          backoff_seconds() {
+            local streak="$1"
+            local retry_after="${2:-}"
+            if [[ "$retry_after" =~ ^[0-9]+$ ]] && (( retry_after > 0 )); then
+              (( retry_after > 300 )) && echo 300 || echo "$retry_after"
+              return
+            fi
+            local delay=$(( 60 * (1 << (streak > 2 ? 2 : streak)) ))
+            (( delay > 180 )) && delay=180
+            echo "$delay"
+          }
 
           # Central's CDN propagation is the long pole: the GitHub Release goes public 10-40
           # minutes before the artifacts resolve (the milestone note below says exactly that), so
-          # the poll budget has to cover that upper bound with headroom. The previous 40-attempt
-          # loop allowed only ~20 minutes and so failed releases that had published perfectly
-          # well: v1.65.0 went public at 21:36 on 2026-09-02, the gate gave up at 22:00, and the
-          # plugin resolved from Central minutes later. 100 attempts is ~55 minutes of wall clock
-          # (30s sleep plus a few seconds of Gradle each), which clears the documented 40.
-          attempts_max=100
+          # the poll budget has to cover that upper bound with headroom (55 minutes wall clock).
+          #
+          # Probe the plugin marker POM with a single curl request before invoking Gradle so we
+          # do not hammer repo.maven.apache.org with full dependency resolution every 30s while
+          # propagating, and fall back to repo1.maven.org + backoff when a shared runner IP hits
+          # HTTP 429 from repo.maven.apache.org.
+          pom_path="ee/schimke/composeai/preview/ee.schimke.composeai.preview.gradle.plugin/${PLUGIN_V}/ee.schimke.composeai.preview.gradle.plugin-${PLUGIN_V}.pom"
+          primary_base="https://repo.maven.apache.org/maven2"
+          fallback_base="https://repo1.maven.org/maven2"
+          deadline=$(( $(date +%s) + 3300 ))
+          attempt=0
+          rate_limit_streak=0
+          force_fallback=0
           ready=0
-          for attempt in $(seq 1 "$attempts_max"); do
+          while (( $(date +%s) < deadline )); do
+            attempt=$(( attempt + 1 ))
+            repo_decl="mavenCentral()"
+            if (( force_fallback == 0 )); then
+              read -r code retry_after < <(probe_pom "${primary_base}/${pom_path}")
+            else
+              code="429"
+              retry_after=""
+            fi
+
+            if [[ "$code" == "429" ]]; then
+              read -r fb_code fb_retry_after < <(probe_pom "${fallback_base}/${pom_path}")
+              if [[ "$fb_code" == "200" ]]; then
+                echo "repo.maven.apache.org returned HTTP 429; using ${fallback_base} for attempt ${attempt}."
+                repo_decl="maven { url = uri(\"${fallback_base}\") }"
+                code="200"
+              elif [[ "$fb_code" == "429" ]]; then
+                delay="$(backoff_seconds "$rate_limit_streak" "${fb_retry_after:-$retry_after}")"
+                rate_limit_streak=$(( rate_limit_streak + 1 ))
+                echo "Maven Central returned HTTP 429 on both endpoints (attempt ${attempt}); backing off ${delay}s."
+                sleep "$delay"
+                continue
+              else
+                echo "plugin ${PLUGIN_V} POM not ready yet (primary=429, repo1=${fb_code}, attempt ${attempt})."
+                sleep 30
+                continue
+              fi
+            elif [[ "$code" != "200" ]]; then
+              rate_limit_streak=0
+              echo "plugin ${PLUGIN_V} POM not on Maven Central yet (HTTP ${code}, attempt ${attempt})."
+              sleep 30
+              continue
+            fi
+
+            write_build_script "$repo_decl"
             if GRADLE_USER_HOME="$gradle_home" ./gradlew \
                 -p "$smoke" help --no-daemon --refresh-dependencies \
                 > "$smoke/gradle.log" 2>&1; then
@@ -153,12 +220,27 @@ jobs:
               } >> "$GITHUB_OUTPUT"
               break
             fi
-            echo "plugin ${PLUGIN_V} not fully resolvable from public Maven Central (attempt ${attempt}/${attempts_max})."
+
+            echo "plugin ${PLUGIN_V} not fully resolvable from public Maven Central (attempt ${attempt})."
             tail -n 30 "$smoke/gradle.log"
-            sleep 30
+            if grep -q "status code 429" "$smoke/gradle.log"; then
+              if (( force_fallback == 0 )); then
+                echo "Gradle hit HTTP 429 against repo.maven.apache.org; switching to ${fallback_base} on next attempt."
+                force_fallback=1
+                sleep 15
+              else
+                delay="$(backoff_seconds "$rate_limit_streak" "")"
+                rate_limit_streak=$(( rate_limit_streak + 1 ))
+                echo "Gradle hit HTTP 429 against ${fallback_base}; backing off ${delay}s."
+                sleep "$delay"
+              fi
+            else
+              rate_limit_streak=0
+              sleep 30
+            fi
           done
           [ "$ready" -eq 1 ] \
-            || { echo "::error::plugin ${PLUGIN_V} was not resolvable after ${attempts_max} attempts (~55 minutes)"; exit 1; }
+            || { echo "::error::plugin ${PLUGIN_V} was not resolvable after ${attempt} attempts (~55 minutes)"; exit 1; }
 
           # The marker is still named for the RELEASE version — `resolve-version.py` and the
           # bootstrap installer look it up as `compose-preview-maven-ready-<release>.json`, and
