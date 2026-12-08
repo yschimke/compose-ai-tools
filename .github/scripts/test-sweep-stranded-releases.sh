@@ -197,6 +197,17 @@ run steady
 [[ $status -eq 0 ]] || fail "the steady state should exit 0"
 logged steady "PATCH" && fail "a published release must not be touched"
 
+# 11. A draft superseded by a newer published release (for example v2.102.0 after v2.109.1 shipped)
+#     must neither be published (which would regress /releases/latest) nor escalate the sweeper red.
+fixture "${RELEASES}" '[{"id":9002,"draft":false,"tag_name":"v2.109.1","created_at":"'"$(ago 90)"'","target_commitish":"'"${SHA}"'"},{"id":9001,"draft":true,"tag_name":"v2.102.0","created_at":"'"$(ago 4000)"'","target_commitish":"'"${SHA}"'"}]'
+CURL_OK=false run superseded_missing_central
+[[ $status -eq 0 ]] || fail "a superseded draft missing from Central should not fail the sweep"
+logged superseded_missing_central "PATCH" && fail "a superseded draft must not be published"
+logged superseded_missing_central "dispatches" && fail "a superseded draft must not dispatch a rebuild"
+CURL_OK=true run superseded_on_central
+[[ $status -eq 0 ]] || fail "a superseded draft should exit 0"
+logged superseded_on_central "PATCH" && fail "a superseded draft must not be published and regress latest"
+
 if (( failures > 0 )); then
   echo "${failures} sweep-stranded-releases.sh test(s) failed." >&2
   exit 1

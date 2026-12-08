@@ -90,8 +90,29 @@ for workflow in release-please.yml release.yml; do
   done
 done
 
-drafts="$(gh api "repos/${REPO}/releases?per_page=100" \
-  --jq '.[] | select(.draft) | [.id, .tag_name, .created_at, .target_commitish] | @tsv' 2>/dev/null)"
+semver_lt() { # <a: X.Y.Z> <b: X.Y.Z> → 0 if a < b numerically
+  local a1 a2 a3 b1 b2 b3
+  IFS=. read -r a1 a2 a3 <<< "$1"
+  IFS=. read -r b1 b2 b3 <<< "$2"
+  (( a1 != b1 )) && { (( a1 < b1 )); return; }
+  (( a2 != b2 )) && { (( a2 < b2 )); return; }
+  (( a3 < b3 ))
+}
+
+releases_json="$(gh api "repos/${REPO}/releases?per_page=100" 2>/dev/null)"
+latest_published="$(jq -r '
+  [ .[]
+    | select(.draft == false and (.prerelease // false) == false)
+    | .tag_name
+    | capture("^v(?<maj>[0-9]+)\\.(?<min>[0-9]+)\\.(?<pat>[0-9]+)$")
+    | [(.maj | tonumber), (.min | tonumber), (.pat | tonumber)]
+  ]
+  | sort
+  | last
+  | if . then "\(.[0]).\(.[1]).\(.[2])" else empty end
+' <<< "${releases_json}" 2>/dev/null)"
+
+drafts="$(jq -r '.[] | select(.draft) | [.id, .tag_name, .created_at, .target_commitish] | @tsv' <<< "${releases_json}" 2>/dev/null)"
 
 if [[ -z "${drafts}" ]]; then
   echo "No draft releases. Nothing to sweep."
@@ -108,6 +129,15 @@ while IFS=$'\t' read -r id tag created_at commitish; do
     echo "::endgroup::"; continue
   fi
 
+  version="${tag#v}"
+  # A draft older than an already-published release has been superseded (for example, its Maven
+  # Central publish failed and newer releases shipped since). Publishing it would regress
+  # `/releases/latest` backwards, and escalating it would keep the hourly sweeper permanently red.
+  if [[ -n "${latest_published}" ]] && semver_lt "${version}" "${latest_published}"; then
+    echo "::notice::${tag} is superseded by published release v${latest_published}; leaving it alone."
+    echo "::endgroup::"; continue
+  fi
+
   age="$(minutes_since "${created_at}")"
   if [[ -z "${age}" ]]; then
     echo "::warning::could not read ${tag}'s creation time (${created_at}); leaving it alone."
@@ -118,7 +148,6 @@ while IFS=$'\t' read -r id tag created_at commitish; do
     echo "::endgroup::"; continue
   fi
 
-  version="${tag#v}"
   stuck=1  # cleared once this run finishes the release; drives the escalation below
 
   # 1. The tag. A draft release carries no tag ref of its own, and release.yml checks out
