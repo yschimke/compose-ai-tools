@@ -45,7 +45,7 @@ kotlin {
       // The JetBrains-relocated `ui-tooling-preview` ships
       // `androidx.compose.ui.tooling.preview.Preview`, the FQN discovery scans for; CMP's bundled
       // accessor uses an `org.jetbrains` FQN instead.
-      implementation("org.jetbrains.compose.ui:ui-tooling-preview:1.12.2")
+      implementation("org.jetbrains.compose.ui:ui-tooling-preview:1.13.0")
       // The compose-preview annotations, consumed from `commonMain` — the KMP scenario the
       // multiplatform `preview-annotations` artifact exists for (mirrors meshcore's
       // `:meshcore-components`, whose tokens live in shared code). Exercised by `SharedTokens.kt`.

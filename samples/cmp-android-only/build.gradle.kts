@@ -46,7 +46,7 @@ kotlin {
       @Suppress("DEPRECATION") implementation(compose.runtime)
       @Suppress("DEPRECATION") implementation(compose.foundation)
       @Suppress("DEPRECATION") implementation(compose.material3)
-      implementation("org.jetbrains.compose.ui:ui-tooling-preview:1.12.2")
+      implementation("org.jetbrains.compose.ui:ui-tooling-preview:1.13.0")
     }
 
     // This regression fixture intentionally has no test compilation. KMP creates commonTest by

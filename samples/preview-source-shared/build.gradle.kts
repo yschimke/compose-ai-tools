@@ -44,7 +44,7 @@ kotlin {
       // The JetBrains-relocated androidx artifact, which ships
       // `androidx.compose.ui.tooling.preview.Preview` on every target — the FQN discovery scans
       // for. See the same note in `:samples:cmp-shared`.
-      implementation("org.jetbrains.compose.ui:ui-tooling-preview:1.12.2")
+      implementation("org.jetbrains.compose.ui:ui-tooling-preview:1.13.0")
       // `@file:CatalogGroup`, from `commonMain` — the multiplatform half of `preview-annotations`.
       implementation(libs.composeai.preview.annotations)
     }

@@ -73,7 +73,7 @@ compose-bom-stable = "2026.09.00"
 compose-bom-compat = "2025.11.01"
 # The desktop/Skiko floor for `bundle-viewer`, `dwf-remote-compose`, and `rc-render-jvm`.
 # Kept aligned with `compose-preview-daemon`'s CMP 1.12 floor.
-compose-multiplatform = "1.12.2"
+compose-multiplatform = "1.13.0"
 # Consumer runtime used by forward-compatibility tests.
 compose-multiplatform-forward = "1.13.0-rc01"
 # The Compose M3 design catalog (`:samples:design-catalog-m3`) pins material3
@@ -95,7 +95,7 @@ compose-material3-catalog = "1.5.0"
 # 1.11 line, so the largest live-rendered catalog and the host agree on the material3 ABI as well
 # as on Skiko. (This artifact itself declares foundation/ui `1.11.0-beta03`; the `1.11.1` ref above
 # is newer, so Gradle's conflict resolution keeps one coherent 1.11.1 Compose graph.)
-compose-multiplatform-material3 = "1.12.0-alpha03"
+compose-multiplatform-material3 = "1.13.0"
 # The material3 line the *catalogs* render on, used only by
 # `:daemon:desktop:forwardComposeInteractionExportTest`. It must stay strictly ahead of
 # `compose-multiplatform-material3` above, because the whole point of that task is to run the
@@ -105,7 +105,7 @@ compose-multiplatform-material3 = "1.12.0-alpha03"
 # carries no material3 of its own (its POM is foundation/material/runtime/ui only), so upgrading
 # `compose-multiplatform-forward` alone would leave material3 on the pre-fork line and the task
 # would pass while covering nothing. `m3-catalog` pins this exact version.
-compose-multiplatform-material3-forward = "1.12.0-alpha03"
+compose-multiplatform-material3-forward = "1.13.0"
 graphics-shapes = "1.1.0"
 activity-compose = "1.13.0"
 # `androidx.navigation:navigation-compose` — used only by the

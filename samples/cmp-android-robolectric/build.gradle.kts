@@ -52,7 +52,7 @@ kotlin {
       @Suppress("DEPRECATION") implementation(compose.runtime)
       @Suppress("DEPRECATION") implementation(compose.foundation)
       @Suppress("DEPRECATION") implementation(compose.material3)
-      implementation("org.jetbrains.compose.ui:ui-tooling-preview:1.12.2")
+      implementation("org.jetbrains.compose.ui:ui-tooling-preview:1.13.0")
 
       // The shared preview-source module; its `android` variant is selected here, so Robolectric
       // renders Android-flavoured Compose from the same source.
