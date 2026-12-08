@@ -226,13 +226,6 @@
         "bundler"
       ],
       "rangeStrategy": "replace"
-    },
-    {
-      "description": "rc-players 4.7.0 moved rc-creation and third-party-rc-embedded-player to Remote Compose 1.0.0-alpha25, breaking DwfRemoteWatchFace, HostFramedWearWidgetDocument (and glance-wear 1.0.0-alpha23 at runtime), and samples:remotecompose (Spatial3dCube, SpatialTexturedCube, RemoteComponents, RemoteCreationLane). Skipped from https://github.com/yschimke/compose-ai-tools/pull/6859. Remove when migrated to alpha25 + glance-wear alpha24 in #6860.",
-      "matchPackageNames": [
-        "ee.schimke.composeai:rc-players-bom"
-      ],
-      "allowedVersions": "/^4\\.[0-6]\\.[0-9]+$/"
     }
   ],
   "customManagers": [

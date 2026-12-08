@@ -7,6 +7,7 @@ import androidx.compose.remote.core.operations.TouchExpression
 import androidx.compose.remote.core.operations.utilities.AnimatedFloatExpression
 import androidx.compose.remote.core.operations.utilities.MatrixOperations
 import androidx.compose.remote.creation.RemoteComposeWriter
+import androidx.compose.remote.creation.compose.capture.RemoteComposeWriterAdapter
 import androidx.compose.remote.creation.compose.layout.RemoteCanvas
 import androidx.compose.remote.creation.compose.layout.RemoteComposable
 import androidx.compose.remote.creation.compose.layout.RemoteDrawScope
@@ -90,7 +91,7 @@ private fun RemoteDrawScope.drawCube(
   initialPitch: Float,
   spinDegreesPerSecond: Float,
 ) {
-  val doc = document
+  val doc = (document as RemoteComposeWriterAdapter).delegate
   val easing = doc.easing(/* maxTime */ 2f, /* maxAcceleration */ 400f, /* maxVelocity */ 720f)
 
   // Drag input: 0.5 degrees per pixel, relative to the value at touch-down.
