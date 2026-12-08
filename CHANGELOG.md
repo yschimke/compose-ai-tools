@@ -1,5 +1,15 @@
 # Changelog
 
+## [2.109.2](https://github.com/yschimke/compose-ai-tools/compare/v2.109.1...v2.109.2) (2026-12-08)
+
+
+### Bug Fixes
+
+* **deps:** update dependency ee.schimke.composeai:compose-preview-daemon-bom to v3.30.4 ([#6863](https://github.com/yschimke/compose-ai-tools/issues/6863)) ([3d48c95](https://github.com/yschimke/compose-ai-tools/commit/3d48c952b9f9b98e08f7bdd83d00d925757419d4))
+* **deps:** update ktfmt to v0.29.0 ([#6852](https://github.com/yschimke/compose-ai-tools/issues/6852)) ([5d9d92c](https://github.com/yschimke/compose-ai-tools/commit/5d9d92cf378f6821e25c7a4368c8f1815d29f33e))
+* **deps:** update rc-players-bom to v4.7.0 and Remote Compose to 1.0.0-alpha25 ([#6862](https://github.com/yschimke/compose-ai-tools/issues/6862)) ([b32c107](https://github.com/yschimke/compose-ai-tools/commit/b32c107d547551293fcb1661e71bd5c70f7440df))
+* **deps:** update roborazzi to v1.80.0 ([#6857](https://github.com/yschimke/compose-ai-tools/issues/6857)) ([1d881e3](https://github.com/yschimke/compose-ai-tools/commit/1d881e30a16dd350ddbbc453f16b71f72430df6f))
+
 ## [2.109.1](https://github.com/yschimke/compose-ai-tools/compare/v2.109.0...v2.109.1) (2026-12-06)
 
 
