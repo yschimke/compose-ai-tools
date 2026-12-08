@@ -4,16 +4,18 @@ package ee.schimke.composeai.wear.preview
 
 import android.content.Context
 import androidx.compose.remote.creation.compose.layout.RemoteBox
+import androidx.compose.remote.creation.compose.layout.RemoteCanvas
 import androidx.compose.remote.creation.compose.layout.RemoteComposable
-import androidx.compose.remote.creation.compose.layout.RemoteOffset
 import androidx.compose.remote.creation.compose.modifier.RemoteModifier
-import androidx.compose.remote.creation.compose.modifier.drawWithContent
+import androidx.compose.remote.creation.compose.modifier.background
+import androidx.compose.remote.creation.compose.modifier.clip
 import androidx.compose.remote.creation.compose.modifier.fillMaxSize
 import androidx.compose.remote.creation.compose.modifier.padding
+import androidx.compose.remote.creation.compose.shapes.RemoteRoundedCornerShape
 import androidx.compose.remote.creation.compose.state.RemoteColor
 import androidx.compose.remote.creation.compose.state.RemoteFloat
 import androidx.compose.remote.creation.compose.state.RemotePaint
-import androidx.compose.remote.creation.compose.state.RemoteState
+import androidx.compose.remote.creation.compose.state.RemoteValue
 import androidx.compose.remote.creation.compose.state.asRemoteDp
 import androidx.compose.remote.creation.compose.state.rc
 import androidx.compose.runtime.Composable
@@ -120,24 +122,23 @@ private fun HostFramedWearWidgetContainer(
   content: @RemoteComposable @Composable () -> Unit,
 ) {
   fun named(frame: HostFramedWearWidgetDocument.HostFrame): RemoteFloat =
-    RemoteFloat.createNamedRemoteFloat(frame.valueName, frame.of(params), RemoteState.Domain.User)
+    RemoteFloat.createNamedRemoteFloat(frame.valueName, frame.of(params), RemoteValue.Domain.User)
   val horizontalPadding = named(HostFramedWearWidgetDocument.HostFrame.HorizontalPadding)
   val verticalPadding = named(HostFramedWearWidgetDocument.HostFrame.VerticalPadding)
   val cornerRadius = named(HostFramedWearWidgetDocument.HostFrame.CornerRadius).asRemoteDp()
-  val backgroundWithDefault =
-    if (background.isEmpty()) WearWidgetBrush.color(surfaceContainerLowColor) else background
-  RemoteBox(
-    modifier =
-      RemoteModifier.fillMaxSize().drawWithContent {
-        val cornerRadiusOffset = RemoteOffset(cornerRadius.toPx(), cornerRadius.toPx())
+  val baseModifier = RemoteModifier.fillMaxSize().clip(RemoteRoundedCornerShape(cornerRadius))
+  val boxModifier =
+    if (background.isEmpty()) baseModifier.background(surfaceContainerLowColor) else baseModifier
+  RemoteBox(modifier = boxModifier) {
+    if (!background.isEmpty()) {
+      RemoteCanvas(RemoteModifier.fillMaxSize()) {
         val paint = RemotePaint()
-        backgroundWithDefault.foldIn(Unit) { _, element ->
+        background.foldIn(Unit) { _, element ->
           with(element.brush) { applyTo(paint, size) }
-          drawRoundRect(paint = paint, cornerRadius = cornerRadiusOffset)
+          drawRect(paint = paint)
         }
-        drawContent()
-      },
-  ) {
+      }
+    }
     RemoteBox(
       modifier =
         RemoteModifier.fillMaxSize()
@@ -145,7 +146,7 @@ private fun HostFramedWearWidgetContainer(
             horizontal = horizontalPadding.asRemoteDp(),
             vertical = verticalPadding.asRemoteDp(),
           ),
-      content = content,
+      content = { content() },
     )
   }
 }

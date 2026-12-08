@@ -35,9 +35,9 @@ import ee.schimke.composeai.rccreation.compose.state.RemoteInt
 import ee.schimke.composeai.rccreation.compose.state.RemotePaint
 import ee.schimke.composeai.rccreation.compose.state.RemotePaintingStyle
 import ee.schimke.composeai.rccreation.compose.state.RemotePathFillType
-import ee.schimke.composeai.rccreation.compose.state.RemoteState
 import ee.schimke.composeai.rccreation.compose.state.RemoteString
 import ee.schimke.composeai.rccreation.compose.state.RemoteStrokeCap
+import ee.schimke.composeai.rccreation.compose.state.RemoteValue
 import ee.schimke.composeai.rccreation.compose.state.asRemoteImageBitmap
 import ee.schimke.composeai.rccreation.compose.state.clamp
 import ee.schimke.composeai.rccreation.compose.state.cos
@@ -1934,8 +1934,7 @@ private class DwfCanvasRenderer(
       }
     drawTextOnCircle(
       text,
-      cx,
-      cy,
+      RemoteOffset(cx, cy),
       radius,
       rcAngle,
       0f.rf,
@@ -2145,7 +2144,7 @@ private class DwfCanvasRenderer(
             RemoteImageBitmap.createNamedRemoteImageBitmap(
               varKey,
               localImg,
-              RemoteState.Domain.User,
+              RemoteValue.Domain.User,
             )
           } else {
             namedUrlBitmap(varKey, DwfVariables.DEFAULT_PHOTO_IMAGE_URL)
@@ -2166,9 +2165,9 @@ private class DwfCanvasRenderer(
     val inline =
       defaultImages.getOrPut(url) { DwfDefaultImages.png(url)?.let(::decodeDwfImageBitmap) }
     return if (inline != null) {
-      RemoteImageBitmap.createNamedRemoteImageBitmap(varKey, inline, RemoteState.Domain.User)
+      RemoteImageBitmap.createNamedRemoteImageBitmap(varKey, inline, RemoteValue.Domain.User)
     } else {
-      RemoteImageBitmap.createNamedRemoteImageBitmap(varKey, url, RemoteState.Domain.User)
+      RemoteImageBitmap.createNamedRemoteImageBitmap(varKey, url, RemoteValue.Domain.User)
     }
   }
 
@@ -2211,7 +2210,7 @@ private class DwfCanvasRenderer(
             RemoteImageBitmap.createNamedRemoteImageBitmap(
               varKey,
               localImg,
-              RemoteState.Domain.User,
+              RemoteValue.Domain.User,
             )
           }
         drawRemoteBitmap(namedLocal, alphaFactor, effectiveTint, dstW, dstH)

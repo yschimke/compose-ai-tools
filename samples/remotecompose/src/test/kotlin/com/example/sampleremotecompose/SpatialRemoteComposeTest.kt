@@ -104,22 +104,14 @@ class SpatialRemoteComposeTest {
     }
   }
 
-  // Tripwire for the same update: it fails when the embedded player starts animating the tapped
-  // turn, which rc-players 2.21.0 does and the pinned 2.17.5 does not (each tap snaps). When it
-  // fails, the pins carry the embedded-player fixes: move RemoteCube3dSpinningPreview from the View
-  // player to the default embedded one, update REMOTE_COMPOSE_XR.md's findings, and invert this
-  // test into a guard that the turn animates.
   @Test
-  fun `tripwire - pinned embedded player snaps the tapped turn`() {
+  fun `embedded player animates the tapped turn`() {
     val frames = gifFrames("RemoteTexturedCubeInteractionPreview")
     val changes = (1 until frames.size).filter { changed(frames[it - 1], frames[it]) }
     val longestMotion = motionRuns(changes).maxOfOrNull { it.count() } ?: 0
-    assertWithMessage(
-        "consecutive moving frames; > 3 means the embedded player now animates the turn, so the " +
-          "pins moved: see the comment on this test",
-      )
+    assertWithMessage("consecutive moving frames during a tapped turn")
       .that(longestMotion)
-      .isAtMost(3)
+      .isGreaterThan(3)
   }
 
   @Test

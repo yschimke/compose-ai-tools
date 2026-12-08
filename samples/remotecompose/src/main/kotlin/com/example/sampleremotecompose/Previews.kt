@@ -9,7 +9,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewWrapper
 import ee.schimke.composeai.daemon.RemoteEmbeddedPreviewWrapper
-import ee.schimke.composeai.daemon.RemoteViewPreviewWrapper
 import ee.schimke.composeai.preview.AnimatedPreview
 import ee.schimke.composeai.preview.InteractionPreview
 import ee.schimke.composeai.preview.MotionFormat
@@ -141,14 +140,9 @@ fun RemoteCube3dFromBelowPreview() {
   RemoteCube3d(initialYaw = 200f, initialPitch = -30f)
 }
 
-/**
- * [RemoteCube3d] spinning at 90°/s, captured as an animation. Pinned to the AndroidX View player:
- * the embedded player in the pinned rc-players (2.17.5) keeps a `MatrixVectorMath` product at its
- * first value, which rc-players 2.21.0 fixes, so on the default player this would capture one pose
- * eleven times until the daemon and rc-players pins move together.
- */
+/** [RemoteCube3d] spinning at 90°/s, captured as an animation on the default embedded player. */
 @Preview(widthDp = 240, heightDp = 240)
-@PreviewWrapper(RemoteViewPreviewWrapper::class)
+@PreviewWrapper(RemotePreviewWrapper::class)
 @AnimatedPreview(durationMs = 1000, frameIntervalMs = 100, showCurves = false)
 @Composable
 fun RemoteCube3dSpinningPreview() {
