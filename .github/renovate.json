@@ -62,14 +62,49 @@
       "allowedVersions": "/^[0-5]\\.[0-9]+\\.[0-9]+$/"
     },
     {
-      "description": "compose-bom 2026.11 pulls Compose 1.13 artifacts whose AAR metadata declares minCompileSdk = 37.1, failing checkAarMetadata across modules compiling against API 37 (compose-ai-tools#6724). Restores the shared preset skip overridden by the gradle-wide -compat rule above; placed before compose-bom-compat so 2025.11.x stays pinned. Remove when modules move to compileSdk 37.1+.",
+      "description": "compose-bom 2026.11\u20132026.12 pull Compose 1.13 artifacts whose AAR metadata declares minCompileSdk = 37.1, failing checkAarMetadata across modules compiling against API 37 (compose-ai-tools#6724, compose-ai-tools#6873). Restores the shared preset skip overridden by the gradle-wide -compat rule above; placed before compose-bom-compat so 2025.11.x stays pinned. Remove when modules move to compileSdk 37.1+.",
       "matchManagers": [
         "gradle"
       ],
       "matchPackageNames": [
         "androidx.compose:compose-bom"
       ],
-      "allowedVersions": "!/^(2026\\.11(\\..*)?|.*-SNAPSHOT|.*-compat)$/"
+      "allowedVersions": "!/^(2026\\.(11|12)(\\..*)?|.*-SNAPSHOT|.*-compat)$/"
+    },
+    {
+      "description": "Hold Kotlin below 2.5.0. Kotlin 2.5.0 removes support for language version 2.0 ('Language version 2.0 is no longer supported; use version 2.2 or greater instead'), breaking compilation while kotlinCoreLibraries is pinned at 2.0.21 for Gradle 8 / Kotlin 2.0 consumer compatibility. Skipped from https://github.com/yschimke/compose-ai-tools/pull/6870. Remove when kotlinCoreLibraries moves to 2.2+.",
+      "matchManagers": [
+        "gradle"
+      ],
+      "matchPackageNames": [
+        "/^org\\.jetbrains\\.kotlin($|[.:])/",
+        "org.jetbrains.kotlin.plugin.compose"
+      ],
+      "allowedVersions": "/^2\\.[0-4]\\.[0-9]+$/"
+    },
+    {
+      "description": "Hold Compose Multiplatform on 1.12.2 aligned with compose-preview-daemon's CMP 1.12 floor. 1.13.0 breaks :dwf-remote-compose:test (WffRemoteComposeTest, DwfAmbientFidelityTest) and :rc-render-jvm:test (RcWireException: Invalid header magic 0x1020000). Skipped from https://github.com/yschimke/compose-ai-tools/pull/6866. Remove when migrating to CMP 1.13 alongside compose-preview-daemon.",
+      "matchManagers": [
+        "gradle"
+      ],
+      "matchPackageNames": [
+        "org.jetbrains.compose",
+        "org.jetbrains.compose:**",
+        "org.jetbrains.compose.**"
+      ],
+      "matchCurrentValue": "/^1\\.12\\.2$/",
+      "allowedVersions": "/^1\\.12\\.2$/"
+    },
+    {
+      "description": "Hold compose-multiplatform-material3 at 1.12.0-alpha03 alongside compose-multiplatform 1.12.2. Skipped from https://github.com/yschimke/compose-ai-tools/pull/6866. Remove when migrating to CMP 1.13.",
+      "matchManagers": [
+        "gradle"
+      ],
+      "matchPackageNames": [
+        "org.jetbrains.compose.material3:material3"
+      ],
+      "matchCurrentValue": "/^1\\.12\\.0-alpha03$/",
+      "allowedVersions": "/^1\\.12\\.0-alpha03$/"
     },
     {
       "description": "Compose 1.13 core artifacts declare minCompileSdk = 37.1 in AAR metadata (compose-ai-tools#6724). Restores the shared preset skip overridden by the gradle-wide -compat rule above. Remove when modules move to compileSdk 37.1+.",
