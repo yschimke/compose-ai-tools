@@ -387,7 +387,7 @@ jobs:
           CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: '1'
           BASH_DEFAULT_TIMEOUT_MS: '1200000'
           BASH_MAX_TIMEOUT_MS: '2400000'
-        uses: anthropics/claude-code-action@79726e053e92242dd7646f03bbe761ca2a2a6aa6 # v1.0.293
+        uses: anthropics/claude-code-action@8691f69327002595490e21392d8cf8d0308763df # v1.0.294
         with:
           # Exactly one credential, chosen by the gate: the subscription token,
           # or the API key (billed to the API organization's credits).
