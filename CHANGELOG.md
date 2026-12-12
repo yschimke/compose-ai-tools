@@ -1,5 +1,15 @@
 # Changelog
 
+## [2.109.3](https://github.com/yschimke/compose-ai-tools/compare/v2.109.2...v2.109.3) (2026-12-12)
+
+
+### Bug Fixes
+
+* **deps:** update androidx to v1.0.0-alpha23 ([#6871](https://github.com/yschimke/compose-ai-tools/issues/6871)) ([2e44d61](https://github.com/yschimke/compose-ai-tools/commit/2e44d613a12c21e3accb8b3bca09206d95ef5aae))
+* **deps:** update dependency org.checkerframework:checker-qual to v4.5.0 ([#6867](https://github.com/yschimke/compose-ai-tools/issues/6867)) ([3861fad](https://github.com/yschimke/compose-ai-tools/commit/3861fad8c91b4f140c50a2acbfb2ab427f51e630))
+* **deps:** update metro to v1.6.1 ([#6872](https://github.com/yschimke/compose-ai-tools/issues/6872)) ([2c190e2](https://github.com/yschimke/compose-ai-tools/commit/2c190e28256cb471f64adb382333b568e8a7292c))
+* **deps:** update roborazzi to v1.81.0 ([#6875](https://github.com/yschimke/compose-ai-tools/issues/6875)) ([716fca1](https://github.com/yschimke/compose-ai-tools/commit/716fca1ad2473f63953e92aaea287fed6c167125))
+
 ## [2.109.2](https://github.com/yschimke/compose-ai-tools/compare/v2.109.1...v2.109.2) (2026-12-08)
 
 
