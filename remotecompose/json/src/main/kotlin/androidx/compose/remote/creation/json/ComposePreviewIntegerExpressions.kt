@@ -11,8 +11,9 @@ import org.json.JSONException
  * pinned AndroidX parser whenever that dependency changes.
  */
 internal object ComposePreviewIntegerExpressions {
-  private val identifier = Regex("[A-Za-z_][A-Za-z0-9_]*")
-  private val token = Regex("@[A-Za-z_][A-Za-z0-9_]*|[A-Za-z_][A-Za-z0-9_]*|[0-9]+|[-+*/%(),]")
+  private val identifier = ComposePreviewNames.identifier
+  private val token =
+    Regex("${ComposePreviewNames.stateReference.pattern}|${identifier.pattern}|[0-9]+|[-+*/%(),]")
   private val functions = setOf("abs", "min", "max", "clamp")
 
   fun install(parser: RemoteComposeJsonParser) {
@@ -32,7 +33,7 @@ internal object ComposePreviewIntegerExpressions {
         }
         val source = component.getString("value")
         validateTokens(source, current)
-        val rpn = current.expressionParser.infixToIntegerRpn(source)
+        val rpn = integerRpn(source, current)
         require(rpn.size in 1..32) {
           "expression needs 1–32 operands/operators; split larger expressions into declarations"
         }
@@ -70,6 +71,42 @@ internal object ComposePreviewIntegerExpressions {
           e,
         )
       }
+    }
+  }
+
+  /**
+   * AndroidX's tokenizer ends a reference at `:`, so a domain-qualified reference is handed to it
+   * as a temporary local alias of the same ID. The program it returns holds IDs, not names, and the
+   * alias is gone before anything else can resolve it.
+   */
+  private fun integerRpn(source: String, parser: RemoteComposeJsonParser): List<Any> {
+    val aliases = linkedMapOf<String, String>()
+    var next = 0
+    val rewritten =
+      token.replace(source) { match ->
+        val name = match.value.removePrefix("@")
+        if (!match.value.startsWith("@") || identifier.matches(name)) match.value
+        else
+          "@" +
+            aliases.getOrPut(name) {
+              var alias: String
+              do {
+                alias = "__qualified_${next++}"
+              } while (
+                alias in parser.mIntegerVariables ||
+                  alias in parser.mVariables ||
+                  alias in parser.mDeferredVariables
+              )
+              alias
+            }
+      }
+    aliases.forEach { (name, alias) ->
+      parser.mIntegerVariables[alias] = parser.mIntegerVariables.getValue(name)
+    }
+    try {
+      return parser.expressionParser.infixToIntegerRpn(rewritten)
+    } finally {
+      aliases.values.forEach { parser.mIntegerVariables.remove(it) }
     }
   }
 

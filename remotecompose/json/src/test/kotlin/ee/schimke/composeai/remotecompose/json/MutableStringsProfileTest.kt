@@ -44,6 +44,19 @@ class MutableStringsProfileTest {
   }
 
   @Test
+  fun `a domain-qualified string state keeps its name on the wire`() {
+    val dump =
+      RemoteComposeJson.dump(
+        RemoteComposeJson.compile(
+          source(declaration("HA:sun.sun.state"), declaration("card.title")).toString(),
+        ),
+        pretty = false,
+      )
+    assertThat(dump).contains("\"varName\":\"HA:sun.sun.state\"")
+    assertThat(dump).contains("\"varName\":\"card.title\"")
+  }
+
+  @Test
   fun `declarations require the explicit state profile`() {
     for (profile in listOf<String?>(null, RemoteComposeJson.INTEGER_EXPRESSIONS_PROFILE)) {
       val document = source(declaration("first"))
@@ -62,6 +75,9 @@ class MutableStringsProfileTest {
         arrayOf(declaration("first", JSONObject.NULL)),
         arrayOf(declaration("first", 1)),
         arrayOf(declaration("not a name")),
+        arrayOf(declaration("HA:")),
+        arrayOf(declaration("HA:sun:sun")),
+        arrayOf(declaration("sun.")),
         arrayOf(declaration("first"), declaration("first")),
         arrayOf(declaration("first").put("export", false)),
       )

@@ -160,6 +160,45 @@ class IntegerExpressionsProfileTest {
     assertThat(failure).hasMessageThat().contains("unknown integer reference")
   }
 
+  @Test
+  fun `a domain-qualified state name is referenced verbatim and compiles like an identifier`() {
+    fun operations(name: String): String {
+      val document = source(expression("low", "@$name % 65536"), expression("index", "abs(@low)"))
+      document
+        .getJSONArray("root")
+        .getJSONObject(0)
+        .put("integers", JSONObject().put(name, JSONObject().put("value", 3).put("export", true)))
+      val dump = JSONObject(RemoteComposeJson.dump(RemoteComposeJson.compile(document.toString())))
+      return dump.getJSONArray("operations").toString()
+    }
+    val qualified = operations("HA:sun.sun.state_int")
+    assertThat(qualified).contains("\"varName\":\"HA:sun.sun.state_int\"")
+    assertThat(qualified).doesNotContain("__qualified")
+    assertThat(qualified.replace("HA:sun.sun.state_int", "state")).isEqualTo(operations("state"))
+  }
+
+  @Test
+  fun `the alias of a qualified reference is not visible to later expressions`() {
+    val document =
+      source(expression("low", "@HA:light.s0.state_int + 1"), expression("later", "@__qualified_0"))
+    document
+      .getJSONArray("root")
+      .getJSONObject(0)
+      .put("integers", JSONObject().put("HA:light.s0.state_int", 1))
+    val failure =
+      assertThrows(RemoteComposeJsonException::class.java) {
+        RemoteComposeJson.compile(document.toString())
+      }
+    assertThat(failure).hasMessageThat().contains("unknown integer reference '@__qualified_0'")
+  }
+
+  @Test
+  fun `malformed qualified references are refused`() {
+    for (value in listOf("@HA:", "@HA::page", "@:page", "@HA:page.", "@HA:1page", "@HA:a b")) {
+      refuses("integerExpression 'index'", expression("index", value))
+    }
+  }
+
   private fun refuses(message: String, vararg expressions: JSONObject) {
     val failure =
       assertThrows(RemoteComposeJsonException::class.java) {

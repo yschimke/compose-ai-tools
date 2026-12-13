@@ -8,7 +8,9 @@ internal object ComposePreviewMutableStrings {
     parser.registerComponentParser("mutableString") { component, _, writer, current ->
       val name = component.getString("name")
       try {
-        require(Regex("[A-Za-z_][A-Za-z0-9_]*").matches(name)) { "name must be an identifier" }
+        require(ComposePreviewNames.stateName.matches(name)) {
+          "name must be an identifier or a domain-qualified state name"
+        }
         require(component.keySet().all { it in setOf("type", "name", "value") }) {
           "only type, name and value are supported"
         }
