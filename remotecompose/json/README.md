@@ -39,7 +39,8 @@ from the Remote Compose API level and binary `profiles` feature mask in the docu
 
 Each `integerExpression` declares a document-wide integer name with a `value` expression. Names
 use letters, digits and underscores, starting with a letter or underscore. References use `@name`
-and must refer to previously declared integers. Forward references, duplicate names and float
+and must refer to previously declared integers. A reference may also name a state by its
+[domain-qualified name](#domain-qualified-state-names). Forward references, duplicate names and float
 references fail compilation. Expressions support signed 32-bit literals, parentheses, `+ - * / %`,
 unary minus, `abs`, `min`, `max` and `clamp`, using AndroidX's integer expression compiler and normal
 32-bit arithmetic. They are not promoted to floats. Division by zero and integer overflow retain
@@ -64,8 +65,8 @@ Run `./gradlew :remotecompose-json:test :remotecompose-json:checkKotlinAbi`.
 The explicit `compose-preview-state-v1` profile includes integer expressions and adds
 `{"type":"mutableString","name":"label","value":"Ready"}`. Every declaration allocates a
 distinct named string ID through AndroidX's `addNamedString` writer API. Two variables initialized
-to the same text cannot alias each other or a text literal. Names follow the integer expression
-identifier rules and must not already be declared. Values must be non-null strings; only `type`,
+to the same text cannot alias each other or a text literal. Names are identifiers or
+[domain-qualified names](#domain-qualified-state-names) and must not already be declared. Values must be non-null strings; only `type`,
 `name` and `value` are accepted.
 
 Use `@label` in text content and as the target of a `valueStringChange` action. The stock action
@@ -81,7 +82,8 @@ declaration when independent mutable identity is required. The profile emits ord
 ## Exact decimal comparisons
 
 The state profile also accepts `{"type":"floatEquals","name":"match","left":"@page","right":1.25}`.
-Each operand is a finite Float literal or a previously declared scalar Float reference; integer,
+Each operand is a finite Float literal or a previously declared scalar Float reference, by
+identifier or [domain-qualified name](#domain-qualified-state-names); integer,
 text, collection, forward and expression-string operands are rejected. The output is an integer
 0/1 usable by subsequent `integerExpression` declarations and StateLayout index calculations.
 Only `type`, `name`, `left` and `right` are accepted, and output names must be unique identifiers.
@@ -91,3 +93,19 @@ expression reading its result. It does not use an epsilon or approximate equalit
 finite Floats remain distinct. Literal values use Float precision. The player must publish the
 integer view of Float results as AndroidX does; older CMP player builds need rc-players#94.
 Host-supplied non-finite values are outside this finite-selector contract.
+
+## Domain-qualified state names
+
+A host sets named state by its wire name, and Remote Compose writes a `RemoteValue.Domain` as a
+prefix: `RemoteValue.Domain("HA")` names `sun.sun.elevation` as `HA:sun.sun.elevation`. The state
+profiles accept that name verbatim wherever named state is declared or read: a `mutableString`
+name, an `@` reference in `integerExpression`, and a `floatEquals` operand. The grammar is an
+optional identifier domain and `:`, then an identifier followed by any number of `.segment`s of
+letters, digits and underscores (`card.title`, `HA:light.s0.state_int`). Names these profiles
+declare as results (`integerExpression` and `floatEquals` names) stay identifiers.
+
+AndroidX's own expression tokenizer ends a name at `:`, so the integer profile passes it a
+temporary local alias of the same ID. The program it emits holds IDs, not names, so the document is
+the one an identifier would produce, and the alias is not visible to later declarations. Stock
+parser fields outside these profiles, such as `valueIntegerExpressionChange` expressions, still need
+an identifier: declare an `integerExpression` reading the qualified name and use that.

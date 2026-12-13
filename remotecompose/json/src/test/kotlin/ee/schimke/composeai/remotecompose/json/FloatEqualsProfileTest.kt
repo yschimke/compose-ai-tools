@@ -85,6 +85,29 @@ class FloatEqualsProfileTest {
   }
 
   @Test
+  fun `a domain-qualified float state is compared verbatim`() {
+    val document = source(comparison("@HA:sun.sun.elevation"))
+    document
+      .getJSONArray("root")
+      .getJSONObject(0)
+      .getJSONObject("variables")
+      .put("HA:sun.sun.elevation", JSONObject().put("value", 1.25).put("export", true))
+    val dump =
+      RemoteComposeJson.dump(RemoteComposeJson.compile(document.toString()), pretty = false)
+    assertThat(dump).contains("\"varName\":\"HA:sun.sun.elevation\"")
+    assertThat(dump).contains("FloatExpression")
+  }
+
+  @Test
+  fun `a comparison result is still a local identifier`() {
+    val error =
+      assertThrows(RemoteComposeJsonException::class.java) {
+        RemoteComposeJson.compile(source(comparison().put("name", "HA:match")).toString())
+      }
+    assertThat(error).hasMessageThat().contains("name must be an identifier")
+  }
+
+  @Test
   fun `integer and text references cannot masquerade as floats`() {
     for (declaration in
       listOf(

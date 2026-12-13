@@ -10,7 +10,7 @@ internal object ComposePreviewFloatEquals {
     parser.registerComponentParser("floatEquals") { component, _, writer, current ->
       val name = component.getString("name")
       try {
-        require(Regex("[A-Za-z_][A-Za-z0-9_]*").matches(name)) { "name must be an identifier" }
+        require(ComposePreviewNames.identifier.matches(name)) { "name must be an identifier" }
         require(component.keySet().all { it in setOf("type", "name", "left", "right") }) {
           "only type, name, left and right are supported"
         }
@@ -27,7 +27,7 @@ internal object ComposePreviewFloatEquals {
             return value.toFloat().also {
               require(it.isFinite()) { "$key must fit a finite Float" }
             }
-          require(value is String && Regex("@[A-Za-z_][A-Za-z0-9_]*").matches(value)) {
+          require(value is String && ComposePreviewNames.stateReference.matches(value)) {
             "$key must be a finite number or @float reference"
           }
           val variable = value.drop(1)
