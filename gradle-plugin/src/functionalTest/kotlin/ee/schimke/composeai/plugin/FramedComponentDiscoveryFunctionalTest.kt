@@ -34,7 +34,7 @@ class FramedComponentDiscoveryFunctionalTest {
 
   private val json = Json { ignoreUnknownKeys = true }
 
-  private fun createTestProject(): File {
+  private fun createTestProject(kotlinVersion: String = "2.2.21"): File {
     val projectDir = tempDir.root
     File(projectDir, "settings.gradle.kts")
       .writeText(
@@ -62,8 +62,8 @@ class FramedComponentDiscoveryFunctionalTest {
         """
         @file:Suppress("DEPRECATION")
         plugins {
-            kotlin("jvm") version "2.2.21"
-            kotlin("plugin.compose") version "2.2.21"
+            kotlin("jvm") version "$kotlinVersion"
+            kotlin("plugin.compose") version "$kotlinVersion"
             id("org.jetbrains.compose") version "1.10.3"
             id("ee.schimke.composeai.preview")
         }
@@ -156,16 +156,19 @@ class FramedComponentDiscoveryFunctionalTest {
       .withPluginClasspath()
       .build()
 
-  @Test
-  fun `a component behind the project's own composables is discovered, up to the bound`() {
-    val projectDir = createTestProject()
+  private fun discoveredSymbols(projectDir: File): Set<String> {
     val discover = runGradle(projectDir, "composePreviewDiscover")
     assertThat(discover.task(":composePreviewDiscover")?.outcome).isEqualTo(TaskOutcome.SUCCESS)
 
     val componentsFile = File(projectDir, "build/compose-previews/components.json")
     assertThat(componentsFile.exists()).isTrue()
     val record = json.decodeFromString(ComponentRecordFile.serializer(), componentsFile.readText())
-    val symbols = record.components.map { it.symbol.name }.toSet()
+    return record.components.map { it.symbol.name }.toSet()
+  }
+
+  @Test
+  fun `a component behind the project's own composables is discovered, up to the bound`() {
+    val symbols = discoveredSymbols(createTestProject())
 
     // The vacuity guard: a walker that found nothing would satisfy every "is absent" claim below.
     assertThat(symbols).contains("Text")
@@ -178,6 +181,22 @@ class FramedComponentDiscoveryFunctionalTest {
 
     // And the bound. `Slider` sits four project composables deep; claiming it would make this a
     // walk over the project's whole call graph rather than a rule about stickers.
+    assertThat(symbols).doesNotContain("Slider")
+  }
+
+  /**
+   * Kotlin 2.5 renamed a non-capturing composable lambda's static body from
+   * `lambda_<key>$lambda$<n>` to `_get_lambda_<key>_$lambda$<n>`. Matching only the old name hid
+   * every component behind `Sticker { … }`, so homeassistant-remotecompose's `ha-cards` record fell
+   * from 29 components to its two sticker wrappers with no source change.
+   */
+  @Test
+  fun `a component inside a singleton lambda is discovered on Kotlin 2_5`() {
+    val symbols = discoveredSymbols(createTestProject(kotlinVersion = "2.5.0"))
+
+    assertThat(symbols).contains("Text")
+    assertThat(symbols).contains("Button")
+    assertThat(symbols).contains("Checkbox")
     assertThat(symbols).doesNotContain("Slider")
   }
 }
