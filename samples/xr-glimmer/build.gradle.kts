@@ -22,9 +22,10 @@ composePreview {
 
 android {
   namespace = "com.example.samplexrglimmer"
-  // Glimmer's metadata declares `minCompileSdk = 37`, which needs AGP 9.2.x (as
-  // `:samples:android-alpha` and `:samples:remotecompose`).
-  compileSdk = 37
+  // Glimmer alpha23 (and the Compose 1.14.0-alpha line it pulls transitively) declares
+  // `minCompileSdk = 37` with minor API level 2, so compile against `android-37.2`.
+  // Minor API levels need AGP 9.x's `release(..) { minorApiLevel }` DSL.
+  compileSdk { version = release(37) { minorApiLevel = 2 } }
 
   buildFeatures { compose = true }
 }
