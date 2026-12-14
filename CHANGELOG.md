@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.112.0](https://github.com/yschimke/compose-ai-tools/compare/v2.111.0...v2.112.0) (2026-12-14)
+
+
+### Features
+
+* **ui-builder:** publish a catalog's Remote JSON recipes in statusSemantics ([#6889](https://github.com/yschimke/compose-ai-tools/issues/6889)) ([7b53344](https://github.com/yschimke/compose-ai-tools/commit/7b533440131b21e69746ec84f939801b6efba9f1))
+
 ## [2.111.0](https://github.com/yschimke/compose-ai-tools/compare/v2.110.1...v2.111.0) (2026-12-14)
 
 
