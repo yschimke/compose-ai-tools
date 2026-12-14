@@ -127,7 +127,8 @@ wear-protolayout = "1.4.2"
 wear-tooling-preview = "1.0.0"
 # Jetpack Compose Glimmer — the Compose UI toolkit for Android XR display AI
 # glasses (`androidx.xr.glimmer`). Alpha10+ requires AGP 9.2+ and
-# `compileSdk = 37` (matched by `:samples:xr-glimmer`'s `compileSdk` and our
+# `compileSdk = 37` (alpha23 + its Compose 1.14 alpha need 37.2; matched by
+# `:samples:xr-glimmer`'s `compileSdk` and our
 # `agp = 9.2.x` toolchain). Alpha13 was published 2026-05-19.
 xr-glimmer = "1.0.0-alpha23"
 # Jetpack Compose for XR (`androidx.xr.compose`) — the spatial-UI toolkit
