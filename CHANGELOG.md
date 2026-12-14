@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.111.0](https://github.com/yschimke/compose-ai-tools/compare/v2.110.1...v2.111.0) (2026-12-14)
+
+
+### Features
+
+* **remotecompose-json:** colour tweens driven by state in the state profile ([#6885](https://github.com/yschimke/compose-ai-tools/issues/6885)) ([663a1f9](https://github.com/yschimke/compose-ai-tools/commit/663a1f981966a26c6fc7ab509e53befcd3555f1d))
+
 ## [2.110.1](https://github.com/yschimke/compose-ai-tools/compare/v2.110.0...v2.110.1) (2026-12-14)
 
 
