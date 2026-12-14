@@ -94,6 +94,22 @@ finite Floats remain distinct. Literal values use Float precision. The player mu
 integer view of Float results as AndroidX does; older CMP player builds need rc-players#94.
 Host-supplied non-finite values are outside this finite-selector contract.
 
+## Colours tweened by state
+
+The state profile also accepts
+`{"type":"colorTween","name":"track","from":"@colors.outline","to":"@colors.primary","fraction":"@checked"}`.
+It declares a colour usable as `@colors.track` wherever a colour is read: text `color`, a paint
+`color`, a `background` modifier. `from` and `to` are `@colors` references, typically named theme
+colours such as `USER:WearM3.primary`. `fraction` is a number in 0..1, a scalar Float reference, or
+an integer reference holding 0 or 1, the shape a boolean state is declared in. Names follow
+[domain-qualified names](#domain-qualified-state-names) and must not repeat a colour. Only `type`,
+`name`, `from`, `to` and `fraction` are accepted.
+
+The compiler emits a standard `ColorExpression` tween, as creation-compose's `RemoteColor` tween
+does. An integer fraction is first converted by `ifElse(1, 0, value)`, the expression
+`RemoteBoolean` writes. So a Wear Remote Material 3 selection colour, such as a `RemoteSwitchButton`
+track bound to `HA:light.kitchen.is_on`, compiles to the same operations the component captures as.
+
 ## Domain-qualified state names
 
 A host sets named state by its wire name, and Remote Compose writes a `RemoteValue.Domain` as a
