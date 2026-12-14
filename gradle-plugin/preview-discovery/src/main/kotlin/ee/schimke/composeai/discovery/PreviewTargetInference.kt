@@ -558,9 +558,14 @@ object PreviewTargetInference {
    * by key. Both compiler layouts are read:
    * - **A class**, `ComposableSingletons$…$lambda$<key>$…`, body in `invoke(Composer, Int)` (up to
    *   Kotlin 2.2).
-   * - **A static method**, `lambda_<key>$lambda$<n>(Composer, Int)` (Kotlin 2.3+); without this
-   *   every `Theme { Component() }` preview reported the theme. Names are matched with `$` / `-`
-   *   normalised, and the body's own nested `$lambda$n$…` callbacks are followed.
+   * - **A static method**, `lambda_<key>$lambda$<n>(Composer, Int)` (Kotlin 2.3 and 2.4); without
+   *   this every `Theme { Component() }` preview reported the theme.
+   * - **A static method named for its getter**, `_get_lambda_<key>_$lambda$<n>(Composer, Int)`
+   *   (Kotlin 2.5+). Missing it collapsed homeassistant-remotecompose's `ha-cards` record from 29
+   *   components to the two sticker wrappers.
+   *
+   * Names are matched with `$` / `-` normalised, and the body's own nested `$lambda$n$…` callbacks
+   * are followed.
    */
   /**
    * The library components a preview reaches through its own composables. Without this, `Sticker {
@@ -694,15 +699,15 @@ object PreviewTargetInference {
         }
     val lambdaMethods =
       try {
-        val bodyPrefix = "_" + normaliseLambdaName(lambdaKey) + "_lambda_"
+        val lambda = normaliseLambdaName(lambdaKey)
         extractCalls(
             resource = ownerResource,
             ownerFqn = singletonsFqn,
             isRoot = { key ->
-              isSingletonLambdaMethod(key.name, bodyPrefix) &&
+              isSingletonLambdaMethod(key.name, lambda) &&
                 "Landroidx/compose/runtime/Composer;" in key.descriptor
             },
-            shouldFollow = { key -> isSingletonLambdaMethod(key.name, bodyPrefix) },
+            shouldFollow = { key -> isSingletonLambdaMethod(key.name, lambda) },
           )
           .asSequence()
       } catch (_: Throwable) {
@@ -712,14 +717,24 @@ object PreviewTargetInference {
   }
 
   /**
-   * Whether [methodName] is the static body of the singleton lambda whose normalised key gives
-   * [bodyPrefix], or one of that body's own nested lambdas. `lambda__767012711$lambda$0` and
-   * `lambda__767012711$lambda$0$1$0` both are, for the key `-767012711`; `lambda_1578330026$…` is
-   * not.
+   * Whether [methodName] is the static body of the singleton lambda whose normalised key is
+   * [lambdaKey], or one of that body's own nested lambdas. For the key `-767012711`,
+   * `lambda__767012711$lambda$0` and `lambda__767012711$lambda$0$1$0` (Kotlin 2.3 and 2.4) and
+   * `_get_lambda__767012711_$lambda$0` and `_get_lambda__767012711_$lambda$0$1` (Kotlin 2.5) all
+   * are; `lambda_1578330026$…` is not.
    */
-  private fun isSingletonLambdaMethod(methodName: String, bodyPrefix: String): Boolean =
-    methodName.startsWith("lambda") &&
-      normaliseLambdaName(methodName.removePrefix("lambda")).startsWith(bodyPrefix)
+  private fun isSingletonLambdaMethod(methodName: String, lambdaKey: String): Boolean =
+    when {
+      methodName.startsWith(GETTER_BODY_PREFIX) ->
+        normaliseLambdaName(methodName.removePrefix(GETTER_BODY_PREFIX))
+          .startsWith("_${lambdaKey}__lambda_")
+      methodName.startsWith("lambda") ->
+        normaliseLambdaName(methodName.removePrefix("lambda")).startsWith("_${lambdaKey}_lambda_")
+      else -> false
+    }
+
+  /** How Kotlin 2.5+ names a singleton lambda's body: after its getter, `getLambda$<key>`. */
+  private const val GETTER_BODY_PREFIX = "_get_lambda"
 
   /** `$` and `-` both become `_`, which is how the compiler spells a lambda key into a method. */
   private fun normaliseLambdaName(name: String): String = name.replace('$', '_').replace('-', '_')
