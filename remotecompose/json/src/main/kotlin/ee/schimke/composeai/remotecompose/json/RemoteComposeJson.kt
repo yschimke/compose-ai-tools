@@ -4,6 +4,7 @@ import androidx.compose.remote.core.CoreDocument
 import androidx.compose.remote.core.RemoteComposeBuffer
 import androidx.compose.remote.core.operations.Header
 import androidx.compose.remote.creation.RemoteComposeWriter
+import androidx.compose.remote.creation.json.ComposePreviewColorTween
 import androidx.compose.remote.creation.json.ComposePreviewFloatEquals
 import androidx.compose.remote.creation.json.ComposePreviewIntegerExpressions
 import androidx.compose.remote.creation.json.ComposePreviewMutableStrings
@@ -43,7 +44,8 @@ public object RemoteComposeJson {
   public const val INTEGER_EXPRESSIONS_PROFILE: String = "compose-preview-integer-expressions-v1"
 
   /**
-   * Named integer expressions, exact Float equality and independent mutable string declarations.
+   * Named integer expressions, exact Float equality, independent mutable string declarations and
+   * colours tweened by state (`colorTween`).
    */
   public const val STATE_PROFILE: String = "compose-preview-state-v1"
 
@@ -77,6 +79,7 @@ public object RemoteComposeJson {
         if (profile.content == STATE_PROFILE) {
           ComposePreviewMutableStrings.install(parser)
           ComposePreviewFloatEquals.install(parser)
+          ComposePreviewColorTween.install(parser)
         }
         parser.parse(json)
         return writer.encodeToByteArray()
