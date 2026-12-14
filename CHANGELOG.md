@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.110.1](https://github.com/yschimke/compose-ai-tools/compare/v2.110.0...v2.110.1) (2026-12-14)
+
+
+### Bug Fixes
+
+* **gradle-plugin:** find components inside singleton lambdas compiled by Kotlin 2.5 ([#6883](https://github.com/yschimke/compose-ai-tools/issues/6883)) ([b9975be](https://github.com/yschimke/compose-ai-tools/commit/b9975be29dd4d6cd643de2b0ad8855664dbacb38))
+
 ## [2.110.0](https://github.com/yschimke/compose-ai-tools/compare/v2.109.2...v2.110.0) (2026-12-13)
 
 
