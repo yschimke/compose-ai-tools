@@ -253,6 +253,30 @@ class UiBuilderCatalogsTest {
   }
 
   /**
+   * A catalog's Remote JSON recipes travel from the policy to `statusSemantics.remoteJson` as
+   * written, for the UI builder's Remote document exporter.
+   */
+  @Test
+  fun `a catalog publishes its declared Remote JSON recipes verbatim`() {
+    val recipes =
+      kotlinx.serialization.json.Json.parseToJsonElement(
+        """{"schema":"compose-ui-builder-remote-json-recipes/v1",""" +
+          """"colors":{"primary":{"name":"USER:WearM3.primary","value":"#FFE9DDFF"}},""" +
+          """"recipes":{"remote-m3/remote-card":{"component":"column","body":{"column":{}}}}}""",
+      )
+    val file =
+      UiBuilderCatalogs.generate(
+        record(component("Button", catalogId = "Controls/Button")),
+        cover,
+        UiBuilderPolicyFile.Builder(schema = UI_BUILDER_POLICY_SCHEMA, platform = "remote-compose")
+          .also { b -> b.remoteJson = recipes }
+          .build(),
+      )
+
+    assertThat(file!!.statusSemantics.remoteJson).isEqualTo(recipes)
+  }
+
+  /**
    * A catalog's stable public noun can differ from the current callable's; the explicit record join
    * makes the policy's vocabulary authoritative.
    */

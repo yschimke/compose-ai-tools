@@ -376,6 +376,7 @@ object UiBuilderCatalogs {
               b.newDesign = newDesignSemantics(policy)
               b.colorTokens = policy.colorTokens
               b.designTokens = policy.designTokens
+              b.remoteJson = policy.remoteJson
               b.assetRegistry = policy.assetRegistry
               b.supersedes = policy.supersedes
               b.builtins = policy.builtins

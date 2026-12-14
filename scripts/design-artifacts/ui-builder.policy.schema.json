@@ -686,6 +686,84 @@
         }
       }
     },
+    "remoteJson": {
+      "type": "object",
+      "required": [
+        "schema",
+        "recipes"
+      ],
+      "description": "Remote JSON lowerings this catalog declares for its own components, copied verbatim into the published ui-builder.json as `statusSemantics.remoteJson`. The UI builder's Remote document exporter reads them from the design's catalog (compose-ui-builder `RemoteJsonRecipeBook.of`) to write a component whose library its host cannot run; a component without one is refused there. Each recipe restates what the real component writes, and proving that is this catalog's job. Data, never code: the builder expands each `body` template into authoring JSON and the host's compiler checks the result. The template language is documented on `RemoteJsonRecipeBook`.",
+      "properties": {
+        "schema": {
+          "const": "compose-ui-builder-remote-json-recipes/v1"
+        },
+        "colors": {
+          "type": "object",
+          "description": "Named theme colours a recipe uses as `{{color:<key>}}`, each `{ name, value }`: the resource name the component writes (`USER:WearM3.primary`) and its `#AARRGGBB` value.",
+          "additionalProperties": {
+            "type": "object",
+            "required": [
+              "name",
+              "value"
+            ],
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "value": {
+                "type": "string",
+                "pattern": "^#[0-9A-Fa-f]{8}$"
+              }
+            }
+          }
+        },
+        "recipes": {
+          "type": "object",
+          "description": "One recipe per builder component id.",
+          "additionalProperties": {
+            "type": "object",
+            "required": [
+              "body"
+            ],
+            "properties": {
+              "component": {
+                "type": "string"
+              },
+              "properties": {
+                "type": "object",
+                "additionalProperties": {
+                  "enum": [
+                    "string",
+                    "enum",
+                    "int",
+                    "bool"
+                  ]
+                }
+              },
+              "slots": {
+                "type": "object"
+              },
+              "events": {
+                "type": "object"
+              },
+              "declare": {
+                "type": "array"
+              },
+              "gaps": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "body": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
     "assetRegistry": {
       "type": "object",
       "additionalProperties": false,
