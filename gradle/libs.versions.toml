@@ -350,7 +350,9 @@ coil2 = "2.7.0"
 # reader is no longer a writer-only exemption in scripts/daemon-launch-schema-allowlist.json.
 # 3.40.0 carries a catalog's new-design `device` on the authored policy and the published
 # `statusSemantics.newDesign`.
-composeai-contracts = "3.48.0"
+# 3.49.0 carries a catalog's Remote JSON recipes as `remoteJson` on the authored policy and the
+# published `statusSemantics` (compose-preview-contracts#260).
+composeai-contracts = "3.49.0"
 
 # The render daemons, the three renderers, the preview annotations and data API, and the data
 # extractors — the 70 modules yschimke/compose-preview-daemon publishes since its 3.0.0 (this
