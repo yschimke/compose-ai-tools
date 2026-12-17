@@ -33,7 +33,10 @@ class ComposableSignatureTest {
   }
 
   /** Whether [owner]'s `InputField` is read as an object member. */
-  private fun ownerIsObject(owner: String): Boolean {
+  private fun ownerIsObject(owner: String): Boolean = inputFieldOf(owner).ownerIsObject
+
+  /** The signature of [owner]'s `InputField`. */
+  private fun inputFieldOf(owner: String): ComposableSignatureInfo {
     ClassGraph()
       .enableClasspath()
       .enableClassInfo()
@@ -45,7 +48,7 @@ class ComposableSignatureTest {
         val classInfo =
           scan.getClassInfo("ee.schimke.composeai.discovery.$owner") ?: error("$owner not found")
         val m: MethodInfo = classInfo.methodInfo.first { it.name == "InputField" }
-        return ComposableSignature.signatureOf(classInfo, m)?.ownerIsObject
+        return ComposableSignature.signatureOf(classInfo, m)
           ?: error("no signature for $owner.InputField")
       }
   }
@@ -58,6 +61,19 @@ class ComposableSignatureTest {
   @Test
   fun `a function declared in a class is not`() {
     assertThat(ownerIsObject("FixtureControls")).isFalse()
+  }
+
+  @Test
+  fun `an object member carries the opt-in marker of the object it is called through`() {
+    val signature = inputFieldOf("GatedFixtureDefaults")
+    assertThat(signature.ownerIsObject).isTrue()
+    assertThat(signature.requiredOptIns)
+      .containsExactly("ee.schimke.composeai.discovery.ExperimentalStateApi")
+  }
+
+  @Test
+  fun `an ungated object member requires no opt-in`() {
+    assertThat(inputFieldOf("FixtureDefaults").requiredOptIns).isEmpty()
   }
 
   @Test

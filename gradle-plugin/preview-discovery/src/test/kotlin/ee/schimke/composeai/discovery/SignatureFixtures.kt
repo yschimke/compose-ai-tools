@@ -305,6 +305,13 @@ object FixtureDefaults {
   fun InputField(expanded: Boolean) {}
 }
 
+/** The `SearchBarDefaults` shape exactly: the object itself carries the opt-in marker. */
+@Suppress("unused", "UNUSED_PARAMETER")
+@ExperimentalStateApi
+object GatedFixtureDefaults {
+  fun InputField(expanded: Boolean) {}
+}
+
 /** The same function declared in a class, which a call site cannot reach without an instance. */
 @Suppress("unused", "UNUSED_PARAMETER")
 class FixtureControls {

@@ -123,7 +123,17 @@ internal object ComposableSignature {
           else -> return null
         }
       val fn = matchFunction(functions, method) ?: return null
-      val requiredOptIns = requiredOptInsOf(method, OPT_IN_MARKER_ANNOTATIONS)
+      // A plain `object` only: a companion's members are written through the outer class, a
+      // spelling `callable` does not carry.
+      val ownerIsObject = (parsed as? KotlinClassMetadata.Class)?.kmClass?.kind == ClassKind.OBJECT
+      // An object member is called through the object, so an opt-in marker on the object
+      // (material3's `SearchBarDefaults` is `@ExperimentalMaterial3Api`) gates the call too.
+      fun optInsOf(mechanisms: Set<String>): List<String> {
+        val own = requiredOptInsOf(method, mechanisms)
+        return if (ownerIsObject) (own + requiredOptInsOf(classInfo, mechanisms)).distinct()
+        else own
+      }
+      val requiredOptIns = optInsOf(OPT_IN_MARKER_ANNOTATIONS)
       ComposableSignatureInfo(
         // The source name from metadata: the JVM name may be value-class-mangled or a backticked
         // name containing a hyphen, and string surgery can't tell them apart.
@@ -138,14 +148,12 @@ internal object ComposableSignature {
         hasTypeParameters = fn.typeParameters.isNotEmpty(),
         hasContextReceivers = hasContextRequirement(fn),
         requiredOptIns = requiredOptIns,
-        androidxOptIns = requiredOptInsOf(method, setOf("androidx.annotation.RequiresOptIn")),
+        androidxOptIns = optInsOf(setOf("androidx.annotation.RequiresOptIn")),
         receiver =
           fn.receiverParameterType?.let { receiver ->
             (receiver.classifier as? KmClassifier.Class)?.name?.replace('/', '.')?.replace('$', '.')
           },
-        // A plain `object` only: a companion's members are written through the outer class, a
-        // spelling `callable` does not carry.
-        ownerIsObject = (parsed as? KotlinClassMetadata.Class)?.kmClass?.kind == ClassKind.OBJECT,
+        ownerIsObject = ownerIsObject,
       )
     } catch (_: Throwable) {
       null
