@@ -2756,10 +2756,16 @@ jobs:
           EXCLUDE_PREVIEW_ROWS: ${{ steps.mode-filter.outputs.exclude-rows }}
         run: |
           set -euo pipefail
-          # DIAGNOSTIC (trial branch only): stream memory every 5 s so a runner that dies
-          # mid-render still leaves the climb in the job log.
+          # DIAGNOSTIC (trial branch only): stream memory every 5 s, with Native Memory Tracking
+          # per render daemon, so a runner that dies mid-render still leaves the climb in the log.
+          export JAVA_TOOL_OPTIONS="${JAVA_TOOL_OPTIONS:-} -XX:NativeMemoryTracking=summary"
           ( while :; do
               echo "[mem] $(awk '/^(MemTotal|MemAvailable|Committed_AS):/{printf "%s%dM ",$1,$2/1024}' /proc/meminfo)| $(ps -eo rss=,args= --sort=-rss | head -7 | awk '{n=$2; sub(".*/","",n); if(n=="java"){for(i=NF;i>2;i--) if($i ~ /^[a-z][a-z0-9_]*(\.[A-Za-z0-9_$]+)+$/ && $i !~ /\.(jar|kts?)$/){n=$i; sub(".*\\.","",n); break}}; printf "%s:%dM ", n, $1/1024}')"
+              for pid in $(pgrep -f '^[^ ]*java .*ee[.]schimke[.]composeai[.]daemon[.]DaemonMain'); do
+                rss=$(awk '/VmRSS/{print int($2/1024)}' /proc/$pid/status 2>/dev/null)
+                nmt=$(timeout 4 "$JAVA_HOME/bin/jcmd" "$pid" VM.native_memory summary scale=MB 2>/dev/null | awk '/^Total:/{t=$0} /^-/{c=$0; sub(/^- */,"",c); sub(/ *\(.*/,"",c); gsub(/ /,"",c); if(match($0,/committed=[0-9]+MB/)){v=substr($0,RSTART+10,RLENGTH-12); if(v+0>=8) printf "%s=%s ",c,v}} END{if(t) printf "| %s", t}')
+                echo "[nmt $pid rss=${rss}M] $nmt"
+              done
               sleep 5
             done ) &
           mem_sampler=$!; trap 'kill "$mem_sampler" 2>/dev/null || true' EXIT
