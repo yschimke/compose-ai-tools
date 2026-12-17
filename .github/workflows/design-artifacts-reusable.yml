@@ -2756,6 +2756,13 @@ jobs:
           EXCLUDE_PREVIEW_ROWS: ${{ steps.mode-filter.outputs.exclude-rows }}
         run: |
           set -euo pipefail
+          # DIAGNOSTIC (trial branch only): stream memory every 5 s so a runner that dies
+          # mid-render still leaves the climb in the job log.
+          ( while :; do
+              echo "[mem] $(awk '/^(MemTotal|MemAvailable|Committed_AS):/{printf "%s%dM ",$1,$2/1024}' /proc/meminfo)| $(ps -eo rss=,args= --sort=-rss | head -7 | awk '{n=$2; sub(".*/","",n); if(n=="java"){for(i=NF;i>2;i--) if($i ~ /^[a-z][a-z0-9_]*(\.[A-Za-z0-9_$]+)+$/ && $i !~ /\.(jar|kts?)$/){n=$i; sub(".*\\.","",n); break}}; printf "%s:%dM ", n, $1/1024}')"
+              sleep 5
+            done ) &
+          mem_sampler=$!; trap 'kill "$mem_sampler" 2>/dev/null || true' EXIT
           run() { if [ "$INPUT_DESKTOP_RENDER" = "true" ]; then xvfb-run -a -s "-screen 0 2000x1400x24" "$@"; else "$@"; fi; }
           embed=(); if [ "$INPUT_EMBED_DEPS" = "true" ]; then embed=(--embed-deps); fi
           lost_fonts=(); if [ "$INPUT_ALLOW_LOST_FONT_FAMILIES" = "true" ]; then lost_fonts=(--allow-lost-font-families); fi
