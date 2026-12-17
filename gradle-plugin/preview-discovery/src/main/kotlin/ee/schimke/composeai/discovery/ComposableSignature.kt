@@ -68,6 +68,11 @@ internal data class ComposableSignatureInfo(
    * the marker's meta-annotations reveal which.
    */
   val androidxOptIns: List<String>,
+  /**
+   * Declared in a Kotlin `object`, so a call site writes `Owner.name(…)` with no instance to find.
+   * See `ComponentSymbol.ownerIsObject`.
+   */
+  val ownerIsObject: Boolean = false,
 )
 
 internal object ComposableSignature {
@@ -109,8 +114,9 @@ internal object ComposableSignature {
   ): ComposableSignatureInfo? {
     return try {
       val metadata = readClassMetadata(classInfo) ?: return null
+      val parsed = KotlinClassMetadata.readLenient(metadata)
       val functions =
-        when (val parsed = KotlinClassMetadata.readLenient(metadata)) {
+        when (parsed) {
           is KotlinClassMetadata.Class -> parsed.kmClass.functions
           is KotlinClassMetadata.FileFacade -> parsed.kmPackage.functions
           is KotlinClassMetadata.MultiFileClassPart -> parsed.kmPackage.functions
@@ -137,6 +143,9 @@ internal object ComposableSignature {
           fn.receiverParameterType?.let { receiver ->
             (receiver.classifier as? KmClassifier.Class)?.name?.replace('/', '.')?.replace('$', '.')
           },
+        // A plain `object` only: a companion's members are written through the outer class, a
+        // spelling `callable` does not carry.
+        ownerIsObject = (parsed as? KotlinClassMetadata.Class)?.kmClass?.kind == ClassKind.OBJECT,
       )
     } catch (_: Throwable) {
       null

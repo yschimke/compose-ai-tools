@@ -59,12 +59,20 @@ object ComponentSnippets {
       )
     }
     // `callableFqn` unwraps a top-level `…Kt` facade, so an unwrapped callable proves it is
-    // top-level and importable; otherwise it's a member needing an instance.
-    if (record.symbol.callable == "${record.symbol.jvmOwner}.${record.symbol.name}") {
+    // top-level and importable; otherwise it's a member, which needs an instance unless its owner
+    // is an `object` (`SearchBarDefaults.InputField`), written through the object.
+    val member = record.symbol.callable == "${record.symbol.jvmOwner}.${record.symbol.name}"
+    if (member && !record.symbol.ownerIsObject) {
       return ComponentSnippet.Refused(
         "a member of ${record.symbol.jvmOwner}, so a call site needs an instance of it",
       )
     }
+    // An object member imports its object and is called through it.
+    val owner = record.symbol.callable.substringBeforeLast('.')
+    val callee =
+      if (member)
+        "${escapeIfKeyword(owner.substringAfterLast('.'))}.${escapeIfKeyword(record.symbol.name)}"
+      else escapeIfKeyword(record.symbol.name)
 
     val arguments = mutableListOf<String>()
     // Imports a constructed or remembered placeholder needs, in order (see the object KDoc).
@@ -83,10 +91,10 @@ object ComponentSnippets {
     }
     return ComponentSnippet.Emitted(
       imports =
-        (listOf(record.symbol.callable) + placeholderImports).distinct().map {
-          escapeCallableIfKeyword(it)
-        },
-      code = "${escapeIfKeyword(record.symbol.name)}(${arguments.joinToString(", ")})",
+        (listOf(if (member) owner else record.symbol.callable) + placeholderImports)
+          .distinct()
+          .map { escapeCallableIfKeyword(it) },
+      code = "$callee(${arguments.joinToString(", ")})",
       requiredOptIns = record.requiredOptIns,
       androidxOptIns = record.androidxOptIns,
     )

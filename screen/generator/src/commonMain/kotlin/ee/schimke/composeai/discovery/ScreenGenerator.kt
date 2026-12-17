@@ -1191,7 +1191,9 @@ object ScreenGenerator {
       // An object member (`SearchBarDefaults.InputField`) is written through its object, which
       // imports.
       val owner = record.symbol.callable.substringBeforeLast('.', "")
-      val objectMember = owner.substringAfterLast('.').firstOrNull()?.isUpperCase() == true
+      val objectMember =
+        record.symbol.ownerIsObject ||
+          owner.substringAfterLast('.').firstOrNull()?.isUpperCase() == true
       if (record.canonicalId in simplyImportable)
         imports += if (objectMember) ComponentSnippets.escapeCallableIfKeyword(owner) else qualified
       markers(code.requiredOptIns, optIns, "`${record.symbol.name}`")

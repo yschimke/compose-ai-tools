@@ -248,6 +248,7 @@ object PreviewTargetInference {
         signals = listOf(TargetSignal.LIBRARY_COMPONENT),
         parameters = signature.parameters,
         receiver = signature.receiver,
+        ownerIsObject = signature.ownerIsObject,
         signatureKnown = true,
         callableFromAnotherFile = signature.callableFromAnotherFile,
         hasTypeParameters = signature.hasTypeParameters,
@@ -407,6 +408,7 @@ object PreviewTargetInference {
         // `signatureKnown`).
         parameters = signature?.parameters.orEmpty(),
         receiver = signature?.receiver,
+        ownerIsObject = signature?.ownerIsObject ?: false,
         signatureKnown = signature != null,
         // Null metadata keeps the permissive defaults: "not recovered" must not read as "private".
         callableFromAnotherFile = signature?.callableFromAnotherFile ?: true,

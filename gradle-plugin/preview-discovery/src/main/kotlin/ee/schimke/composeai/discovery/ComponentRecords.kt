@@ -131,6 +131,7 @@ object ComponentRecords {
                   b.receiver = target.receiver
                 }
                 .build(),
+            ownerIsObject = target.ownerIsObject,
             parameters = target.parameters,
             signatureKnown = target.signatureKnown,
             jvmName = target.jvmName,
@@ -163,6 +164,7 @@ object ComponentRecords {
       if (target.signatureKnown && !existing.signatureKnown) {
         existing.parameters = target.parameters
         existing.receiver = target.receiver
+        existing.ownerIsObject = target.ownerIsObject
         existing.signatureKnown = true
         existing.callableFromAnotherFile = target.callableFromAnotherFile
         existing.hasTypeParameters = target.hasTypeParameters
@@ -329,6 +331,8 @@ object ComponentRecords {
     var hasContextReceivers: Boolean = false,
     var requiredOptIns: List<String> = emptyList(),
     var androidxOptIns: List<String> = emptyList(),
+    /** Per owner, so every overload under this id agrees; taken from a read signature. */
+    var ownerIsObject: Boolean = false,
   ) {
     /**
      * Set when targets under this id disagreed about the method; distinct from an unrecorded (null)
@@ -521,6 +525,7 @@ object ComponentRecords {
                 .newBuilder()
                 .also { b ->
                   b.receiver = receiver
+                  b.ownerIsObject = ownerIsObject
                   b.jvmName = jvmName
                   b.descriptor = descriptor
                 }

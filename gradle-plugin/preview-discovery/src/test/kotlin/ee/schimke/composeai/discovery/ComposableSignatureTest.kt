@@ -32,6 +32,34 @@ class ComposableSignatureTest {
       }
   }
 
+  /** Whether [owner]'s `InputField` is read as an object member. */
+  private fun ownerIsObject(owner: String): Boolean {
+    ClassGraph()
+      .enableClasspath()
+      .enableClassInfo()
+      .enableMethodInfo()
+      .enableAnnotationInfo()
+      .acceptPackages("ee.schimke.composeai.discovery")
+      .scan()
+      .use { scan ->
+        val classInfo =
+          scan.getClassInfo("ee.schimke.composeai.discovery.$owner") ?: error("$owner not found")
+        val m: MethodInfo = classInfo.methodInfo.first { it.name == "InputField" }
+        return ComposableSignature.signatureOf(classInfo, m)?.ownerIsObject
+          ?: error("no signature for $owner.InputField")
+      }
+  }
+
+  @Test
+  fun `a function declared in an object is read as an object member`() {
+    assertThat(ownerIsObject("FixtureDefaults")).isTrue()
+  }
+
+  @Test
+  fun `a function declared in a class is not`() {
+    assertThat(ownerIsObject("FixtureControls")).isFalse()
+  }
+
   @Test
   fun `a type alias is recorded as the class it expands to, not as the alias`() {
     // Metadata expands type aliases, so the classifier is `kotlin.String`, not a fabricated
