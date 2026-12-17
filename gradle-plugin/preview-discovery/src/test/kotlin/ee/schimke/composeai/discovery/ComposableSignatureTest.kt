@@ -32,6 +32,50 @@ class ComposableSignatureTest {
       }
   }
 
+  /** Whether [owner]'s `InputField` is read as an object member. */
+  private fun ownerIsObject(owner: String): Boolean = inputFieldOf(owner).ownerIsObject
+
+  /** The signature of [owner]'s `InputField`. */
+  private fun inputFieldOf(owner: String): ComposableSignatureInfo {
+    ClassGraph()
+      .enableClasspath()
+      .enableClassInfo()
+      .enableMethodInfo()
+      .enableAnnotationInfo()
+      .acceptPackages("ee.schimke.composeai.discovery")
+      .scan()
+      .use { scan ->
+        val classInfo =
+          scan.getClassInfo("ee.schimke.composeai.discovery.$owner") ?: error("$owner not found")
+        val m: MethodInfo = classInfo.methodInfo.first { it.name == "InputField" }
+        return ComposableSignature.signatureOf(classInfo, m)
+          ?: error("no signature for $owner.InputField")
+      }
+  }
+
+  @Test
+  fun `a function declared in an object is read as an object member`() {
+    assertThat(ownerIsObject("FixtureDefaults")).isTrue()
+  }
+
+  @Test
+  fun `a function declared in a class is not`() {
+    assertThat(ownerIsObject("FixtureControls")).isFalse()
+  }
+
+  @Test
+  fun `an object member carries the opt-in marker of the object it is called through`() {
+    val signature = inputFieldOf("GatedFixtureDefaults")
+    assertThat(signature.ownerIsObject).isTrue()
+    assertThat(signature.requiredOptIns)
+      .containsExactly("ee.schimke.composeai.discovery.ExperimentalStateApi")
+  }
+
+  @Test
+  fun `an ungated object member requires no opt-in`() {
+    assertThat(inputFieldOf("FixtureDefaults").requiredOptIns).isEmpty()
+  }
+
   @Test
   fun `a type alias is recorded as the class it expands to, not as the alias`() {
     // Metadata expands type aliases, so the classifier is `kotlin.String`, not a fabricated

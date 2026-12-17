@@ -68,6 +68,7 @@ object TypedAdapterDiscovery {
                       it.descriptor = method.typeDescriptorString
                       it.jvmName = selected.name
                       it.receiver = signature.receiver
+                      it.ownerIsObject = signature.ownerIsObject
                     }
                     .build(),
                 )
@@ -193,6 +194,7 @@ object TypedAdapterDiscovery {
                       it.descriptor = method.typeDescriptorString
                       it.jvmName = method.name
                       it.receiver = signature.receiver
+                      it.ownerIsObject = signature.ownerIsObject
                     }
                     .build(),
                 )

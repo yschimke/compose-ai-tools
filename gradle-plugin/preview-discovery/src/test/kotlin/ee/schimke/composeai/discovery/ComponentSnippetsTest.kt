@@ -10,6 +10,7 @@ class ComponentSnippetsTest {
     name: String = "Button",
     callable: String = "androidx.compose.material3.Button",
     receiver: String? = null,
+    ownerIsObject: Boolean = false,
     signatureKnown: Boolean = true,
     parameters: List<TargetParameter> = emptyList(),
     callableFromAnotherFile: Boolean = true,
@@ -27,7 +28,10 @@ class ComponentSnippetsTest {
               name = name,
               origin = ComponentOrigin.LIBRARY,
             )
-            .also { b -> b.receiver = receiver }
+            .also { b ->
+              b.receiver = receiver
+              b.ownerIsObject = ownerIsObject
+            }
             .build(),
       )
       .also { b ->
@@ -188,6 +192,23 @@ class ComponentSnippetsTest {
       )
 
     assertThat(reason).contains("com.example.Controls")
+  }
+
+  @Test
+  fun `a member of an object is called through the object, which it imports`() {
+    val snippet =
+      emitted(
+        record(
+          jvmOwner = "androidx.compose.material3.SearchBarDefaults",
+          name = "InputField",
+          callable = "androidx.compose.material3.SearchBarDefaults.InputField",
+          ownerIsObject = true,
+          parameters = listOf(parameter("expanded", "Boolean", typeFqn = "kotlin.Boolean")),
+        ),
+      )
+
+    assertThat(snippet.code).isEqualTo("SearchBarDefaults.InputField(expanded = false)")
+    assertThat(snippet.imports).containsExactly("androidx.compose.material3.SearchBarDefaults")
   }
 
   @Test

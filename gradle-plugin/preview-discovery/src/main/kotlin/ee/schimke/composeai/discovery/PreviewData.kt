@@ -1119,6 +1119,11 @@ data class PreviewTarget(
    */
   val receiver: String? = null,
   /**
+   * Whether the owner ([className]) is a Kotlin `object`, so a call site qualifies the function by
+   * it rather than needing an instance. Only meaningful when [signatureKnown].
+   */
+  val ownerIsObject: Boolean = false,
+  /**
    * Whether [parameters] and [receiver] were actually read from metadata — distinguishes an
    * unreadable signature from a genuinely parameterless one, which matters to generators that claim
    * their output compiles.
