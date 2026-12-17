@@ -353,7 +353,7 @@ coil2 = "2.7.0"
 # 3.49.0 carries a catalog's Remote JSON recipes as `remoteJson` on the authored policy and the
 # published `statusSemantics` (compose-preview-contracts#260); 3.49.1 is that release rebuilt with
 # Kotlin 2.4, whose Wasm klibs this build can read (3.49.0's were ABI 2.5.0).
-composeai-contracts = "3.49.1"
+composeai-contracts = "3.51.0"
 
 # The render daemons, the three renderers, the preview annotations and data API, and the data
 # extractors — the 70 modules yschimke/compose-preview-daemon publishes since its 3.0.0 (this
