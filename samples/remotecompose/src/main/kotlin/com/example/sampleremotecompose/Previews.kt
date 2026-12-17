@@ -2,7 +2,8 @@
 
 package com.example.sampleremotecompose
 
-import androidx.compose.remote.creation.profile.RcPlatformProfiles
+import androidx.compose.remote.creation.compose.capture.AndroidX
+import androidx.compose.remote.creation.compose.capture.RemoteProfile
 import androidx.compose.remote.tooling.preview.RemoteContentPreview
 import androidx.compose.remote.tooling.preview.RemotePreviewWrapper
 import androidx.compose.runtime.Composable
@@ -26,7 +27,7 @@ import ee.schimke.composeai.preview.MotionFormat
 @Preview(showBackground = true, widthDp = 200, heightDp = 200)
 @Composable
 fun RemoteButtonEnabledPreview() {
-  RemoteContentPreview(profile = RcPlatformProfiles.ANDROIDX) {
+  RemoteContentPreview(profile = RemoteProfile.AndroidX) {
     Container { RemoteButtonEnabled() }
   }
 }
@@ -34,7 +35,7 @@ fun RemoteButtonEnabledPreview() {
 @Preview(showBackground = true, widthDp = 200, heightDp = 200)
 @Composable
 fun RemoteButtonWithShapePreview() {
-  RemoteContentPreview(profile = RcPlatformProfiles.ANDROIDX) {
+  RemoteContentPreview(profile = RemoteProfile.AndroidX) {
     Container { RemoteButtonWithShape() }
   }
 }

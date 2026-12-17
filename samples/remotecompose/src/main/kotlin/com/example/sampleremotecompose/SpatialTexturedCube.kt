@@ -32,6 +32,7 @@ import androidx.compose.remote.creation.compose.state.animateRemoteFloatAsState
 import androidx.compose.remote.creation.compose.state.atan2
 import androidx.compose.remote.creation.compose.state.cos
 import androidx.compose.remote.creation.compose.state.max
+import androidx.compose.remote.creation.compose.state.min
 import androidx.compose.remote.creation.compose.state.rdp
 import androidx.compose.remote.creation.compose.state.remotePath
 import androidx.compose.remote.creation.compose.state.remoteTween
@@ -156,7 +157,7 @@ private fun RemoteDrawScope.drawTexturedCube(
     return Triple(x1, z1 * -sp + v[1] * cp, z1 * cp + v[1] * sp)
   }
 
-  val scale = width.min(height) * 0.5f / 2.2f
+  val scale = min(width, height) * 0.5f / 2.2f
   val projected = Corners.map { corner ->
     val (x, y, z) = rotate(corner)
     val perspective = scale * Eye / (-z + Eye)

@@ -13,10 +13,10 @@ import androidx.compose.remote.creation.compose.modifier.fillMaxSize
 import androidx.compose.remote.creation.compose.modifier.padding
 import androidx.compose.remote.creation.compose.shapes.RemoteRoundedCornerShape
 import androidx.compose.remote.creation.compose.state.RemoteColor
+import androidx.compose.remote.creation.compose.state.RemoteDp
 import androidx.compose.remote.creation.compose.state.RemoteFloat
 import androidx.compose.remote.creation.compose.state.RemotePaint
 import androidx.compose.remote.creation.compose.state.RemoteValue
-import androidx.compose.remote.creation.compose.state.asRemoteDp
 import androidx.compose.remote.creation.compose.state.rc
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
@@ -125,7 +125,7 @@ private fun HostFramedWearWidgetContainer(
     RemoteFloat.createNamedRemoteFloat(frame.valueName, frame.of(params), RemoteValue.Domain.User)
   val horizontalPadding = named(HostFramedWearWidgetDocument.HostFrame.HorizontalPadding)
   val verticalPadding = named(HostFramedWearWidgetDocument.HostFrame.VerticalPadding)
-  val cornerRadius = named(HostFramedWearWidgetDocument.HostFrame.CornerRadius).asRemoteDp()
+  val cornerRadius = RemoteDp(named(HostFramedWearWidgetDocument.HostFrame.CornerRadius))
   val baseModifier = RemoteModifier.fillMaxSize().clip(RemoteRoundedCornerShape(cornerRadius))
   val boxModifier =
     if (background.isEmpty()) baseModifier.background(surfaceContainerLowColor) else baseModifier
@@ -134,7 +134,7 @@ private fun HostFramedWearWidgetContainer(
       RemoteCanvas(RemoteModifier.fillMaxSize()) {
         val paint = RemotePaint()
         background.foldIn(Unit) { _, element ->
-          with(element.brush) { applyTo(paint, size) }
+          element.brush.applyTo(paint, size)
           drawRect(paint = paint)
         }
       }
@@ -143,8 +143,8 @@ private fun HostFramedWearWidgetContainer(
       modifier =
         RemoteModifier.fillMaxSize()
           .padding(
-            horizontal = horizontalPadding.asRemoteDp(),
-            vertical = verticalPadding.asRemoteDp(),
+            horizontal = RemoteDp(horizontalPadding),
+            vertical = RemoteDp(verticalPadding),
           ),
       content = { content() },
     )
