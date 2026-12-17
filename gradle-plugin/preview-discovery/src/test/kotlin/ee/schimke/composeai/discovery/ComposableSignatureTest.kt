@@ -500,6 +500,20 @@ class ComposableSignatureTest {
   }
 
   @Test
+  fun `a gated factory resolves for a component that already requires its marker`() {
+    // Material's `SearchBar(state)` and `rememberSearchBarState()` are both
+    // `@ExperimentalMaterial3Api`: the call site opts in for the component, which covers the
+    // factory.
+    assertThat(parameterWithScan("gatedFactoryStateComponent").noArgFactory)
+      .isEqualTo("ee.schimke.composeai.discovery.rememberGatedFactoryState")
+  }
+
+  @Test
+  fun `a gated factory still refuses for a component that does not carry its marker`() {
+    assertThat(parameterWithScan("ungatedFactoryStateComponent").noArgFactory).isNull()
+  }
+
+  @Test
   fun `a defaulted parameter is not asked about the factory either`() {
     assertThat(parameterWithScan("defaultedParameterComponent").noArgFactory).isNull()
   }

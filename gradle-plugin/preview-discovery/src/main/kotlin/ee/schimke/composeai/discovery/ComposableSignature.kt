@@ -117,18 +117,21 @@ internal object ComposableSignature {
           else -> return null
         }
       val fn = matchFunction(functions, method) ?: return null
+      val requiredOptIns = requiredOptInsOf(method, OPT_IN_MARKER_ANNOTATIONS)
       ComposableSignatureInfo(
         // The source name from metadata: the JVM name may be value-class-mangled or a backticked
         // name containing a hyphen, and string surgery can't tell them apart.
         name = fn.name,
         // Constructibility needs the classpath; without a scan the flag stays false.
         parameters =
-          fn.valueParameters.map { it.toTargetParameter().withConstructibility(scanResult) },
+          fn.valueParameters.map {
+            it.toTargetParameter().withConstructibility(scanResult, requiredOptIns)
+          },
         callableFromAnotherFile =
           fn.visibility == Visibility.PUBLIC || fn.visibility == Visibility.INTERNAL,
         hasTypeParameters = fn.typeParameters.isNotEmpty(),
         hasContextReceivers = hasContextRequirement(fn),
-        requiredOptIns = requiredOptInsOf(method, OPT_IN_MARKER_ANNOTATIONS),
+        requiredOptIns = requiredOptIns,
         androidxOptIns = requiredOptInsOf(method, setOf("androidx.annotation.RequiresOptIn")),
         receiver =
           fn.receiverParameterType?.let { receiver ->
@@ -365,13 +368,16 @@ internal object ComposableSignature {
 
   /**
    * [TargetParameter.noArgConstructible] (#5067), only computed for required class-typed
-   * parameters.
+   * parameters. [carried] is the opt-ins the call site already requires (see [noArgFactoryFor]).
    */
-  private fun TargetParameter.withConstructibility(scanResult: ScanResult?): TargetParameter {
+  private fun TargetParameter.withConstructibility(
+    scanResult: ScanResult?,
+    carried: Collection<String>,
+  ): TargetParameter {
     if (scanResult == null || hasDefault || nullable || composableSlot) return this
     val fqn = typeFqn ?: return this
     val constructible = isNoArgConstructible(scanResult, fqn)
-    val factory = noArgFactoryFor(scanResult, fqn)
+    val factory = noArgFactoryFor(scanResult, fqn, carried)
     if (!constructible && factory == null) return this
     return newBuilder()
       .also { b ->
@@ -388,10 +394,20 @@ internal object ComposableSignature {
    * facades are named after source files, so the package's classes are walked.
    *
    * Refused (each would fail as `rememberT()`): wrong shape (non-public, generic, extension,
-   * context-requiring); a required parameter; a different return type; not `@Composable`; opt-in
-   * gated. A gated type doesn't disqualify an ungated factory, since the type name isn't emitted.
+   * context-requiring); a required parameter; a different return type; not `@Composable`; gated
+   * behind an opt-in marker outside [carried]. A gated type doesn't disqualify an ungated factory,
+   * since the type name isn't emitted.
+   *
+   * [carried] is the markers the call site already opts into, because the composable taking the
+   * parameter requires them: Material's experimental `SearchBar(state)` and its
+   * `rememberSearchBarState()` share `ExperimentalMaterial3Api`, so the call that compiles at all
+   * compiles with the factory too.
    */
-  internal fun noArgFactoryFor(scanResult: ScanResult, fqn: String): String? {
+  internal fun noArgFactoryFor(
+    scanResult: ScanResult,
+    fqn: String,
+    carried: Collection<String> = emptyList(),
+  ): String? {
     return try {
       val pkg = fqn.substringBeforeLast('.', missingDelimiterValue = "")
       val simpleName = fqn.substringAfterLast('.')
@@ -399,7 +415,7 @@ internal object ComposableSignature {
       val factoryName = "remember$simpleName"
       val declaring =
         scanResult.getPackageInfo(pkg)?.classInfo?.firstOrNull { info ->
-          declaresNoArgComposableFactory(info, factoryName, fqn)
+          declaresNoArgComposableFactory(info, factoryName, fqn, carried)
         }
       if (declaring == null) null else "$pkg.$factoryName"
     } catch (_: Throwable) {
@@ -429,6 +445,7 @@ internal object ComposableSignature {
     info: ClassInfo,
     factoryName: String,
     returnFqn: String,
+    carried: Collection<String>,
   ): Boolean {
     val metadata = readClassMetadata(info) ?: return false
     val functions =
@@ -455,7 +472,7 @@ internal object ComposableSignature {
     return info.getMethodInfo(jvmName).any { method ->
       method.hasAnnotation(COMPOSABLE_ANNOTATION) &&
         !isDeprecated(method) &&
-        requiredOptInsOf(method, OPT_IN_MARKER_ANNOTATIONS).isEmpty()
+        requiredOptInsOf(method, OPT_IN_MARKER_ANNOTATIONS).all { it in carried }
     }
   }
 

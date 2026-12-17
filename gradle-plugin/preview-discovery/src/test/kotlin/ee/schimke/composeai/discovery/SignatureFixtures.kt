@@ -277,6 +277,18 @@ fun rememberGatedFactoryState(): GatedFactoryState = GatedFactoryState()
 @Suppress("unused", "UNUSED_PARAMETER") fun factoryStateComponent(state: DefaultedState) {}
 
 /**
+ * The `SearchBar(state)` shape: a component gated by the same marker as its state's factory, so the
+ * call that names the component already carries the factory's opt-in.
+ */
+@Suppress("unused", "UNUSED_PARAMETER")
+@ExperimentalFixtureApi
+fun gatedFactoryStateComponent(state: GatedFactoryState) {}
+
+/** The same factory under an ungated component, which cannot carry its marker. */
+@Suppress("unused", "UNUSED_PARAMETER")
+fun ungatedFactoryStateComponent(state: GatedFactoryState) {}
+
+/**
  * A factory whose JVM name is mangled by an inline value class parameter, like
  * `rememberTextFieldState-Le-punE`; lookup by source name finds nothing.
  */
