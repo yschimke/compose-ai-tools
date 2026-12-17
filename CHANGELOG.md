@@ -1,5 +1,20 @@
 # Changelog
 
+## [2.113.0](https://github.com/yschimke/compose-ai-tools/compare/v2.112.0...v2.113.0) (2026-12-17)
+
+
+### Features
+
+* **discovery:** call a composable declared in an object through the object ([#6907](https://github.com/yschimke/compose-ai-tools/issues/6907)) ([0463116](https://github.com/yschimke/compose-ai-tools/commit/0463116850d5eb37678d47b188a82f16b59e16f7))
+
+
+### Bug Fixes
+
+* **deps:** update dependency com.google.protobuf:protobuf-java to v4.37.0 ([#6898](https://github.com/yschimke/compose-ai-tools/issues/6898)) ([cc24535](https://github.com/yschimke/compose-ai-tools/commit/cc2453500bca0ddc8fe802aaa038577ad33290a6))
+* **deps:** update dependency io.github.classgraph:classgraph to v5.0.3 ([#6896](https://github.com/yschimke/compose-ai-tools/issues/6896)) ([0b7718e](https://github.com/yschimke/compose-ai-tools/commit/0b7718ec13b5979a3173bb1b40a06e0a8621f637))
+* **deps:** update dependency org.gradle:gradle-tooling-api to v9.9.4 ([#6905](https://github.com/yschimke/compose-ai-tools/issues/6905)) ([e8152ff](https://github.com/yschimke/compose-ai-tools/commit/e8152ff7ec254849b8be30dbbd88ef4b5ab5b105))
+* **discovery:** accept a gated remember factory the component already opts into ([#6903](https://github.com/yschimke/compose-ai-tools/issues/6903)) ([364414d](https://github.com/yschimke/compose-ai-tools/commit/364414d43890cc7318b43478f7d60ee69f9d2e69))
+
 ## [2.112.0](https://github.com/yschimke/compose-ai-tools/compare/v2.111.0...v2.112.0) (2026-12-14)
 
 
