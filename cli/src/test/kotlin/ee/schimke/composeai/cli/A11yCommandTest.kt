@@ -261,6 +261,44 @@ class A11yCommandTest {
   }
 
   @Test
+  fun `activity and app tour previews never reach the daemon work list`() {
+    // The daemon re-renders a fetch by calling a no-arg composable, so an ACTIVITY preview's fetch
+    // throws `NoSuchMethodException: <Activity>.<Activity>`. In a module whose only preview is the
+    // launcher activity (a TV app) every fetch failed, the module was reported ATF-unavailable, and
+    // that one module stamped the whole PR comment "ATF data unavailable".
+    val cmd = TestableReportCommand(emptyList())
+    val (module, original) =
+      manifest("app", "activity__MainActivity", "tour__onboarding", "ButtonPreview")
+    val kinds = mapOf("activity__MainActivity" to "ACTIVITY", "tour__onboarding" to "APP_TOUR")
+    val withKinds =
+      original.copy(
+        previews =
+          original.previews.map { p ->
+            kinds[p.id]?.let { p.copy(params = p.params.copy(kind = it)) } ?: p
+          },
+      )
+
+    val request = cmd.requestsFor(listOf(module to withKinds)).single()
+
+    assertEquals(listOf("ButtonPreview"), request.previews.map { it.entryId })
+    assertEquals(listOf("ButtonPreview"), request.consumerPreviewIds)
+    assertFalse(request.narrowed, "an app-level preview is out of scope, not partial coverage")
+  }
+
+  @Test
+  fun `a module of only activity previews is never attempted`() {
+    val cmd = TestableReportCommand(emptyList())
+    val (module, original) = manifest("tv", "activity__MainActivity")
+    val activityOnly =
+      original.copy(
+        previews = original.previews.map { it.copy(params = it.params.copy(kind = "ACTIVITY")) },
+      )
+
+    // Not attempted, so it can't be reported ATF-unavailable either.
+    assertEquals(emptyList(), cmd.requestsFor(listOf(module to activityOnly)))
+  }
+
+  @Test
   fun `filter narrows the per-preview fan-out and marks the report partial`() {
     // The bug: `a11y --filter Alpha` used to fetch ATF for all three previews — a per-preview
     // daemon render each — to print one row. The render half was narrowed in #3734; this is the
