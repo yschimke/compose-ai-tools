@@ -3,7 +3,8 @@ package com.example.sampleremotecompose
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.remote.creation.profile.RcPlatformProfiles
+import androidx.compose.remote.creation.compose.capture.AndroidX
+import androidx.compose.remote.creation.compose.capture.RemoteProfile
 import androidx.compose.remote.tooling.preview.RemoteContentPreview
 
 @Suppress("RestrictedApiAndroidX")
@@ -15,7 +16,7 @@ class MainActivity : ComponentActivity() {
       // sample has a launchable activity. The preview functions live in
       // `Previews.kt` — this activity is only here to satisfy the
       // `android.application` plugin.
-      RemoteContentPreview(profile = RcPlatformProfiles.ANDROIDX) {
+      RemoteContentPreview(profile = RemoteProfile.AndroidX) {
         Container { RemoteButtonEnabled() }
       }
     }

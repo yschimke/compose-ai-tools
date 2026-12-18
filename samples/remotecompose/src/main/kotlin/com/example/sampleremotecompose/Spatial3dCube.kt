@@ -1,4 +1,4 @@
-@file:Suppress("RestrictedApiAndroidX")
+@file:Suppress("RestrictedApiAndroidX", "INVISIBLE_REFERENCE", "INVISIBLE_MEMBER")
 
 package com.example.sampleremotecompose
 
@@ -14,10 +14,13 @@ import androidx.compose.remote.creation.compose.layout.RemoteDrawScope
 import androidx.compose.remote.creation.compose.layout.RemoteOffset
 import androidx.compose.remote.creation.compose.modifier.RemoteModifier
 import androidx.compose.remote.creation.compose.modifier.fillMaxSize
+import androidx.compose.remote.creation.compose.state.InternalRemoteStateScope
 import androidx.compose.remote.creation.compose.state.RemoteColor
 import androidx.compose.remote.creation.compose.state.RemoteFloat
 import androidx.compose.remote.creation.compose.state.RemotePaint
+import androidx.compose.remote.creation.compose.state.document
 import androidx.compose.remote.creation.compose.state.max
+import androidx.compose.remote.creation.compose.state.min
 import androidx.compose.remote.creation.compose.state.remotePath
 import androidx.compose.remote.creation.compose.state.rf
 import androidx.compose.runtime.Composable
@@ -128,20 +131,23 @@ private fun RemoteDrawScope.drawCube(
     else RemoteFloat(yawTouch) + remote.time.ContinuousSec() * spinDegreesPerSecond
 
   // Model rotation: yaw about the cube's Y axis, then pitch about the view's X axis.
+  val internalScope = this as InternalRemoteStateScope
   val rotation =
-    doc.matrixExpression(
-      RemoteFloat(pitchTouch).floatId,
-      MatrixOperations.ROT_X,
-      yaw.floatId,
-      MatrixOperations.ROT_Y,
-    )
+    with(internalScope) {
+      doc.matrixExpression(
+        RemoteFloat(pitchTouch).floatId,
+        MatrixOperations.ROT_X,
+        yaw.floatId,
+        MatrixOperations.ROT_Y,
+      )
+    }
 
   // Rotate the corners and the face normals. Each `MatrixVectorMath` writes three new floats.
   val rotatedCorners = CubeCorners.map { corner -> doc.rotate(rotation, corner) }
   val rotatedNormals = CubeFaces.map { face -> doc.rotate(rotation, face.normal) }
 
   // Perspective: a corner at depth z lands at centre + (x, -y) * scale * d / (d - z).
-  val scale = width.min(height) * 0.5f / 2.2f
+  val scale = min(width, height) * 0.5f / 2.2f
   val projected = rotatedCorners.map { (x, y, z) ->
     val perspective = scale * CameraDistance / (-z + CameraDistance)
     RemoteOffset(center.x + x * perspective, center.y - y * perspective)

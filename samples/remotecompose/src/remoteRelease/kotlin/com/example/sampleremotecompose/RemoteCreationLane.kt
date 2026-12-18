@@ -3,10 +3,10 @@
 package com.example.sampleremotecompose
 
 import androidx.compose.remote.creation.compose.action.RemoteAction
-import androidx.compose.remote.creation.compose.state.MutableRemoteValue
+import androidx.compose.remote.creation.compose.state.MutableRemoteFloat
+import androidx.compose.remote.creation.compose.state.RemoteFloat
 import androidx.compose.remote.creation.compose.state.RemotePaintingStyle
 import androidx.compose.remote.creation.compose.state.RemoteStrokeJoin
-import androidx.compose.remote.creation.compose.state.RemoteValue
 import androidx.compose.remote.creation.compose.text.RemoteFontWeight
 
 // The names these samples need that previously differed between the pinned Remote Compose release
@@ -24,8 +24,8 @@ internal val MediumFontWeight: RemoteFontWeight = RemoteFontWeight.Medium
 internal val SemiBoldFontWeight: RemoteFontWeight = RemoteFontWeight.SemiBold
 
 /** androidx-main's `valueChangeAction`, which this package resolves before an import. */
-internal fun <T> valueChangeAction(
-  remoteState: MutableRemoteValue<T>,
-  updatedValue: RemoteValue<T>,
+internal fun valueChangeAction(
+  remoteState: MutableRemoteFloat,
+  updatedValue: RemoteFloat,
 ): RemoteAction =
   androidx.compose.remote.creation.compose.action.valueChangeAction(remoteState, updatedValue)
