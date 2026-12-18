@@ -1219,6 +1219,19 @@ internal fun agpClassloaderGuidance(failures: List<ProjectDiscoveryFailure>): St
 internal val NON_PNG_PREVIEW_KINDS = setOf("XR_SUBSPACE")
 
 /**
+ * Preview kinds the render daemon can't re-render for a data fetch: it resolves a no-arg
+ * `@Composable` method, and an ACTIVITY / APP_TOUR preview names an Activity class instead, so
+ * every `a11y/atf` fetch for one fails with `NoSuchMethodException`. They render in the app-level
+ * lane, not the daemon. A module whose previews are all of these would otherwise report "ATF data
+ * unavailable" and stamp the whole PR comment, hiding every other module's findings.
+ */
+internal val DAEMON_UNFETCHABLE_PREVIEW_KINDS = setOf("ACTIVITY", "APP_TOUR")
+
+/** True when the a11y pipeline should ask the daemon for [preview]'s ATF findings. */
+internal fun fetchesA11y(preview: PreviewInfo): Boolean =
+  preview.includeInA11y && preview.params.kind !in DAEMON_UNFETCHABLE_PREVIEW_KINDS
+
+/**
  * The ids an `--id-file` lists: one per line, trimmed, blanks dropped, in order. Throws when
  * unreadable or empty — an empty selection must never widen to every preview.
  */
@@ -2249,9 +2262,9 @@ open class ReportCommand(args: List<String>, private val extensionId: String) : 
     val consumerIds = mutableListOf<String>()
     val requested = mutableListOf<RequestedPreview>()
     for (preview in manifest.previews) {
-      // A `@PreviewHelper` opted out of a11y: exclude it from both the fetch and the coverage
-      // universe.
-      if (extensionId == "a11y" && !preview.includeInA11y) continue
+      // A `@PreviewHelper` opted out of a11y, or an app-level preview the daemon can't re-render:
+      // exclude it from both the fetch and the coverage universe.
+      if (extensionId == "a11y" && !fetchesA11y(preview)) continue
       // Order matters: the daemon keys artefacts by preview id, so each permutation overwrites the
       // last. See `DaemonA11yFetcher.fetch`.
       for (expanded in PreviewPermutationsCli.expand(listOf(preview), permutations)) {

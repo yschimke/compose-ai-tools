@@ -653,7 +653,7 @@ class GuidelinesCommand(args: List<String>, private val review: Boolean = false)
     val consumerIds = mutableListOf<String>()
     val previews = mutableListOf<RequestedPreview>()
     for (preview in manifest.previews) {
-      if (!preview.includeInA11y) continue
+      if (!fetchesA11y(preview)) continue
       for (expanded in PreviewPermutationsCli.expand(listOf(preview), permutations)) {
         consumerIds += expanded.id
         if (expanded.id !in wanted) continue
