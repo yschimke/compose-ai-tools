@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.113.2](https://github.com/yschimke/compose-ai-tools/compare/v2.113.1...v2.113.2) (2026-12-18)
+
+
+### Bug Fixes
+
+* **deps:** update compose-preview-daemon to 3.30.6 ([#6911](https://github.com/yschimke/compose-ai-tools/issues/6911)) ([a6e4004](https://github.com/yschimke/compose-ai-tools/commit/a6e40045aa4e19fa9f2f997bbcd5e5465d92a97b))
+
 ## [2.113.1](https://github.com/yschimke/compose-ai-tools/compare/v2.113.0...v2.113.1) (2026-12-18)
 
 
