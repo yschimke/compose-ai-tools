@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.113.1](https://github.com/yschimke/compose-ai-tools/compare/v2.113.0...v2.113.1) (2026-12-18)
+
+
+### Bug Fixes
+
+* **deps:** update AndroidX Remote Compose to 1.0.0-alpha26 and Glance Wear to 1.0.0-alpha25 ([#6906](https://github.com/yschimke/compose-ai-tools/issues/6906)) ([1375a38](https://github.com/yschimke/compose-ai-tools/commit/1375a385b2c98a50cb5d150e490dd3ca439840e4))
+
 ## [2.113.0](https://github.com/yschimke/compose-ai-tools/compare/v2.112.0...v2.113.0) (2026-12-17)
 
 
