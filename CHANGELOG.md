@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.113.4](https://github.com/yschimke/compose-ai-tools/compare/v2.113.3...v2.113.4) (2026-12-19)
+
+
+### Bug Fixes
+
+* **deps:** update rc-players ([#6919](https://github.com/yschimke/compose-ai-tools/issues/6919)) ([ef2fa62](https://github.com/yschimke/compose-ai-tools/commit/ef2fa6204643d11dd2b4e810df2332d37dcfb6e1))
+
 ## [2.113.3](https://github.com/yschimke/compose-ai-tools/compare/v2.113.2...v2.113.3) (2026-12-19)
 
 
