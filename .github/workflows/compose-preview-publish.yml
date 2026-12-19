@@ -27,7 +27,14 @@ jobs:
           # handoff, and fails with "Artifact not found".
           github-token: ${{ github.token }}
       - id: pr
-        run: echo "number=$(cat _compose_preview_handoff_compose/_pr_number)" >> "$GITHUB_OUTPUT"
+        run: |
+          set -euo pipefail
+          pr=$(tr -d '[:space:]' < _compose_preview_handoff_compose/_pr_number)
+          if ! [[ "$pr" =~ ^[0-9]{1,9}$ ]]; then
+            echo "::error::Invalid _pr_number in handoff artifact."
+            exit 1
+          fi
+          echo "number=$pr" >> "$GITHUB_OUTPUT"
       - uses: ./.github/actions/apply
         with:
           phase: publish
@@ -52,7 +59,14 @@ jobs:
           # handoff, and fails with "Artifact not found".
           github-token: ${{ github.token }}
       - id: pr
-        run: echo "number=$(cat _compose_preview_handoff_a11y/_pr_number)" >> "$GITHUB_OUTPUT"
+        run: |
+          set -euo pipefail
+          pr=$(tr -d '[:space:]' < _compose_preview_handoff_a11y/_pr_number)
+          if ! [[ "$pr" =~ ^[0-9]{1,9}$ ]]; then
+            echo "::error::Invalid _pr_number in handoff artifact."
+            exit 1
+          fi
+          echo "number=$pr" >> "$GITHUB_OUTPUT"
       - uses: ./.github/actions/apply
         with:
           phase: publish
