@@ -4391,17 +4391,26 @@ object PreviewDiscovery {
   }
 
   // Disambiguates multi-preview expansions without an explicit `name`, which would otherwise
-  // collide. Prefers `group` (Horologist sets a readable one per variant), then device + fontScale
-  // + uiMode.
+  // collide. Prefers `group` (Horologist sets a readable one per variant, with `locale` appended
+  // when set so locale-only multipreviews sharing a group stay distinct), then device + fontScale
+  // + uiMode + locale.
   private fun buildVariantSuffix(params: PreviewParams): String {
     val name = params.name
     if (!name.isNullOrBlank()) return "_${sanitizeForPath(name)}"
+    val locale = params.locale?.takeIf { it.isNotBlank() }
     val group = params.group
-    if (!group.isNullOrBlank()) return "_${sanitizeForPath(group)}"
+    if (!group.isNullOrBlank()) {
+      return if (locale != null) {
+        "_${sanitizeForPath(group)}_${sanitizeForPath(locale)}"
+      } else {
+        "_${sanitizeForPath(group)}"
+      }
+    }
     val parts = mutableListOf<String>()
     params.device?.substringAfterLast(":")?.takeIf { it.isNotBlank() }?.let(parts::add)
     if (params.fontScale != 1.0f) parts.add("fs${params.fontScale}")
     if (params.uiMode != 0) parts.add("ui${params.uiMode}")
+    locale?.let { parts.add(sanitizeForPath(it)) }
     return if (parts.isEmpty()) "" else "_" + parts.joinToString("_")
   }
 
