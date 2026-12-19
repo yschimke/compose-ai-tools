@@ -117,6 +117,17 @@
       "allowedVersions": "!/^(1\\.13(\\..*)?|.*-SNAPSHOT|.*-compat)$/"
     },
     {
+      "description": "rc-players 4.13.3 did not upload rc-player-wasm.zip to its GitHub Release, so :cli:distTar fails resolving ee.schimke.composeai:rc-player-wasm:4.13.3 (compose-ai-tools#6900). 4.14.0+ restored the asset. Restores the shared preset skip overridden by the gradle-wide -compat rule above.",
+      "matchManagers": [
+        "gradle"
+      ],
+      "matchPackageNames": [
+        "ee.schimke.composeai:rc-players-bom",
+        "/^ee\\.schimke\\.composeai:rc-player-/"
+      ],
+      "allowedVersions": "!/^(4\\.13\\.3|.*-SNAPSHOT|.*-compat)$/"
+    },
+    {
       "description": "eclipse-temurin (cloudrun image): stay on the JDK 17 line. deploy/cloudrun/Dockerfile builds the tool from source inside the image, and the repo's Gradle daemon toolchain is pinned to 17 (gradle/gradle-daemon-jvm.properties) — a newer base JDK means Gradle's auto-detection finds no matching toolchain and the image build fails. Patch bumps inside 17.x are fine; changing the major is a manual decision that has to move the daemon toolchain with it (#3362).",
       "matchManagers": [
         "dockerfile"
