@@ -63,5 +63,5 @@
 # only ever validated its SHAPE rather than whether it was true, and a timestamp
 # that quietly stops tracking reality is worse than none: the commit and the PR
 # already record when the pin moved.
-sha=a36d5366625389adfebe0ee6a0ad99722437ff4d
-tag=v2.113.2
+sha=5141363eebcfa248bf9cc041133c249c2a932340
+tag=v2.113.3
