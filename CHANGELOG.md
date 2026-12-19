@@ -1,5 +1,15 @@
 # Changelog
 
+## [2.113.3](https://github.com/yschimke/compose-ai-tools/compare/v2.113.2...v2.113.3) (2026-12-19)
+
+
+### Bug Fixes
+
+* **a11y:** skip activity and app tour previews in the daemon ATF fetch ([#6913](https://github.com/yschimke/compose-ai-tools/issues/6913)) ([325d283](https://github.com/yschimke/compose-ai-tools/commit/325d283fccc07cc167dbaa222c2f87b3eba97a6e))
+* **deps:** update dependency com.github.luben:zstd-jni to v1.6.0-2 ([#6917](https://github.com/yschimke/compose-ai-tools/issues/6917)) ([2f99b96](https://github.com/yschimke/compose-ai-tools/commit/2f99b963f0613284bd0d4a71921858c183bf7833))
+* **deps:** update dependency ee.schimke.composeai:rc-players-bom to v4.13.3 ([#6900](https://github.com/yschimke/compose-ai-tools/issues/6900)) ([423e62a](https://github.com/yschimke/compose-ai-tools/commit/423e62a25ca2f7e45bb0fc81a402dbd97da306a1))
+* **deps:** update rc-players to 4.16.0 ([#6916](https://github.com/yschimke/compose-ai-tools/issues/6916)) ([52cf4f5](https://github.com/yschimke/compose-ai-tools/commit/52cf4f58f08bd3484fafa50d0a5f8740681d85fa))
+
 ## [2.113.2](https://github.com/yschimke/compose-ai-tools/compare/v2.113.1...v2.113.2) (2026-12-18)
 
 
