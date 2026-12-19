@@ -1,5 +1,14 @@
 # Changelog
 
+## [2.113.4](https://github.com/yschimke/compose-ai-tools/compare/v2.113.3...v2.113.4) (2026-12-19)
+
+
+### Bug Fixes
+
+* **deps:** update compose-preview-daemon to 3.30.7 ([#6921](https://github.com/yschimke/compose-ai-tools/issues/6921)) ([790e0ac](https://github.com/yschimke/compose-ai-tools/commit/790e0ac7f4e6329be46a8290a7cbe4b3987ca476))
+* **deps:** update compose-preview-daemon to 3.30.8 ([#6923](https://github.com/yschimke/compose-ai-tools/issues/6923)) ([5db60f9](https://github.com/yschimke/compose-ai-tools/commit/5db60f9f03d30f5e3271b88b90794be143937453))
+* **deps:** update rc-players ([#6919](https://github.com/yschimke/compose-ai-tools/issues/6919)) ([ef2fa62](https://github.com/yschimke/compose-ai-tools/commit/ef2fa6204643d11dd2b4e810df2332d37dcfb6e1))
+
 ## [2.113.3](https://github.com/yschimke/compose-ai-tools/compare/v2.113.2...v2.113.3) (2026-12-19)
 
 
