@@ -117,6 +117,9 @@ val useMavenLocal = pluginVersion.endsWith("-SNAPSHOT") ||
 
 var composeAiPreviewPreAppliedDirs: Set<java.io.File> = emptySet()
 var composeAiPreviewSettingsHasExclusiveContent: Boolean = false
+// The build's settings, kept at settingsEvaluated so the buildscript repositories added at
+// beforeEvaluate can copy its plugin repositories once every init script has had its say.
+var composeAiPreviewSettings: org.gradle.api.initialization.Settings? = null
 // Projects that declare their own `buildscript { repositories { ... } }` block — populated
 // at settingsEvaluated time. Only consulted when composeAiPreviewSettingsHasExclusiveContent
 // is true: in that case we can't add repos to buildscript.repositories ourselves (Gradle
@@ -327,6 +330,7 @@ val composeAiPreviewIsIncludedBuild = gradle.parent != null
 
 gradle.settingsEvaluated {
     if (composeAiPreviewIsIncludedBuild) return@settingsEvaluated
+    composeAiPreviewSettings = this
 
     // This init script's `allprojects { buildscript { … } }` injection (below) is a cross-project
     // configuration that Isolated Projects forbids: under IP the build aborts with "Project ':'
@@ -433,12 +437,64 @@ fun org.gradle.api.artifacts.dsl.RepositoryHandler.composeAiPreviewHosts(): Set<
             ?.url?.host?.lowercase()
     }.toSet()
 
+// The credentials [repo] was configured with: null for none, or a failure when they can't be read
+// (an internal accessor; reading the public `credentials` would give a repository without any an
+// empty set, which fails its requests).
+fun composeAiPreviewConfiguredCredentials(
+    repo: org.gradle.api.artifacts.repositories.MavenArtifactRepository,
+): Result<Any?> = runCatching {
+    (repo.javaClass.getMethod("getConfiguredCredentials").invoke(repo)
+        as org.gradle.api.provider.Provider<*>).orNull
+}
+
+// Add each Maven repository of the build's settings `pluginManagement` that [this] doesn't already
+// declare (by URL), in order, with its username and password. A repository with credentials of
+// another kind, or ones that can't be read, is left out. Content filters aren't copied: a filtered
+// repository only answers a request it doesn't hold with a miss, and the next one is asked.
+fun org.gradle.api.artifacts.dsl.RepositoryHandler.composeAiPreviewAddSettingsPluginRepositories() {
+    val settingsRepositories = composeAiPreviewSettings?.pluginManagement?.repositories ?: return
+    val present =
+        mapNotNull {
+            (it as? org.gradle.api.artifacts.repositories.MavenArtifactRepository)?.url?.toString()
+        }.toMutableSet()
+    for (repository in settingsRepositories.toList()) {
+        val source =
+            repository as? org.gradle.api.artifacts.repositories.MavenArtifactRepository ?: continue
+        if (!present.add(source.url.toString())) continue
+        val configured = composeAiPreviewConfiguredCredentials(source)
+        if (configured.isFailure) continue
+        val sourceCredentials = configured.getOrNull()
+        if (sourceCredentials != null &&
+            sourceCredentials !is org.gradle.api.artifacts.repositories.PasswordCredentials
+        ) continue
+        maven {
+            name = source.name
+            url = source.url
+            isAllowInsecureProtocol = source.isAllowInsecureProtocol
+            if (sourceCredentials is org.gradle.api.artifacts.repositories.PasswordCredentials) {
+                credentials {
+                    username = sourceCredentials.username
+                    password = sourceCredentials.password
+                }
+            }
+        }
+    }
+}
+
 // Add the repositories the plugin classpath resolves from — google(), the Plugin Portal and Maven
 // Central, in that order (see the call site) — skipping any whose host [this] already declares, so
 // a repository an earlier init script added (or rewrote to a mirror) keeps its place and isn't
 // shadowed by a duplicate. The host check is per repository, not all-or-nothing: a build that
 // declares only Maven Central still gets google() and the Plugin Portal.
+//
+// The build's own plugin repositories (settings `pluginManagement`) go first, as they stand once
+// every init script's settingsEvaluated hook has run. A mirror or cache init script that adds its
+// repositories there (rather than rewriting them as they are added) runs its hook after ours, since
+// `-I` scripts run first, and never touches a project's buildscript. Without the copy, a project
+// with no buildscript repositories of its own resolved the plugin classpath from the public hosts
+// below, around the build's mirror, and a rate-limited Maven Central (429) failed the build.
 fun org.gradle.api.artifacts.dsl.RepositoryHandler.composeAiPreviewAddDefaultRepositories() {
+    composeAiPreviewAddSettingsPluginRepositories()
     val present = composeAiPreviewHosts()
     if ("dl.google.com" !in present) google()
     if ("plugins.gradle.org" !in present) gradlePluginPortal()
