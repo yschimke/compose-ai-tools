@@ -101,6 +101,10 @@ jobs:
       - name: Set up JDK + Gradle
         if: matrix.language == 'java-kotlin' && needs.changes.outputs.java_kotlin == 'true'
         uses: ./.github/actions/setup
+        with:
+          coo-maven-url: ${{ vars.COO_MAVEN_URL }}
+          coo-maven-user: ${{ vars.COO_MAVEN_USER }}
+          coo-maven-token: ${{ secrets.COO_MAVEN_TOKEN }}
 
       - name: Initialize CodeQL
         if: >-

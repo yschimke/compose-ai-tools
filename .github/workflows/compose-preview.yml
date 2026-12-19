@@ -83,6 +83,10 @@ jobs:
           # default git credentials aren't needed here. (zizmor: artipacked)
           persist-credentials: false
       - uses: ./.github/actions/setup
+        with:
+          coo-maven-url: ${{ vars.COO_MAVEN_URL }}
+          coo-maven-user: ${{ vars.COO_MAVEN_USER }}
+          coo-maven-token: ${{ secrets.COO_MAVEN_TOKEN }}
       # Read-only BuildFetch remote cache: pull cached task outputs instead of
       # building cold. No rw-token — the writers (ci.yml, integration.yml,
       # gradle-cache-seed.yml) already cover these tasks.
@@ -137,6 +141,10 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
+        with:
+          coo-maven-url: ${{ vars.COO_MAVEN_URL }}
+          coo-maven-user: ${{ vars.COO_MAVEN_USER }}
+          coo-maven-token: ${{ secrets.COO_MAVEN_TOKEN }}
       # Read-only BuildFetch remote cache: pull cached task outputs instead of
       # building cold. No rw-token — the writers (ci.yml, integration.yml,
       # gradle-cache-seed.yml) already cover these tasks.

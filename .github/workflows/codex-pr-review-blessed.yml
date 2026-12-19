@@ -64,6 +64,9 @@ jobs:
       - uses: ./.github/actions/setup
         with:
           cache-read-only: 'true'
+          coo-maven-url: ${{ vars.COO_MAVEN_URL }}
+          coo-maven-user: ${{ vars.COO_MAVEN_USER }}
+          coo-maven-token: ${{ secrets.COO_MAVEN_TOKEN }}
       - name: Render Android sample previews
         run: ./gradlew :samples:android:composePreviewRenderAll
       - name: Render CMP sample previews
