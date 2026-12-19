@@ -51,6 +51,10 @@ jobs:
           persist-credentials: false
 
       - uses: ./.github/actions/setup
+        with:
+          coo-maven-url: ${{ vars.COO_MAVEN_URL }}
+          coo-maven-user: ${{ vars.COO_MAVEN_USER }}
+          coo-maven-token: ${{ secrets.COO_MAVEN_TOKEN }}
 
       - name: Execute tasks to populate the local cache
         if: ${{ inputs.gradle-tasks != '' }}

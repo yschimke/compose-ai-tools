@@ -22,10 +22,24 @@ inputs:
       its own multi-gigabyte entry that only that PR can read, crowding the
       repository's cache quota and evicting the `main` entries PRs restore from.
     default: ''
+  coo-maven-url:
+    description: vars.COO_MAVEN_URL, base URL of the authenticated coo.ee Maven cache.
+    default: ''
+  coo-maven-user:
+    description: vars.COO_MAVEN_USER, Reposilite read token name.
+    default: ''
+  coo-maven-token:
+    description: secrets.COO_MAVEN_TOKEN, Reposilite read token secret.
+    default: ''
 
 runs:
   using: 'composite'
   steps:
+    - uses: yschimke/renovate-config/.github/actions/gradle-central-mirror@main # zizmor: ignore[unpinned-uses]
+      with:
+        coo-maven-url: ${{ inputs.coo-maven-url }}
+        coo-maven-user: ${{ inputs.coo-maven-user }}
+        coo-maven-token: ${{ inputs.coo-maven-token }}
     - uses: actions/setup-java@be666c2fcd27ec809703dec50e508c2fdc7f6654 # v5.2.0
       with:
         distribution: temurin

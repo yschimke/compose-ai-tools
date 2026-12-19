@@ -41,6 +41,10 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
+        with:
+          coo-maven-url: ${{ vars.COO_MAVEN_URL }}
+          coo-maven-user: ${{ vars.COO_MAVEN_USER }}
+          coo-maven-token: ${{ secrets.COO_MAVEN_TOKEN }}
       # Start from an empty CSV so this run's artifact + verdict reflect only this
       # run: the desktop benchPreviewLatency APPENDS, so a stale file from a previous
       # run would skew the render-baseline median the verdict reads.
@@ -68,6 +72,10 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
+        with:
+          coo-maven-url: ${{ vars.COO_MAVEN_URL }}
+          coo-maven-user: ${{ vars.COO_MAVEN_USER }}
+          coo-maven-token: ${{ secrets.COO_MAVEN_TOKEN }}
       # Start from an empty CSV so this run's artifact + verdict reflect only this
       # run (see the desktop job for the rationale).
       - name: Reset baseline CSV (CI runs start clean)
