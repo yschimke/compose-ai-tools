@@ -38,7 +38,6 @@ import ee.schimke.composeai.rccreation.compose.state.RemotePathFillType
 import ee.schimke.composeai.rccreation.compose.state.RemoteString
 import ee.schimke.composeai.rccreation.compose.state.RemoteStrokeCap
 import ee.schimke.composeai.rccreation.compose.state.RemoteValue
-import ee.schimke.composeai.rccreation.compose.state.asRemoteImageBitmap
 import ee.schimke.composeai.rccreation.compose.state.clamp
 import ee.schimke.composeai.rccreation.compose.state.cos
 import ee.schimke.composeai.rccreation.compose.state.createNamedRemoteImageBitmap
@@ -295,7 +294,7 @@ private class DwfCanvasRenderer(
     }
     val key = normalizeDwfResourceKey(name)
     if (remoteBitmaps.containsKey(key)) return remoteBitmaps[key]
-    val decoded = resources.resolveImage(name)?.asRemoteImageBitmap()
+    val decoded = resources.resolveImage(name)?.let { RemoteImageBitmap(it) }
     remoteBitmaps[key] = decoded
     return decoded
   }
