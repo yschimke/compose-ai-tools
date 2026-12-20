@@ -1203,6 +1203,11 @@ jobs:
         run: ./.github/scripts/check-workflow-yaml.sh
       - name: Run PR run reaper tests
         run: node --test .github/scripts/reap-pr-runs.test.mjs
+      # The CMP/Wasm host-font merge runs in other repositories' design-artifacts jobs, ahead of a
+      # required gate: a family it drops fails their catalog, and a file it lets escape the
+      # caller's directory is a read of the runner's filesystem into a published page.
+      - name: Run CMP/Wasm host-font merge tests
+        run: node --test .github/scripts/merge-rc-host-fonts.test.mjs
       - name: Run external-contributions watcher tests
         run: node --test .github/ci/test_find_external_contributions.mjs
       # The Figma reference column cuts a node out of a repo's committed page

@@ -662,6 +662,27 @@ a sibling catalog) in a prior job that uploads the bundle artifact, then passes 
 to the reusable workflow — so the render/generate/publish stays shared while the
 bespoke step lives in the caller. A Wasm tier still needs a bespoke workflow.
 
+`rc-fonts-dir` is the Remote Compose counterpart for the CMP/Wasm parity lane
+(`rc-cmp-wasm-lane`). A document that names a face no device ships —
+`RemoteFontFamily.Named("digital7")` — finds no `DataFont` in the vendored player
+manifest and fails that gate. Point `rc-fonts-dir` at a directory in the caller's
+checkout holding a `fonts.json` in the players' manifest format (the one rc-players'
+`RcManifestTypefaceLoader` reads) and the files it names:
+
+```yaml
+      rc-cmp-wasm-lane: true
+      rc-fonts-dir: card-fonts   # card-fonts/fonts.json + card-fonts/digital7.ttf, …
+```
+
+List only the families the vendored manifest lacks. The workflow merges them into the
+staged player distribution (`.github/scripts/merge-rc-host-fonts.mjs`): caller families
+come first and win a name clash, and their files are copied under `fonts/host/` so a
+caller file never replaces a vendored face. A missing `fonts.json`, a missing file, or a
+file that resolves outside the directory fails the step. The TypeScript player column and
+the harness-rendered lanes (cmp-android, cmp-jvm, the embedded players) keep their own
+manifests. The script ships with the driver revision a run executes, so an external caller
+needs a driver pin at a release that carries it.
+
 ### Per-preview split modes
 
 `split-per-preview: true` writes one addressable bundle per preview under

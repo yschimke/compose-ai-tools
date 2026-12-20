@@ -408,6 +408,11 @@ on:
         required: false
         type: string
         default: ''
+      rc-fonts-dir:
+        description: "Optional caller-repo-relative directory of extra font families for the CMP/Wasm lane: a `fonts.json` in the players' manifest format (`{\"families\":[{\"name\",\"role\",\"fonts\":[{\"file\",\"weight\",\"style\"}]}]}`, read by rc-players' `RcManifestTypefaceLoader`) plus the files it names, relative to the directory. List only the families the vendored player manifest lacks — typically the faces a document names with `RemoteFontFamily.Named(...)` that no device ships; they are merged over it and win a name clash. Without it such a document fails the gate with `custom font family … has no DataFont`. The directory must contain `fonts.json`, and every file it names must exist inside the directory, or the step fails. Empty ⇒ the vendored manifest only. The TypeScript player column and the harness-rendered lanes do not read it."
+        required: false
+        type: string
+        default: ''
       rc-cmp-wasm-max-cold-first-frame-ms:
         description: 'Cold CMP/Wasm navigation-to-painted-ready time to report against. REPORT-ONLY: rows above it are named in the job summary and the lane still passes — the budget ran post-merge, so it could only strand a publish, never stop a slow player landing. A missing measurement is still a failure.'
         required: false
@@ -5647,8 +5652,30 @@ jobs:
         working-directory: ${{ env.DRIVER_DIR }}
         env:
           RC_CMP_WASM_ALLOWLIST: ${{ inputs.rc-cmp-wasm-allowlist }}
+          # Not `RC_FONTS_DIR`: the driver's rc-fonts.mjs reads that name as the TypeScript lane's
+          # snapshot faces, which this input deliberately does not change.
+          RC_HOST_FONTS_DIR: ${{ inputs.rc-fonts-dir }}
         run: |
           set -euo pipefail
+          # `rc-fonts-dir` is checked before anything else, and whether or not this bundle carries
+          # documents: an input that names nothing usable is a caller misconfiguration, and the run
+          # where it would first matter is the one that discovers it the expensive way.
+          HOST_FONTS=""
+          if [ -n "$RC_HOST_FONTS_DIR" ]; then
+            case "$RC_HOST_FONTS_DIR" in
+              /*|..|../*|*/..|*/../*)
+                echo "::error title=rc-fonts-dir::must be a path inside the calling repository, relative to its root (got '$RC_HOST_FONTS_DIR')" >&2
+                exit 1 ;;
+            esac
+            HOST_FONTS="$GITHUB_WORKSPACE/$RC_HOST_FONTS_DIR"
+            if [ ! -f "$HOST_FONTS/fonts.json" ]; then
+              echo "::error title=rc-fonts-dir::'$RC_HOST_FONTS_DIR' must be a directory containing fonts.json (the players' font manifest) and the files it names; no $RC_HOST_FONTS_DIR/fonts.json in the checkout" >&2
+              exit 1
+            fi
+            if [ "$INPUT_RC_CMP_WASM_LANE" != "true" ]; then
+              echo "::notice title=rc-fonts-dir::set, but rc-cmp-wasm-lane is off; only the CMP/Wasm lane reads it"
+            fi
+          fi
           if ! python3 - "$GITHUB_WORKSPACE/bundle.png" <<'PY'
           import sys, zipfile
           try:
@@ -5692,6 +5719,20 @@ jobs:
             wasm_build_log="$GITHUB_WORKSPACE/out/rc-cmp-wasm-errors/distribution-build.log"
             if (cd "$GITHUB_WORKSPACE/compose-ai-tools" && \
                 ./gradlew stageVendoredRcPlayerWasm --no-daemon --quiet) >"$wasm_build_log" 2>&1; then
+              # The caller's own families, written into the staged distribution's `fonts/`. The
+              # player reads `fonts.json` from beside itself (`?fontsBase=` defaults to `./fonts/`)
+              # and the driver serves the whole distribution, so this is the lane's entire font
+              # wiring. The merge script refuses a file outside the directory or a missing one.
+              if [ -n "$HOST_FONTS" ]; then
+                merge="$GITHUB_WORKSPACE/compose-ai-tools/.github/scripts/merge-rc-host-fonts.mjs"
+                if [ ! -f "$merge" ]; then
+                  echo "::error title=rc-fonts-dir::the compose-ai-tools revision this run executes has no .github/scripts/merge-rc-host-fonts.mjs; rc-fonts-dir needs a driver pin at a release that carries it" >&2
+                  exit 1
+                fi
+                node "$merge" \
+                  --into "$GITHUB_WORKSPACE/compose-ai-tools/build/vendored-rc-player-wasm/fonts" \
+                  --from "$HOST_FONTS"
+              fi
               EMBEDDED_ARGS+=(
                 --cmp-wasm "$GITHUB_WORKSPACE/compose-ai-tools/build/vendored-rc-player-wasm"
                 --require-cmp-wasm
