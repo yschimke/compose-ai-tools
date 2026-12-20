@@ -6,6 +6,8 @@ import androidx.compose.remote.core.operations.Header
 import androidx.compose.remote.creation.RemoteComposeWriter
 import androidx.compose.remote.creation.json.ComposePreviewColorTween
 import androidx.compose.remote.creation.json.ComposePreviewFloatEquals
+import androidx.compose.remote.creation.json.ComposePreviewGraphicsLayer
+import androidx.compose.remote.creation.json.ComposePreviewImages
 import androidx.compose.remote.creation.json.ComposePreviewIntegerExpressions
 import androidx.compose.remote.creation.json.ComposePreviewMutableStrings
 import androidx.compose.remote.creation.json.RemoteComposeJsonParser
@@ -44,8 +46,10 @@ public object RemoteComposeJson {
   public const val INTEGER_EXPRESSIONS_PROFILE: String = "compose-preview-integer-expressions-v1"
 
   /**
-   * Named integer expressions, exact Float equality, independent mutable string declarations and
-   * colours tweened by state (`colorTween`).
+   * Named integer expressions, exact Float equality, independent mutable string declarations,
+   * colours tweened by state (`colorTween`), every `graphicsLayer` attribute the player draws
+   * (`rotationX`, `transformOriginY`, `cameraDistance`, …) and `image` components that draw a
+   * `resources.bitmaps` picture.
    */
   public const val STATE_PROFILE: String = "compose-preview-state-v1"
 
@@ -80,6 +84,8 @@ public object RemoteComposeJson {
           ComposePreviewMutableStrings.install(parser)
           ComposePreviewFloatEquals.install(parser)
           ComposePreviewColorTween.install(parser)
+          ComposePreviewGraphicsLayer.install(parser)
+          ComposePreviewImages.install(parser)
         }
         parser.parse(json)
         return writer.encodeToByteArray()

@@ -110,6 +110,26 @@ does. An integer fraction is first converted by `ifElse(1, 0, value)`, the expre
 `RemoteBoolean` writes. So a Wear Remote Material 3 selection colour, such as a `RemoteSwitchButton`
 track bound to `HA:light.kitchen.is_on`, compiles to the same operations the component captures as.
 
+## Every `graphicsLayer` attribute
+
+AndroidX's parser maps six `graphicsLayer` keys (`scaleX`, `scaleY`, `rotationZ`, `translationX`,
+`translationY`, `alpha`) and silently drops any other, so a door rotated about its top edge with
+`rotationX` compiled unrotated. The state profile maps every float attribute
+`GraphicsLayerModifierOperation` carries: those six plus `rotationX`, `rotationY`,
+`transformOriginX`, `transformOriginY`, `translationZ`, `shadowElevation` and `cameraDistance`.
+Each value is anything the parser reads as a float — a number, a `@` reference or an infix
+expression — and a key outside that list is refused by name rather than dropped.
+
+## Images
+
+`resources.bitmaps` already decodes a PNG or JPEG (`{"base64": …}` or a `data:` URL) into the
+document, but the authoring dialect had no way to then draw one by name. The state profile adds
+`{"type":"image","bitmap":"@bitmaps.door","contentScale":"crop","modifiers":[…]}`: a canvas the size
+of the component that draws the whole bitmap scaled into it, as creation-compose's `RemoteImage`
+lowers. `contentScale` takes Compose's names (`fit`, the default, `crop`, `fillBounds`, `inside`,
+`fillWidth`, `fillHeight`, `none`); `contentDescription` is optional. An unknown bitmap, a bare name
+or an unknown scale is a located refusal.
+
 ## Domain-qualified state names
 
 A host sets named state by its wire name, and Remote Compose writes a `RemoteValue.Domain` as a
