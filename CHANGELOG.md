@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.115.0](https://github.com/yschimke/compose-ai-tools/compare/v2.114.0...v2.115.0) (2026-12-20)
+
+
+### Features
+
+* let callers give the Remote Compose parity lanes their own fonts ([#6934](https://github.com/yschimke/compose-ai-tools/issues/6934)) ([5231f5e](https://github.com/yschimke/compose-ai-tools/commit/5231f5e7701aca3a6c0caf3e610ec54ec4b6fe40))
+
 ## [2.114.0](https://github.com/yschimke/compose-ai-tools/compare/v2.113.4...v2.114.0) (2026-12-20)
 
 
