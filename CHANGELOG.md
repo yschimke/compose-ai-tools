@@ -1,5 +1,20 @@
 # Changelog
 
+## [2.114.0](https://github.com/yschimke/compose-ai-tools/compare/v2.113.4...v2.114.0) (2026-12-20)
+
+
+### Features
+
+* **remotecompose-json:** every graphicsLayer attribute and an image component in the state profile ([#6933](https://github.com/yschimke/compose-ai-tools/issues/6933)) ([1c04485](https://github.com/yschimke/compose-ai-tools/commit/1c0448584908e7d3e9c35fbbda2f8bc870de07dd))
+
+
+### Bug Fixes
+
+* **deps:** update dependency ee.schimke.composeai:rc-players-bom to v4.17.0 ([#6926](https://github.com/yschimke/compose-ai-tools/issues/6926)) ([50c171a](https://github.com/yschimke/compose-ai-tools/commit/50c171a62bf7fe79ffe32c4551512f571efda590))
+* **deps:** update dependency ee.schimke.composeai:rc-players-bom to v4.18.1 ([#6931](https://github.com/yschimke/compose-ai-tools/issues/6931)) ([bcd28c8](https://github.com/yschimke/compose-ai-tools/commit/bcd28c8417a87dc3f85878a3f884656ffded9eeb))
+* **deps:** update roborazzi to v1.82.0 ([#6932](https://github.com/yschimke/compose-ai-tools/issues/6932)) ([48575b9](https://github.com/yschimke/compose-ai-tools/commit/48575b9e94f120e5d91a5a31260a4cb3083ad8af))
+* **discovery:** include locale in multipreview variant suffixes ([#6930](https://github.com/yschimke/compose-ai-tools/issues/6930)) ([7e29427](https://github.com/yschimke/compose-ai-tools/commit/7e294278f5fbfa6ea313aa3cfb50d8263075d834))
+
 ## [2.113.4](https://github.com/yschimke/compose-ai-tools/compare/v2.113.3...v2.113.4) (2026-12-19)
 
 
