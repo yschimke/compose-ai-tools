@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.115.1](https://github.com/yschimke/compose-ai-tools/compare/v2.115.0...v2.115.1) (2026-12-20)
+
+
+### Bug Fixes
+
+* **deps:** update dependency @design-parity/export-driver to v1.19.1 ([#6938](https://github.com/yschimke/compose-ai-tools/issues/6938)) ([2b2ea9c](https://github.com/yschimke/compose-ai-tools/commit/2b2ea9c5fcd41e7edc86ae1e2f3b4372eccb5c7e))
+* **deps:** update dependency @design-parity/export-driver to v1.19.1 ([#6939](https://github.com/yschimke/compose-ai-tools/issues/6939)) ([1d6b0bf](https://github.com/yschimke/compose-ai-tools/commit/1d6b0bf9d4936b213be79fd244f250c1fd324ef0))
+
 ## [2.115.0](https://github.com/yschimke/compose-ai-tools/compare/v2.114.0...v2.115.0) (2026-12-20)
 
 
