@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.115.2](https://github.com/yschimke/compose-ai-tools/compare/v2.115.1...v2.115.2) (2026-12-21)
+
+
+### Bug Fixes
+
+* **remotecompose-json:** compile JPEG resources.bitmaps by re-encoding them as PNG ([#6942](https://github.com/yschimke/compose-ai-tools/issues/6942)) ([036d8da](https://github.com/yschimke/compose-ai-tools/commit/036d8da4b388bdeead2c9971dbd5a9e71b68dae0))
+
 ## [2.115.1](https://github.com/yschimke/compose-ai-tools/compare/v2.115.0...v2.115.1) (2026-12-20)
 
 
