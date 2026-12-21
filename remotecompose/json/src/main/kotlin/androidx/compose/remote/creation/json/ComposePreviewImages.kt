@@ -8,11 +8,12 @@ import org.json.JSONException
  * A picture as a layout component: `{"type": "image", "bitmap": "@bitmaps.door", "contentScale":
  * "crop", "modifiers": [...]}`, drawing a bitmap the document's `resources.bitmaps` declares.
  *
- * AndroidX's JSON parser decodes `resources.bitmaps` (PNG or JPEG, base64 or a `data:` URL) into
- * the document, but nothing in the authoring dialect can then name one: `drawScaledBitmap`'s
- * `image` resolves as text, and only 3D textures read the bitmap names. This is the missing read,
- * written as creation-compose's `RemoteImage` lowers: a canvas the size of the component that draws
- * the whole bitmap scaled into it.
+ * AndroidX's JSON parser inlines `resources.bitmaps` (base64 or a `data:` URL) into the document —
+ * only PNG since alpha26, so `RemoteComposeJson.compile` first re-encodes a JPEG or other decodable
+ * raster as PNG (`BitmapsToPng`) — but nothing in the authoring dialect can then name one:
+ * `drawScaledBitmap`'s `image` resolves as text, and only 3D textures read the bitmap names. This
+ * is the missing read, written as creation-compose's `RemoteImage` lowers: a canvas the size of the
+ * component that draws the whole bitmap scaled into it.
  *
  * `contentScale` is Compose's name (`fit`, `crop`, `fillBounds`, `inside`, `fillWidth`,
  * `fillHeight`, `none`); the default is `fit`, as `RemoteImage`'s.

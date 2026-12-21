@@ -122,13 +122,22 @@ expression — and a key outside that list is refused by name rather than droppe
 
 ## Images
 
-`resources.bitmaps` already decodes a PNG or JPEG (`{"base64": …}` or a `data:` URL) into the
-document, but the authoring dialect had no way to then draw one by name. The state profile adds
+`resources.bitmaps` inlines a picture (`{"base64": …}` or a `data:` URL) into the document, but the
+authoring dialect had no way to then draw one by name. The state profile adds
 `{"type":"image","bitmap":"@bitmaps.door","contentScale":"crop","modifiers":[…]}`: a canvas the size
 of the component that draws the whole bitmap scaled into it, as creation-compose's `RemoteImage`
 lowers. `contentScale` takes Compose's names (`fit`, the default, `crop`, `fillBounds`, `inside`,
 `fillWidth`, `fillHeight`, `none`); `contentDescription` is optional. An unknown bitmap, a bare name
 or an unknown scale is a located refusal.
+
+Since `remote-creation-core` 1.0.0-alpha26 AndroidX's parser stores only PNG and refuses anything
+else ("only PNG is supported, and this is a JPEG"). `compile` therefore re-encodes any inline bitmap
+that is not a PNG but that `javax.imageio` decodes — JPEG, GIF, BMP — as a PNG of the same pixels
+before the parser reads it, in every profile, including unprofiled documents. A PNG is inlined byte
+for byte, and a document whose bitmaps are all PNG reaches the parser as the exact text given. A
+payload that decodes from base64 but is no image the JVM reads is refused with a message naming the
+bitmap. EXIF orientation is not applied: a photo draws as its pixels are stored. `file` references
+are still read by the parser itself, so they must be PNG.
 
 ## Domain-qualified state names
 

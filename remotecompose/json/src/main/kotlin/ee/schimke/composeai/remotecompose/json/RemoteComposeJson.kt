@@ -56,8 +56,13 @@ public object RemoteComposeJson {
   /**
    * Compile an authoring JSON document to binary `.rc` bytes.
    *
-   * @throws RemoteComposeJsonException if [json] is not valid JSON or the parser refuses it; the
-   *   parser's message, which names the JSON path, is preserved.
+   * Inline `resources.bitmaps` pictures (`{"base64": …}` or a `data:` URL) may be PNG or any raster
+   * `javax.imageio` decodes, JPEG included: AndroidX's parser stores only PNG, so the others are
+   * re-encoded as PNG first ([BitmapsToPng]). PNGs are inlined byte for byte.
+   *
+   * @throws RemoteComposeJsonException if [json] is not valid JSON, a bitmap is neither a PNG nor a
+   *   decodable raster (the message names it), or the parser refuses it; the parser's message,
+   *   which names the JSON path, is preserved.
    */
   public fun compile(json: String): ByteArray {
     val document = requireRoot(json)
@@ -70,13 +75,18 @@ public object RemoteComposeJson {
     ) {
       throw RemoteComposeJsonException("Unsupported compilerProfile: $profile")
     }
+    // AndroidX's parser inlines only PNG bitmaps; hand it a PNG for any other raster it would
+    // refuse. Untouched (the caller's exact text) when every bitmap is already a PNG.
+    val source =
+      BitmapsToPng.rewrite(document)?.let { COMPACT.encodeToString(JsonObject.serializer(), it) }
+        ?: json
     return try {
       if (profile != null) {
         val writer =
           RemoteComposeWriter(
             RemoteComposeJsonParser.DEFAULT_PLATFORM,
-            RemoteComposeJsonParser.parseApiLevel(json),
-            *RemoteComposeJsonParser.parseHeaderOnly(json).sortedBy { it.tag }.toTypedArray(),
+            RemoteComposeJsonParser.parseApiLevel(source),
+            *RemoteComposeJsonParser.parseHeaderOnly(source).sortedBy { it.tag }.toTypedArray(),
           )
         val parser = RemoteComposeJsonParser(writer)
         ComposePreviewIntegerExpressions.install(parser)
@@ -87,10 +97,10 @@ public object RemoteComposeJson {
           ComposePreviewGraphicsLayer.install(parser)
           ComposePreviewImages.install(parser)
         }
-        parser.parse(json)
+        parser.parse(source)
         return writer.encodeToByteArray()
       }
-      val buffer = RemoteComposeJsonParser.parseToByteBuffer(json)
+      val buffer = RemoteComposeJsonParser.parseToByteBuffer(source)
       ByteArray(buffer.remaining()).also { buffer.get(it) }
     } catch (e: JSONException) {
       throw RemoteComposeJsonException("Not a valid RemoteCompose JSON document: ${e.message}", e)
