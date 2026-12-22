@@ -62,7 +62,14 @@ val composeRenderStartScripts =
     defaultJvmOpts = application.applicationDefaultJvmArgs + "-Dcomposeai.cli.name=compose-render"
   }
 
-distributions { named("main") { contents { into("bin") { from(composeRenderStartScripts) } } } }
+// The `application` plugin makes only its own launcher executable, so this one has to ask.
+distributions {
+  named("main") {
+    contents {
+      into("bin") { from(composeRenderStartScripts) { filePermissions { unix("rwxr-xr-x") } } }
+    }
+  }
+}
 
 // Don't set `archiveFileName`: the distribution plugin derives the archive's root directory from
 // it, which would leak `.tar.gz` into the extracted folder name.
