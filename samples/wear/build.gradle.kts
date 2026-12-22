@@ -33,6 +33,9 @@ android {
   }
 
   buildFeatures { compose = true }
+
+  // The ambient connector brings in ClassGraph, whose 5.x jars each carry this same file.
+  packaging { resources { pickFirsts += "LICENSE-ClassGraph.txt" } }
 }
 
 dependencies {
