@@ -28,7 +28,7 @@ jobs:
           # Full history so gitleaks can scan every reachable commit on main.
           fetch-depth: 0
           persist-credentials: false
-      - uses: gacts/gitleaks@cefb14c48dd747562cb3de7727c1fdb4001839ec # v1.4.0
+      - uses: gacts/gitleaks@1a456184353648d3c8ccab6453fee4355b53759b # v1.5.0
         with:
           version: 8.30.1
           config-path: .gitleaks.toml
