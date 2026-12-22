@@ -100,6 +100,9 @@ dependencies {
   testImplementation("androidx.compose.ui:ui-test-junit4")
   // `debugImplementation`, not `testImplementation`: `createComposeRule` launches a
   // `ComponentActivity` that must be declared in the debug manifest Robolectric resolves against.
+  // It needs the BOM on `debugImplementation` too: the others here are `compileOnly` and
+  // `testImplementation`, so without it the debug variant resolves no version and can't assemble.
+  debugImplementation(platform(libs.compose.bom.stable))
   debugImplementation("androidx.compose.ui:ui-test-manifest")
 }
 
