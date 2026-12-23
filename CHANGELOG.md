@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.115.3](https://github.com/yschimke/compose-ai-tools/compare/v2.115.2...v2.115.3) (2026-12-22)
+
+
+### Bug Fixes
+
+* **cli:** ship bin/compose-render with its executable bit ([#6950](https://github.com/yschimke/compose-ai-tools/issues/6950)) ([d3929b8](https://github.com/yschimke/compose-ai-tools/commit/d3929b8d73724f1f6a3e4eda0c6b588b8a8953a4))
+* **deps:** update dependency com.android.tools.screenshot:screenshot-validation-api to v0.0.1-alpha18 ([#6945](https://github.com/yschimke/compose-ai-tools/issues/6945)) ([fdea26f](https://github.com/yschimke/compose-ai-tools/commit/fdea26f180563b292dd64afb4dc35236789e639c))
+
 ## [2.115.2](https://github.com/yschimke/compose-ai-tools/compare/v2.115.1...v2.115.2) (2026-12-21)
 
 
