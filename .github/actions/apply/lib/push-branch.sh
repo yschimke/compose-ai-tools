@@ -76,6 +76,7 @@ git config user.name "github-actions[bot]"
 git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 REMOTE_URL="${REMOTE_URL:-https://x-access-token:${GITHUB_TOKEN_INLINE}@github.com/${REPO}.git}"
 git remote add origin "$REMOTE_URL"
+trap 'git remote remove origin >/dev/null 2>&1 || true' EXIT
 
 git add -A
 TREE=$(git write-tree)

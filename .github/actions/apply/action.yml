@@ -625,19 +625,31 @@ runs:
           # write-scoped token. Reject anything that is not a plain file or
           # directory, and any absolute or traversing path, before a single
           # byte is written.
-          if tar -tvf "$HANDOFF_DIR/handoff.tar" | grep -qv '^[-d]'; then
+          # Captured first: `grep -q` exits at the first match, and under pipefail
+          # tar's write error (SIGPIPE) would make the pipeline fail and read as
+          # no match (GHSA-545c-vgrf-2v7h).
+          members=$(tar -tvf "$HANDOFF_DIR/handoff.tar")
+          if grep -qv '^[-d]' <<<"$members"; then
             echo "::error::Handoff tarball contains a non-regular member (symlink, hardlink or device node). Refusing to extract."
-            tar -tvf "$HANDOFF_DIR/handoff.tar" | grep -v '^[-d]' | head -5
             exit 1
           fi
-          if tar -tf "$HANDOFF_DIR/handoff.tar" | grep -qE '^/|(^|/)\.\.(/|$)'; then
+          names=$(tar -tf "$HANDOFF_DIR/handoff.tar")
+          if grep -qE '^/|(^|/)\.\.(/|$)' <<<"$names"; then
             echo "::error::Handoff tarball contains an absolute or traversing path. Refusing to extract."
-            tar -tf "$HANDOFF_DIR/handoff.tar" | grep -E '^/|(^|/)\.\.(/|$)' | head -5
             exit 1
           fi
           tar -xf "$HANDOFF_DIR/handoff.tar" -C "$HANDOFF_DIR" --no-same-owner
           rm -f "$HANDOFF_DIR/handoff.tar"
           echo "compose-preview: unpacked handoff.tar."
+        fi
+
+        # Defence in depth, and covers a handoff uploaded without `handoff.tar`
+        # (which skips the tar check above). Hard links look like plain files
+        # here, so this supplements rather than replaces the tar member check.
+        odd=$(find "$HANDOFF_DIR/" ! -type f ! -type d -print -quit)
+        if [ -n "$odd" ]; then
+          echo "::error::The handoff contains something other than plain files and directories. Refusing to restore."
+          exit 1
         fi
 
         restored=0
@@ -1251,7 +1263,7 @@ runs:
               exit 0
             fi
             BASE_REF=$(cat _base_sha 2>/dev/null || echo "")
-            [ -z "$BASE_REF" ] && BASE_REF="compose-preview/main"
+            [[ "$BASE_REF" =~ ^[0-9a-f]{40}$ ]] || BASE_REF="compose-preview/main"
             HEAD_REF=$(cat _head_sha 2>/dev/null || echo "")
             [ -z "$HEAD_REF" ] && HEAD_REF="$PR_HEAD_BRANCH"
 
@@ -1752,7 +1764,7 @@ runs:
           exit 0
         fi
         BASE_REF=$(cat _base_sha 2>/dev/null || echo "")
-        [ -z "$BASE_REF" ] && BASE_REF="compose-preview/main"
+        [[ "$BASE_REF" =~ ^[0-9a-f]{40}$ ]] || BASE_REF="compose-preview/main"
         HEAD_REF=$(cat _head_sha 2>/dev/null || echo "")
         [ -z "$HEAD_REF" ] && HEAD_REF="$PR_HEAD_BRANCH"
 
@@ -1826,9 +1838,12 @@ runs:
         # Fall back to BASELINE_BRANCH for the Before ref when the compose
         # pipeline didn't populate _base_sha (resources-only runs).
         BASE_REF=$(cat _base_sha 2>/dev/null || echo "")
-        [ -z "$BASE_REF" ] && BASE_REF="$BASELINE_BRANCH"
+        [[ "$BASE_REF" =~ ^[0-9a-f]{40}$ ]] || BASE_REF="$BASELINE_BRANCH"
         RESOURCE_BASE_REF=$(cat _resource_base_sha 2>/dev/null || echo "")
-        [ -z "$RESOURCE_BASE_REF" ] && RESOURCE_BASE_REF="$BASE_REF"
+        if ! [[ "$RESOURCE_BASE_REF" =~ ^[0-9a-f]{40}$ ]] \
+           && [ "$RESOURCE_BASE_REF" != "compose-preview/resources/main" ]; then
+          RESOURCE_BASE_REF="$BASE_REF"
+        fi
         RESOURCE_HEAD_REF=$(cat _resource_head_sha 2>/dev/null || echo "")
         [ -z "$RESOURCE_HEAD_REF" ] && RESOURCE_HEAD_REF="$RESOURCE_HEAD_BRANCH"
 
