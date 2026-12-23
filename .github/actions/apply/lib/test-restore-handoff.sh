@@ -74,11 +74,66 @@ plant_clean_filter() {
   printf 'renders/Foo.png filter=capture\n' > "$1/_pr_renders/.gitattributes"
 }
 
-# A clean handoff still restores and pushes.
+# A clean handoff still restores and pushes, and push-branch.sh leaves no token in .git/config.
 run_case benign benign || { cat "$ROOT/benign.log" >&2; echo "FAIL: clean handoff did not restore and push" >&2; exit 1; }
 git --git-dir="$REMOTE" cat-file -e compose-preview/benign:renders/Foo.png
+if grep -q 'remote "origin"' "$ROOT/benign-ws/_pr_renders/.git/config"; then
+  echo "FAIL (benign): push-branch.sh left remote origin in .git/config" >&2
+  exit 1
+fi
+
+# GHSA-545c-vgrf-2v7h: a symlink in a large handoff.tar must still be refused even when tar's
+# listing exceeds the pipe buffer (where `tar -tvf | grep -q` would fail open on SIGPIPE).
+# A clean large handoff.tar must still restore and push.
+pad_files() {
+  mkdir -p "$1/current/pad"
+  pad_suffix=$(printf 'x%.0s' {1..60})
+  seq -f "$1/current/pad/%06g_${pad_suffix}" 3000 | xargs -r touch
+}
+run_padded_tar_case() {
+  name="$1"; with_link="$2"
+  src="$ROOT/$name-src"; ws="$ROOT/$name-ws"; handoff="$ws/_handoff"
+  mkdir -p "$src/_pr_renders/renders" "$handoff"
+  printf 'png\n' > "$src/_pr_renders/renders/Foo.png"
+  printf '1\n' > "$src/_pr_number"
+  pad_files "$src"
+  if [ "$with_link" = "1" ]; then
+    ln -s /etc/os-release "$src/_base_sha"
+    tar -cf "$handoff/handoff.tar" -C "$src" _base_sha _pr_renders _pr_number current
+  else
+    tar -cf "$handoff/handoff.tar" -C "$src" _pr_renders _pr_number current
+  fi
+  (
+    cd "$ws"
+    env -u PR_NUMBER -u RUN_HEAD_REPO -u AB_CONFIG GITHUB_WORKSPACE="$ws" HANDOFF_DIR="$handoff" \
+      bash "$ROOT/restore.sh"
+  ) > "$ROOT/$name.log" 2>&1 || return 10
+}
+
+run_padded_tar_case padded-clean 0 || { cat "$ROOT/padded-clean.log" >&2; echo "FAIL: clean padded handoff was refused" >&2; exit 1; }
 
 failed=0
+padded_status=0
+run_padded_tar_case padded-symlink 1 || padded_status=$?
+if [ "$padded_status" != 10 ]; then
+  echo "FAIL (padded-symlink): restore accepted a padded handoff.tar carrying a symlink" >&2
+  failed=1
+fi
+
+# A handoff uploaded without handoff.tar must also refuse non-regular entries.
+unpacked_ws="$ROOT/unpacked-symlink-ws"; unpacked_handoff="$unpacked_ws/_handoff"
+mkdir -p "$unpacked_handoff/_pr_renders/renders"
+printf 'png\n' > "$unpacked_handoff/_pr_renders/renders/Foo.png"
+printf '1\n' > "$unpacked_handoff/_pr_number"
+ln -s /etc/os-release "$unpacked_handoff/_base_sha"
+if (
+  cd "$unpacked_ws"
+  env -u PR_NUMBER -u RUN_HEAD_REPO -u AB_CONFIG GITHUB_WORKSPACE="$unpacked_ws" HANDOFF_DIR="$unpacked_handoff" \
+    bash "$ROOT/restore.sh"
+) > "$ROOT/unpacked-symlink.log" 2>&1; then
+  echo "FAIL (unpacked-symlink): restore accepted an unpacked handoff carrying a symlink" >&2
+  failed=1
+fi
 plants="plant_git_dir plant_nested_git_dir plant_gitfile plant_pre_push_hook plant_clean_filter"
 for plant in $plants; do
   rm -f "$marker"
