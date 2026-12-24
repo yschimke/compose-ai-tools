@@ -2,6 +2,7 @@ import java.util.Properties
 
 plugins {
   id("composeai.maven-publishing")
+  id("composeai.junit-conventions")
   `java-gradle-plugin`
   `kotlin-dsl`
   id("org.jetbrains.kotlin.plugin.serialization") version embeddedKotlinVersion
@@ -101,7 +102,7 @@ val functionalTestTask =
   tasks.register<Test>("functionalTest") {
     testClassesDirs = functionalTest.output.classesDirs
     classpath = functionalTest.runtimeClasspath
-    useJUnit()
+    useJUnitPlatform()
 
     val androidPluginClasspath = files(functionalTestAndroidPluginClasspath)
     inputs.files(androidPluginClasspath).withNormalizer(ClasspathNormalizer::class.java)

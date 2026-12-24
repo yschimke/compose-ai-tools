@@ -4,6 +4,7 @@ import org.gradle.process.CommandLineArgumentProvider
 
 plugins {
   id("composeai.maven-publishing")
+  id("composeai.junit-conventions")
   // No versions: the parent build's `kotlin-dsl` already supplies the embedded Kotlin plugins, and
   // a version trips Gradle's "already on the classpath" check.
   kotlin("jvm")

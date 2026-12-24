@@ -1,5 +1,6 @@
 plugins {
   id("composeai.maven-publishing")
+  id("composeai.junit-conventions")
   `java-gradle-plugin`
   `kotlin-dsl`
   id("org.jetbrains.kotlin.plugin.serialization") version embeddedKotlinVersion

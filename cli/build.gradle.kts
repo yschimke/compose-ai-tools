@@ -386,8 +386,6 @@ val checkCliSkikoNativePackaging =
 tasks.named("check") { dependsOn(checkCliSkikoNativePackaging) }
 
 tasks.withType<Test>().configureEach {
-  useJUnitPlatform()
-
   // Hand the BTA jars to `PsiParseSpikeTest` so it runs in plain `:cli:test` (which doesn't stage
   // `lib-bta/`). Via a `CommandLineArgumentProvider` to keep the configuration cache valid.
   val btaJars = composePreviewBta.incoming.files
