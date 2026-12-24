@@ -24,6 +24,9 @@ kotlin = "2.4.21"
 # `configureKotlinCompatibility(...)`; remove the flag (and bump this to
 # `2.1.x`) when the removal lands and we're ready to drop 2.0.x consumers.
 kotlinCoreLibraries = "2.0.21"
+# The same floor for app-facing Compose Multiplatform runtimes, whose Compose dependencies already
+# need a newer Kotlin than the one above. It follows AndroidX (Compose 1.13 targets 2.2).
+kotlinComposeRuntimes = "2.2.21"
 agp = "9.5.3"
 ktfmt = "0.29.0"
 tapmoc = "0.5.0"
