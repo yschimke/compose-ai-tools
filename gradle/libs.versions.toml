@@ -264,6 +264,7 @@ mcp-kotlin-sdk = "0.16.0"
 okio = "3.18.2"
 fontbox = "3.0.8"
 junit = "4.13.2"
+junit-bom = "6.1.3"
 # A skiko resolved ONLY into `:renderer-desktop`'s `skikoEncodeProbe` configuration — never onto a
 # compile, runtime or test classpath — so `SkikoBridgeShapeTest` can bind against the real
 # `Image.encodeToData` shape of a version this repo does not otherwise resolve.
@@ -834,6 +835,11 @@ roborazzi-accessibility-check = { module = "io.github.takahirom.roborazzi:robora
 checker-qual = { module = "org.checkerframework:checker-qual", version.ref = "checker-qual" }
 roborazzi-annotations = { module = "io.github.takahirom.roborazzi:roborazzi-annotations", version.ref = "roborazzi" }
 junit = { module = "junit:junit", version.ref = "junit" }
+# Used by `ComposeAiJUnitConventionsPlugin`; the BOM sets the versions of the ones without one.
+junit-bom = { module = "org.junit:junit-bom", version.ref = "junit-bom" }
+junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher" }
+junit-vintage-engine = { module = "org.junit.vintage:junit-vintage-engine" }
+junit-jupiter = { module = "org.junit.jupiter:junit-jupiter" }
 skiko-awt-encode-probe = { module = "org.jetbrains.skiko:skiko-awt", version.ref = "skiko-encode-probe" }
 truth = { module = "com.google.truth:truth", version.ref = "truth" }
 # ASM — used by `:daemon:harness`'s `S3_5RecompileSaveLoopRealModeTest` to mint two

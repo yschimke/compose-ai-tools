@@ -113,12 +113,6 @@ composeAiMavenPublishing {
   inceptionYear.set("2026")
 }
 
-tasks.withType<Test>().configureEach {
-  // JUnit 5 (`@Test`, `@TempDir`); without it the platform defaults to JUnit 4 and the tests don't
-  // run.
-  useJUnitPlatform()
-}
-
 // The module's layer test: the resolved runtime classpath must contain no web server (checked on
 // the resolved graph, since transitive arrivals don't show in `dependencies {}`). HTTP clients
 // (Ktor client, OkHttp via `:bundle-coordinates`) are allowed; a client opens no listening socket.

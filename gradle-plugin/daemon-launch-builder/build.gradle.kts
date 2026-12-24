@@ -2,6 +2,7 @@ import org.gradle.api.publish.maven.MavenPublication
 
 plugins {
   id("composeai.maven-publishing")
+  id("composeai.junit-conventions")
   // No version on `kotlin("jvm")` — `kotlin-dsl` in the parent (root) build script of this
   // composite already supplies the embedded Kotlin plugin, and re-specifying the version
   // here trips Gradle's "plugin already on the classpath with an unknown version" check.

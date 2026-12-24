@@ -20,6 +20,7 @@ import org.jetbrains.kotlin.gradle.tasks.KotlinCompilationTask
 class ComposeAiBaseConventionsPlugin : Plugin<Project> {
   override fun apply(project: Project) {
     project.pluginManager.apply("com.ncorti.ktfmt.gradle")
+    project.pluginManager.apply(ComposeAiJUnitConventionsPlugin::class.java)
     project.extensions.configure<KtfmtExtension>("ktfmt") { googleStyle() }
 
     // History recording is on by default in the daemon; tests pin it explicitly. Git-provenance

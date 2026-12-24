@@ -31,6 +31,10 @@ gradlePlugin {
       id = "composeai.android-conventions"
       implementationClass = "ee.schimke.composeai.buildlogic.ComposeAiAndroidConventionsPlugin"
     }
+    register("composeAiJUnitConventions") {
+      id = "composeai.junit-conventions"
+      implementationClass = "ee.schimke.composeai.buildlogic.ComposeAiJUnitConventionsPlugin"
+    }
     register("composeAiJvmConventions") {
       id = "composeai.jvm-conventions"
       implementationClass = "ee.schimke.composeai.buildlogic.ComposeAiJvmConventionsPlugin"
