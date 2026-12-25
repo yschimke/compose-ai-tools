@@ -382,6 +382,9 @@ public object ServeBundleDaemon {
               put("composeai.render.placeholderMissingResources", "true")
               // Backend extras (Robolectric flags for Android; resDirs for DWF; fonts for desktop).
               putAll(backendLaunch.extraSystemProperties)
+              if (backendLaunch.variant == "android") {
+                runner?.let { putAll(it.robolectricSystemProperties()) }
+              }
             },
           workingDirectory = destDir.absolutePath,
           manifestPath = previewsJson.absolutePath,

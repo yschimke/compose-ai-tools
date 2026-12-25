@@ -39,6 +39,33 @@ public data class RemoteRenderRunner(
     add("--")
   }
 
+  /**
+   * System properties a daemon needs only in the guest: where its Robolectric finds android-all.
+   *
+   * Robolectric looks in the local Maven repository under `user.home`, which a JVM reads from the
+   * guest user's passwd entry rather than `HOME`, so there it misses the [provided] copy and tries
+   * a download the guest has no network for. These name that copy instead. They are `robolectric.*`
+   * properties because the daemon hands those on to its sandbox worker processes, and not
+   * `maven.repo.local`. Empty unless the guest provides [localMavenRepository]: naming any other
+   * directory would have `render-run exec` ship it.
+   */
+  public fun robolectricSystemProperties(
+    localMavenRepository: File = File(System.getProperty("user.home"), ".m2/repository"),
+  ): Map<String, String> {
+    val repository = localMavenRepository.absoluteFile.normalize()
+    if (provided.none { repository.startsWith(it.absoluteFile.normalize()) }) return emptyMap()
+    val jar =
+      File(repository, "org/robolectric/android-all-instrumented")
+        .walk()
+        .maxDepth(2)
+        .filter { it.isFile && it.extension == "jar" }
+        .maxByOrNull { it.lastModified() } ?: return emptyMap()
+    return mapOf(
+      "robolectric.offline" to "true",
+      "robolectric.dependency.dir" to jar.parentFile.path,
+    )
+  }
+
   /** Why this runner cannot be used, or null when it looks usable. */
   public fun problem(): String? =
     when {
