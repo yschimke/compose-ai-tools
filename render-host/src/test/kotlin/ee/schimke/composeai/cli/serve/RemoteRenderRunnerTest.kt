@@ -66,6 +66,10 @@ class RemoteRenderRunnerTest {
       )
       // Not provided by the guest: naming it would ship it there.
       assertEquals(emptyMap(), properties(File("/opt/lib-skiko")))
+      // Two versions: no guess at which one the render needs.
+      val other = File(version.parentFile, "16-robolectric-2-i7").apply { mkdirs() }
+      File(other, "android-all-instrumented-16-robolectric-2-i7.jar").writeText("jar")
+      assertEquals(emptyMap(), properties(repository))
     } finally {
       root.deleteRecursively()
     }

@@ -47,7 +47,9 @@ public data class RemoteRenderRunner(
    * a download the guest has no network for. These name that copy instead. They are `robolectric.*`
    * properties because the daemon hands those on to its sandbox worker processes, and not
    * `maven.repo.local`. Empty unless the guest provides [localMavenRepository]: naming any other
-   * directory would have `render-run exec` ship it.
+   * directory would have `render-run exec` ship it. Empty too when it holds several android-all
+   * versions: which one a render needs is Robolectric's to say, and the render-runtime image the
+   * guest is built from holds exactly the one its daemon uses.
    */
   public fun robolectricSystemProperties(
     localMavenRepository: File = File(System.getProperty("user.home"), ".m2/repository"),
@@ -59,7 +61,8 @@ public data class RemoteRenderRunner(
         .walk()
         .maxDepth(2)
         .filter { it.isFile && it.extension == "jar" }
-        .maxByOrNull { it.lastModified() } ?: return emptyMap()
+        .toList()
+        .singleOrNull() ?: return emptyMap()
     return mapOf(
       "robolectric.offline" to "true",
       "robolectric.dependency.dir" to jar.parentFile.path,
