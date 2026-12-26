@@ -1,5 +1,20 @@
 # Changelog
 
+## [2.115.4](https://github.com/yschimke/compose-ai-tools/compare/v2.115.3...v2.115.4) (2026-12-26)
+
+
+### Bug Fixes
+
+* **apply:** harden publish handoff validation and token cleanup (GHSA-545c-vgrf-2v7h) ([#6956](https://github.com/yschimke/compose-ai-tools/issues/6956)) ([3ee7979](https://github.com/yschimke/compose-ai-tools/commit/3ee7979849016e8cd1c197316722618191162598))
+* build theme-pin-runtime for Kotlin 2.2 ([#6962](https://github.com/yschimke/compose-ai-tools/issues/6962)) ([2904e63](https://github.com/yschimke/compose-ai-tools/commit/2904e63f158c7158ed713b27274797aeb93535ca))
+* **deps:** update androidx ([#6955](https://github.com/yschimke/compose-ai-tools/issues/6955)) ([86f63cc](https://github.com/yschimke/compose-ai-tools/commit/86f63cc6601a5955d2ce53c82252090fddc55876))
+* **deps:** update dependency androidx.activity:activity-compose to v1.13.1 ([#6964](https://github.com/yschimke/compose-ai-tools/issues/6964)) ([f9d73bb](https://github.com/yschimke/compose-ai-tools/commit/f9d73bb6f5e7dfd10e7d0e37f6bf261f24eb6808))
+* **deps:** update dependency com.google.protobuf:protobuf-java to v4.37.1 ([#6965](https://github.com/yschimke/compose-ai-tools/issues/6965)) ([5b04d34](https://github.com/yschimke/compose-ai-tools/commit/5b04d3465135610f1a2059f6c72af7cd90743f7f))
+* **deps:** update dependency org.jetbrains.kotlinx:kotlinx-datetime to v0.9.0 ([#6966](https://github.com/yschimke/compose-ai-tools/issues/6966)) ([880069c](https://github.com/yschimke/compose-ai-tools/commit/880069c15fc4d0a280a8c793a2104ba8d42a5a60))
+* **deps:** update dependency org.jetbrains.skiko:skiko-awt to v0.158.0 ([#6959](https://github.com/yschimke/compose-ai-tools/issues/6959)) ([30afc6b](https://github.com/yschimke/compose-ai-tools/commit/30afc6b1247f5ca718a715a1e7840136af06ab3f))
+* **deps:** update ktor to v3.6.3 ([#6958](https://github.com/yschimke/compose-ai-tools/issues/6958)) ([0a5eba4](https://github.com/yschimke/compose-ai-tools/commit/0a5eba4bb91942ddb741e67081d81df5ce71e465))
+* find Robolectric's android-all in the render guest ([#6963](https://github.com/yschimke/compose-ai-tools/issues/6963)) ([8be6324](https://github.com/yschimke/compose-ai-tools/commit/8be6324a26ec0c513a90c79c0000c382cda0d778))
+
 ## [2.115.3](https://github.com/yschimke/compose-ai-tools/compare/v2.115.2...v2.115.3) (2026-12-22)
 
 
