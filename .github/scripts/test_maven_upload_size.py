@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
-"""Tests for maven-upload-size.py, against a listing held in memory."""
+"""Tests for maven-upload-size.py."""
 import importlib.util
 import json
+import os
 import pathlib
+import tempfile
 import unittest
 
 here = pathlib.Path(__file__).resolve().parent
@@ -11,48 +13,49 @@ spec = importlib.util.spec_from_file_location("maven_upload_size", script)
 size = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(size)
 
-FILES = {
-    "maven2/g/lib/1.9.0/lib.jar": 5,
-    "maven2/g/lib/1.10.0/lib.jar": 100,
-    "maven2/g/lib/1.10.0/lib.jar.asc": 1,
-    "maven2/g/lib/1.10.0/lib-1.10.0.module": 10,
-    "maven2/g/lib/1.10.0/index.html": 1000,
-    "maven2/g/lib/2.0.0-SNAPSHOT/lib.jar": 7,
-    "maven2/g/lib-jvm/1.10.0/lib-jvm.jar": 20,
-    "maven2/g/lib-desktop/1.10.0/lib-desktop.jar": 50,
-    "maven2/g/lib-core/1.10.0/lib-core.jar": 3,
-}
+
+class EstimateTest(unittest.TestCase):
+    def test_signatures_and_checksums_are_added(self):
+        got = size.estimate(["lib", "core"], {"lib": [5, 1000], "core": [4, 10], "other": [9, 9]})
+        self.assertEqual(got["modules"]["lib"], {"files": 20, "bytes": 1000 + 5 * 267})
+        self.assertEqual((got["files"], got["bytes"], got["unknown"]), (36, 1010 + 9 * 267, []))
+
+    def test_a_module_with_no_record_is_unknown(self):
+        got = size.estimate(["lib", "fresh"], {"lib": [1, 1]})
+        self.assertEqual((got["files"], got["unknown"]), (4, ["fresh"]))
+
+    def test_the_recorded_sizes_are_readable(self):
+        sizes = json.loads(size.SIZES.read_text())
+        self.assertEqual(size.estimate(sizes, sizes)["unknown"], [])
 
 
-def listing(prefix, directories):
-    below = {n: s for n, s in FILES.items() if n.startswith(prefix)}
-    if directories:
-        return sorted({n[len(prefix):].split("/")[0] for n in below})
-    return list(below.items())
+class MeasureTest(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.group = pathlib.Path(tmp.name)
 
+    def put(self, artifact, version, name, data, age=0):
+        d = self.group / artifact / version
+        d.mkdir(parents=True, exist_ok=True)
+        (d / name).write_text(data)
+        os.utime(d, (1000 - age, 1000 - age))
 
-def download(path):
-    assert path == "maven2/g/lib/1.10.0/lib-1.10.0.module", path
-    target = {"name": "jvmApi", "available-at": {"group": "g", "module": "lib-jvm", "version": "1.10.0"}}
-    return json.dumps({"variants": [{"name": "metadata"}, target, dict(target, name="jvmRuntime")]})
+    def test_the_last_build_with_its_targets(self):
+        at = {"available-at": {"module": "lib-jvm"}}
+        metadata = json.dumps({"variants": [{"name": "metadata"}, at, at]})
+        self.put("lib", "1.0", "lib-1.0.jar", "old build", age=10)
+        self.put("lib", "1.1", "lib-1.1.module", metadata)
+        self.put("lib", "1.1", "lib-1.1.jar", "12345")
+        self.put("lib", "1.1", "lib-1.1.jar.asc", "signature")
+        self.put("lib-jvm", "1.1", "lib-jvm-1.1.jar", "123")
+        self.put("lib-desktop", "1.1", "lib-desktop-1.1.jar", "a module of its own")
+        self.assertEqual(size.measure(self.group, "lib"), [3, len(metadata) + 8])
 
-
-class MavenUploadSizeTest(unittest.TestCase):
-    def test_newest_version_with_its_targets(self):
-        # 1.10.0 over 1.9.0; its `jvm` target counts, and `lib-desktop`, a module of its own, doesn't.
-        self.assertEqual(size.estimate("g", ["lib"], listing, download)["modules"], {"lib": {"files": 4, "bytes": 131}})
-
-    def test_totals(self):
-        got = size.estimate("g", ["lib", "lib-core"], listing, download)
-        self.assertEqual((got["files"], got["bytes"], got["unknown"]), (5, 134, []))
-
-    def test_a_new_module_is_unknown(self):
-        got = size.estimate("g", ["lib-core", "fresh"], listing, download)
-        self.assertEqual((got["files"], got["unknown"]), (1, ["fresh"]))
-
-    def test_an_empty_listing_is_an_error(self):
+    def test_a_target_that_was_not_built_is_an_error(self):
+        self.put("lib", "1.1", "lib-1.1.module", json.dumps({"variants": [{"available-at": {"module": "lib-ios"}}]}))
         with self.assertRaises(ValueError):
-            size.estimate("nowhere", ["lib"], listing, download)
+            size.measure(self.group, "lib")
 
 
 if __name__ == "__main__":
