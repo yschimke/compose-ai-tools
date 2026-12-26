@@ -133,7 +133,7 @@ wear-tooling-preview = "1.0.0"
 # `compileSdk = 37` (alpha23 + its Compose 1.14 alpha need 37.2; matched by
 # `:samples:xr-glimmer`'s `compileSdk` and our
 # `agp = 9.2.x` toolchain). Alpha13 was published 2026-05-19.
-xr-glimmer = "1.0.0-alpha23"
+xr-glimmer = "1.0.0-alpha24"
 # Jetpack Compose for XR (`androidx.xr.compose`) — the spatial-UI toolkit
 # (`Subspace`, `SpatialPanel`, `Orbiter`, `SpatialElevation`, `SpatialDialog`).
 # AAR metadata declares `minCompileSdk = 36` / `minAgp = 8.9.1`, so it builds on
@@ -142,7 +142,7 @@ xr-glimmer = "1.0.0-alpha23"
 # 2D Home-Space fallback of these composables through the Android Robolectric
 # pipeline (see docs/design/XR_SPATIAL_PREVIEW.md). Alpha14 was published
 # 2026-05-19.
-xr-compose = "1.0.0-rc01"
+xr-compose = "1.0.0-rc02"
 # XR `*-testing` fakes injected onto the offline render/test classpath (the
 # Robolectric `composePreviewRenderXr` path + `:renderer-xr` / sample tests).
 # Single source of truth: the plugin bakes these into a generated resource (see
@@ -151,7 +151,7 @@ xr-compose = "1.0.0-rc01"
 # alpha line runs one ahead of the compose/arcore line — bump together with
 # `xr-compose`.
 xr-runtime-testing = "1.0.0"
-xr-scenecore-testing = "1.0.0"
+xr-scenecore-testing = "1.0.1"
 xr-arcore-testing = "1.0.0"
 # The XR renderer moved to yschimke/compose-preview-xr and now releases on that repository's
 # cadence. Bump this only after the corresponding compose-preview-xr release is publicly available
@@ -234,7 +234,7 @@ play-services-basement = "18.12.1"
 androidx-collection = "1.7.0"
 # `FontRequest` / `FontsContractCompat` — the downloadable-fonts provider API the vendored embedded
 # player's typeface resolver uses to service `google:` font prefixes.
-androidx-core = "1.19.1"
+androidx-core = "1.20.0"
 # Wear Compose Remote Material 3 — `androidx.wear.compose.remote:remote-material3`,
 # the Wear M3 widget layer on top of Remote Compose, used by `:samples:remotecompose`
 # and `:samples:wear-widget` (and, out of tree, by the `remote-m3` catalog in
