@@ -218,15 +218,15 @@ def central_release(aid):
         version, problem = ask(CENTRAL, aid)
         if version:
             return version
-        version, _ = ask(MIRROR, aid)
+        version, missing = ask(MIRROR, aid)
         newer, releasing = newer_releases(version) if version else (None, False)
         if version and not newer and (wait is None or not releasing):
             print(f"  {aid}: Central {problem}; taking {version} from Google's mirror", file=sys.stderr)
             return version
-        if version is None and problem == "said 404":
+        if version is None and problem == missing == "said 404":
             return None
         if wait is None:
-            doubt = f"has {version}, which may be older than {newer}" if version else "has no version of it"
+            doubt = f"has {version}, which may be older than {newer}" if version else missing
             print(f"  {aid}: could not find its version (Central {problem}; Google's mirror {doubt}); publishing",
                   file=sys.stderr)
             return None

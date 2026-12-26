@@ -62,6 +62,10 @@ class CentralReleaseTest(unittest.TestCase):
         self.assertIsNone(self.find([404], 404))
         self.assertEqual(self.waited, [])
 
+    def test_central_is_asked_again_when_the_mirror_fails_too(self):
+        self.assertEqual(self.find([404, "1.10.0"], 503), "1.10.0")
+        self.assertEqual(self.waited, [5])
+
     def test_a_refusal_for_a_module_the_mirror_lacks_publishes(self):
         self.assertIsNone(self.find([429], 404))
         self.assertIn("publishing", self.log.getvalue())
