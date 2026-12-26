@@ -1,14 +1,12 @@
 package ee.schimke.composeai.plugin
 
 import com.google.common.truth.Truth.assertThat
+import de.infix.testBalloon.framework.core.testSuite
 import org.gradle.api.GradleException
 import org.gradle.testfixtures.ProjectBuilder
-import org.junit.Test
 
-class ValidateComposePreviewClasspathTaskTest {
-
-  @Test
-  fun `desktop validator flags androidx compose maven cache paths`() {
+val ValidateComposePreviewClasspathTaskTest by testSuite {
+  test("desktop validator flags androidx compose maven cache paths") {
     val offenders =
       ValidateComposePreviewClasspathTask.androidxComposeArtifactsOnDesktopClasspath(
         listOf(
@@ -23,8 +21,7 @@ class ValidateComposePreviewClasspathTaskTest {
       )
   }
 
-  @Test
-  fun `desktop validator fails before emitting mixed compose classpath`() {
+  test("desktop validator fails before emitting mixed compose classpath") {
     val project = ProjectBuilder.builder().build()
     val badJar =
       project.layout.buildDirectory
@@ -50,8 +47,7 @@ class ValidateComposePreviewClasspathTaskTest {
     assertThat(thrown.message).contains("ui-jvmstubs-1.9.5.jar")
   }
 
-  @Test
-  fun `desktop validator message points KMP-Android users at a jvm desktop target`() {
+  test("desktop validator message points KMP-Android users at a jvm desktop target") {
     // The most common way `*-android` Compose artifacts reach the desktop renderer is a
     // `com.android.kotlin.multiplatform.library` (`:shared`) module that was auto-injected but
     // has no `jvm("desktop")` target — the desktop pipeline then falls back to
@@ -82,8 +78,7 @@ class ValidateComposePreviewClasspathTaskTest {
     assertThat(thrown.message).contains("jvm(\"desktop\")")
   }
 
-  @Test
-  fun `android validator allows androidx compose artifacts`() {
+  test("android validator allows androidx compose artifacts") {
     val project = ProjectBuilder.builder().build()
     val badJar =
       project.layout.buildDirectory

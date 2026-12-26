@@ -1,32 +1,15 @@
 package ee.schimke.composeai.discovery
 
 import com.google.common.truth.Truth.assertThat
-import org.junit.Test
+import de.infix.testBalloon.framework.core.testSuite
 
 /**
  * The hole-filler that renders catalog-published structural templates. The cases that justify it
  * over `String.replace`: indenting a multi-line value, and a `${'$'}{call(...)}` override whose
  * value is a Kotlin expression full of characters a naive parser splits on.
  */
-class StructuralTemplateTest {
-
-  private fun render(template: String, values: Map<String, String> = emptyMap()) =
-    StructuralTemplate.render(template) { hole ->
-      when (hole) {
-        is StructuralTemplate.Hole.Named -> values[hole.name]
-        is StructuralTemplate.Hole.Call ->
-          "Call(${hole.overrides.entries.joinToString { "${it.key}=${it.value}" }})"
-      }
-    }
-
-  private fun emitted(result: StructuralTemplate.Result): String =
-    (result as StructuralTemplate.Result.Emitted).source
-
-  private fun reasons(result: StructuralTemplate.Result): List<String> =
-    (result as StructuralTemplate.Result.Refused).reasons
-
-  @Test
-  fun `a named hole is substituted and the rest is left alone`() {
+val StructuralTemplateTest by testSuite {
+  test("a named hole is substituted and the rest is left alone") {
     val out =
       emitted(
         render(
@@ -38,8 +21,7 @@ class StructuralTemplateTest {
     assertThat(out).isEqualTo("TransformingLazyColumn(state = columnState) { }")
   }
 
-  @Test
-  fun `a multi-line value is indented to the column of the hole that starts its line`() {
+  test("a multi-line value is indented to the column of the hole that starts its line") {
     // The whole reason this is not String.replace. A naive substitution indents the first line and
     // leaves the rest at column zero, and the output is Kotlin somebody reads.
     val template =
@@ -73,8 +55,7 @@ class StructuralTemplateTest {
       )
   }
 
-  @Test
-  fun `a hole in the middle of a line does not invent an indent for its value`() {
+  test("a hole in the middle of a line does not invent an indent for its value") {
     // There is no single column to align to — the text before it is not indentation — and guessing
     // one produces output worse than leaving the value as the caller wrote it.
     val out = emitted(render("val x = \${value} // trailing", mapOf("value" to "a\nb")))
@@ -82,8 +63,7 @@ class StructuralTemplateTest {
     assertThat(out).isEqualTo("val x = a\nb // trailing")
   }
 
-  @Test
-  fun `a call hole carries its overrides as source text`() {
+  test("a call hole carries its overrides as source text") {
     val out =
       emitted(
         render(
@@ -99,8 +79,7 @@ class StructuralTemplateTest {
       )
   }
 
-  @Test
-  fun `an override value may contain commas, parentheses and braces inside a string`() {
+  test("an override value may contain commas, parentheses and braces inside a string") {
     // `${'$'}{call(modifier = "Modifier.padding(if (x) 8.dp else 0.dp)")}` is the shape that breaks
     // a splitter written against the happy path, and it is the shape a real template has.
     val result =
@@ -110,8 +89,7 @@ class StructuralTemplateTest {
       .isEqualTo("Call(modifier=\"Modifier.padding(if (x) 8.dp else 0.dp), other\", n=1)")
   }
 
-  @Test
-  fun `a character literal keeps its comma and its equals sign`() {
+  test("a character literal keeps its comma and its equals sign") {
     // `separator = ','` is ordinary Kotlin: the comma in the char literal must not split the
     // argument, nor `'='` confuse the name/value finder.
     assertThat(emitted(render("\${call(separator = ',', n = 1)}")))
@@ -121,8 +99,7 @@ class StructuralTemplateTest {
     assertThat(emitted(render("\${call(q = '\\'', n = 1)}"))).isEqualTo("Call(q='\\'', n=1)")
   }
 
-  @Test
-  fun `a brace inside a character literal does not end the hole`() {
+  test("a brace inside a character literal does not end the hole") {
     // The THIRD scanner that has to know what a quote is, and the one that runs first: this ended
     // the hole at the `}` inside the char literal, so the argument splitter's own handling was
     // never reached and the template was refused as malformed.
@@ -130,8 +107,7 @@ class StructuralTemplateTest {
     assertThat(emitted(render("\${call(open = '{', n = 1)}"))).isEqualTo("Call(open='{', n=1)")
   }
 
-  @Test
-  fun `a raw string keeps its braces, quotes and commas`() {
+  test("a raw string keeps its braces, quotes and commas") {
     // A triple-quoted string carrying JSON: the inner `"` must not flip string state, nor the `}`
     // end the hole.
     val payload = "\${call(payload = \"\"\"{\"end\":\"}\"}\"\"\", n = 1)}"
@@ -141,13 +117,11 @@ class StructuralTemplateTest {
       .isEqualTo("Call(q=\"\"\"a, b = c\"\"\")")
   }
 
-  @Test
-  fun `a call with no overrides is the ordinary case`() {
+  test("a call with no overrides is the ordinary case") {
     assertThat(emitted(render("\${call()}"))).isEqualTo("Call()")
   }
 
-  @Test
-  fun `an unresolved hole is a refusal naming it, never an empty string`() {
+  test("an unresolved hole is a refusal naming it, never an empty string") {
     // A screen root whose content silently vanished compiles, renders an empty box, and is the
     // worst possible outcome for an export somebody is about to paste into an IDE.
     val result = render("A \${first} B \${second}", mapOf("first" to "x"))
@@ -155,21 +129,18 @@ class StructuralTemplateTest {
     assertThat(reasons(result)).containsExactly("no value for \${second}")
   }
 
-  @Test
-  fun `every problem is reported, not just the first`() {
+  test("every problem is reported, not just the first") {
     val result = render("\${a} \${b}")
 
     assertThat(reasons(result)).hasSize(2)
   }
 
-  @Test
-  fun `a dollar not opening a hole is ordinary text`() {
+  test("a dollar not opening a hole is ordinary text") {
     // Generated Kotlin is full of `$`; only `${'$'}{` opens a hole.
     assertThat(emitted(render("\"total: \$count\""))).isEqualTo("\"total: \$count\"")
   }
 
-  @Test
-  fun `malformed holes are refused with the offset`() {
+  test("malformed holes are refused with the offset") {
     assertThat(reasons(render("a \${ b"))).hasSize(1)
     assertThat(reasons(render("a \${} b")).single()).contains("empty")
     assertThat(reasons(render("a \${1nope} b")).single()).contains("not a name or a call")
@@ -178,8 +149,7 @@ class StructuralTemplateTest {
     assertThat(reasons(render("a \${call(x = 1, x = 2)} b")).single()).contains("malformed")
   }
 
-  @Test
-  fun `a generic argument list is not a list of arguments`() {
+  test("a generic argument list is not a list of arguments") {
     // An override's value is documented as arbitrary Kotlin, and the splitter tracked only
     // `()`, `[]` and `{}` — so the comma in `emptyMap<String, Int>()` sat at depth zero and cut one
     // named argument into two, rejecting a valid template as malformed.
@@ -199,8 +169,7 @@ class StructuralTemplateTest {
       )
   }
 
-  @Test
-  fun `a function type is an ordinary generic argument`() {
+  test("a function type is an ordinary generic argument") {
     // `emptyMap<String, (Int, Int) -> Unit>()` is valid Kotlin. Excluding `(` from the scan made it
     // give up there, record no span, and let the comma after `String` split one override into two.
     val functionType =
@@ -212,8 +181,7 @@ class StructuralTemplateTest {
       )
   }
 
-  @Test
-  fun `a type-use annotation is an ordinary generic argument`() {
+  test("a type-use annotation is an ordinary generic argument") {
     // `@Composable () -> Unit`: the `@` must not break the span scan and let the comma after
     // `String` split the override.
     val annotated =
@@ -227,8 +195,7 @@ class StructuralTemplateTest {
       )
   }
 
-  @Test
-  fun `a comment inside a generic argument list is skipped`() {
+  test("a comment inside a generic argument list is skipped") {
     // A comment inside the type must be skipped via `commentEnd`, not break the scan at `/`.
     val commented =
       StructuralTemplate.holes("\${call(factory = emptyMap<String, /* result type */ Int>())}")
@@ -241,8 +208,7 @@ class StructuralTemplateTest {
       )
   }
 
-  @Test
-  fun `a less-than that is not a generic list is left alone`() {
+  test("a less-than that is not a generic list is left alone") {
     // The pre-scan may only ever un-split, so a comparison expression has to behave exactly as it
     // did before it existed — otherwise closing one false rejection would open another.
     val compared =
@@ -261,8 +227,7 @@ class StructuralTemplateTest {
       .containsExactly(StructuralTemplate.Hole.Call(mapOf("a" to "n<m(1)", "b" to "2")))
   }
 
-  @Test
-  fun `a comment is not syntax, in all three scanners`() {
+  test("a comment is not syntax, in all three scanners") {
     // An override's value is documented as arbitrary Kotlin, and a brace, comma or `=` inside a
     // comment is not structure. All three scanners tracked quotes and none tracked comments, so a
     // commented brace ended the hole early and the template was rejected as malformed.
@@ -289,8 +254,7 @@ class StructuralTemplateTest {
       .containsExactly(StructuralTemplate.Hole.Call(mapOf("a" to "1 /* /* , */ */", "b" to "2")))
   }
 
-  @Test
-  fun `holes can be read without rendering, for validating a policy when it is published`() {
+  test("holes can be read without rendering, for validating a policy when it is published") {
     // A policy naming a hole the builder will never resolve is a message for the person editing the
     // policy, not for the person who later drew a screen through it.
     val result = StructuralTemplate.holes("AppScaffold {\n  \${content}\n  \${call(n = 1)}\n}")
@@ -304,3 +268,18 @@ class StructuralTemplateTest {
       .inOrder()
   }
 }
+
+private fun render(template: String, values: Map<String, String> = emptyMap()) =
+  StructuralTemplate.render(template) { hole ->
+    when (hole) {
+      is StructuralTemplate.Hole.Named -> values[hole.name]
+      is StructuralTemplate.Hole.Call ->
+        "Call(${hole.overrides.entries.joinToString { "${it.key}=${it.value}" }})"
+    }
+  }
+
+private fun emitted(result: StructuralTemplate.Result): String =
+  (result as StructuralTemplate.Result.Emitted).source
+
+private fun reasons(result: StructuralTemplate.Result): List<String> =
+  (result as StructuralTemplate.Result.Refused).reasons

@@ -1,21 +1,19 @@
 package ee.schimke.composeai.cli
 
+import de.infix.testBalloon.framework.core.testSuite
 import java.io.File
 import java.util.concurrent.TimeUnit
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /** Bundle launches keep their argv until an option outgrows one `execve` argument (#5945). */
-class JavaArgFileTest {
-  @Test
-  fun `an ordinary command is launched unchanged`() {
+val JavaArgFileTest by testSuite {
+  test("an ordinary command is launched unchanged") {
     val command = listOf("java", "-Da=1", "-cp", "a.jar:b.jar", "Main")
     assertEquals(command, fitJavaCommand(command))
   }
 
-  @Test
-  fun `a classpath past the execve limit reaches the JVM through an argfile`() {
+  test("a classpath past the execve limit reaches the JVM through an argfile") {
     val classpath =
       (0 until 2_000).joinToString(File.pathSeparator) {
         "/home/builder/.cache/compose-preview/bundles/extracted/deps/lib$it/lib-$it-1.0.0.jar"

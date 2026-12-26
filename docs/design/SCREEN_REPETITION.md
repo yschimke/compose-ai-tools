@@ -56,7 +56,7 @@ COMPOSE_AI_LOCAL_DEPENDENCIES=/absolute/path/to/local-dependencies.properties \
   ./gradlew --no-configuration-cache --init-script scripts/local-dependencies.init.gradle \
   :screen-model:jvmTest :screen-model:compileKotlinWasmJs \
   :gradle-plugin:preview-discovery:test \
-  :gradle-plugin:functionalTest --tests '*ScreenGeneratorCompileFunctionalTest'
+  :gradle-plugin:functionalTest --tests '*ScreenGeneratorCompileFunctionalTest*'
 ```
 
 The init script overrides only coordinates listed in the manifest using actual Maven publications.
@@ -65,7 +65,7 @@ not read by normal builds. No checkout substitution or `mavenLocal()` repository
 
 ```sh
 ./gradlew :screen-model:jvmTest :screen-model:compileKotlinWasmJs :gradle-plugin:preview-discovery:test
-./gradlew :gradle-plugin:functionalTest --tests '*ScreenGeneratorCompileFunctionalTest.typed repetition*'
+./gradlew :gradle-plugin:functionalTest --tests '*ScreenGeneratorCompileFunctionalTest*typed repetition*'
 ```
 
 The shared generator also supports [reusable composables with explicit parameters](SCREEN_FUNCTIONS.md),

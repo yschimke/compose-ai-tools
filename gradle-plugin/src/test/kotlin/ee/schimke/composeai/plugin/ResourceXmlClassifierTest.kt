@@ -1,13 +1,11 @@
 package ee.schimke.composeai.plugin
 
 import com.google.common.truth.Truth.assertThat
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.discovery.*
-import org.junit.Test
 
-class ResourceXmlClassifierTest {
-
-  @Test
-  fun `vector tag classifies as VECTOR`() {
+val ResourceXmlClassifierTest by testSuite {
+  test("vector tag classifies as VECTOR") {
     val xml =
       """
       <vector xmlns:android="http://schemas.android.com/apk/res/android"
@@ -20,8 +18,7 @@ class ResourceXmlClassifierTest {
     assertThat(ResourceXmlClassifier.classify(xml.byteInputStream())).isEqualTo(ResourceType.VECTOR)
   }
 
-  @Test
-  fun `animated-vector tag classifies as ANIMATED_VECTOR`() {
+  test("animated-vector tag classifies as ANIMATED_VECTOR") {
     val xml =
       """
       <animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
@@ -37,8 +34,7 @@ class ResourceXmlClassifierTest {
       .isEqualTo(ResourceType.ANIMATED_VECTOR)
   }
 
-  @Test
-  fun `adaptive-icon tag classifies as ADAPTIVE_ICON`() {
+  test("adaptive-icon tag classifies as ADAPTIVE_ICON") {
     val xml =
       """
       <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
@@ -51,8 +47,7 @@ class ResourceXmlClassifierTest {
       .isEqualTo(ResourceType.ADAPTIVE_ICON)
   }
 
-  @Test
-  fun `adaptive-icon with monochrome layer is detected`() {
+  test("adaptive-icon with monochrome layer is detected") {
     val xml =
       """
       <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
@@ -65,8 +60,7 @@ class ResourceXmlClassifierTest {
     assertThat(ResourceXmlClassifier.hasMonochromeLayer(xml.byteInputStream())).isTrue()
   }
 
-  @Test
-  fun `adaptive-icon without monochrome layer is not detected`() {
+  test("adaptive-icon without monochrome layer is not detected") {
     val xml =
       """
       <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
@@ -78,26 +72,22 @@ class ResourceXmlClassifierTest {
     assertThat(ResourceXmlClassifier.hasMonochromeLayer(xml.byteInputStream())).isFalse()
   }
 
-  @Test
-  fun `hasMonochromeLayer is false for non-adaptive-icon roots`() {
+  test("hasMonochromeLayer is false for non-adaptive-icon roots") {
     val xml = "<vector><monochrome /></vector>"
     assertThat(ResourceXmlClassifier.hasMonochromeLayer(xml.byteInputStream())).isFalse()
   }
 
-  @Test
-  fun `hasMonochromeLayer is false for malformed xml`() {
+  test("hasMonochromeLayer is false for malformed xml") {
     assertThat(ResourceXmlClassifier.hasMonochromeLayer("<adaptive-icon this is".byteInputStream()))
       .isFalse()
   }
 
-  @Test
-  fun `unknown root tag returns null`() {
+  test("unknown root tag returns null") {
     val xml = """<shape xmlns:android="http://schemas.android.com/apk/res/android" />"""
     assertThat(ResourceXmlClassifier.classify(xml.byteInputStream())).isNull()
   }
 
-  @Test
-  fun `selector returns null - out of scope for initial catalogue`() {
+  test("selector returns null - out of scope for initial catalogue") {
     val xml =
       """
       <selector xmlns:android="http://schemas.android.com/apk/res/android">
@@ -109,19 +99,16 @@ class ResourceXmlClassifierTest {
     assertThat(ResourceXmlClassifier.classify(xml.byteInputStream())).isNull()
   }
 
-  @Test
-  fun `comments and whitespace in the prolog are skipped`() {
+  test("comments and whitespace in the prolog are skipped") {
     val xml = "<?xml version='1.0' encoding='utf-8'?>\n<!-- header -->\n\n<vector />"
     assertThat(ResourceXmlClassifier.classify(xml.byteInputStream())).isEqualTo(ResourceType.VECTOR)
   }
 
-  @Test
-  fun `empty input returns null`() {
+  test("empty input returns null") {
     assertThat(ResourceXmlClassifier.classify("".byteInputStream())).isNull()
   }
 
-  @Test
-  fun `malformed xml returns null instead of throwing`() {
+  test("malformed xml returns null instead of throwing") {
     val xml = "<vector this is not valid"
     assertThat(ResourceXmlClassifier.classify(xml.byteInputStream())).isNull()
   }

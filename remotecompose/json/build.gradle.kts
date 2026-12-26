@@ -42,7 +42,6 @@ dependencies {
   // `api`: `kotlinx.serialization.json.JsonObject` is in this module's return types.
   api(libs.kotlinx.serialization.json)
 
-  testImplementation(libs.junit)
   testImplementation(libs.truth)
 }
 

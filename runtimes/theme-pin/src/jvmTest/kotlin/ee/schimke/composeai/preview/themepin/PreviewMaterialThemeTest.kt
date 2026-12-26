@@ -11,54 +11,68 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.runComposeUiTest
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.sp
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertSame
-import org.junit.Test
+import de.infix.testBalloon.framework.core.testSuite
+import kotlin.test.assertEquals
+import kotlin.test.assertSame
 
 @OptIn(ExperimentalTestApi::class)
-class PreviewMaterialThemeTest {
+val PreviewMaterialThemeTest by testSuite {
+  testFixture {
+    object {
+      val selected = darkColorScheme(primary = Color(0xFF1E88E5))
+      val appDefault = lightColorScheme(primary = Color(0xFFE53935))
+      val appTypography = Typography(bodyLarge = TextStyle(fontSize = 31.sp))
 
-  private val selected = darkColorScheme(primary = Color(0xFF1E88E5))
-  private val appDefault = lightColorScheme(primary = Color(0xFFE53935))
-  private val appTypography = Typography(bodyLarge = TextStyle(fontSize = 31.sp))
-
-  /** The app's own theme, as it reaches `MaterialTheme` once the compiler plugin redirects it. */
-  @Composable
-  private fun AppTheme(colorScheme: ColorScheme, content: @Composable () -> Unit) {
-    PreviewMaterialTheme(colorScheme = colorScheme, typography = appTypography, content = content)
-  }
-
-  @Test
-  fun withNothingPinnedTheAppsOwnSchemeIsUsed() = runComposeUiTest {
-    var seen: ColorScheme? = null
-    setContent { AppTheme(appDefault) { seen = MaterialTheme.colorScheme } }
-    waitForIdle()
-    assertSame(appDefault, seen)
-  }
-
-  @Test
-  fun aPinnedSchemeWinsOverATheme_installedFurtherIn() = runComposeUiTest {
-    var seen: ColorScheme? = null
-    setContent {
-      // The generated provider: the app's theme with the selected palette, pinned around the
-      // preview — which then installs the app's default theme again, as Heron's scaffold does.
-      AppTheme(selected) {
-        PinMaterialTheme { AppTheme(appDefault) { seen = MaterialTheme.colorScheme } }
+      /**
+       * The app's own theme, as it reaches `MaterialTheme` once the compiler plugin redirects it.
+       */
+      @Composable
+      fun AppTheme(colorScheme: ColorScheme, content: @Composable () -> Unit) {
+        PreviewMaterialTheme(
+          colorScheme = colorScheme,
+          typography = appTypography,
+          content = content,
+        )
       }
     }
-    waitForIdle()
-    assertSame(selected, seen)
   }
+    .asContextForEach {
+      test("with nothing pinned the apps own scheme is used") {
+        runComposeUiTest {
+          var seen: ColorScheme? = null
+          setContent { AppTheme(appDefault) { seen = MaterialTheme.colorScheme } }
+          waitForIdle()
+          assertSame(appDefault, seen)
+        }
+      }
 
-  @Test
-  fun onlyTheColourSchemeIsPinned() = runComposeUiTest {
-    var seen: Typography? = null
-    setContent {
-      PreviewMaterialTheme(colorScheme = selected) {
-        PinMaterialTheme { AppTheme(appDefault) { seen = MaterialTheme.typography } }
+      test("a pinned scheme wins over a theme installed further in") {
+        runComposeUiTest {
+          var seen: ColorScheme? = null
+          setContent {
+            // The generated provider: the app's theme with the selected palette, pinned around the
+            // preview — which then installs the app's default theme again, as Heron's scaffold
+            // does.
+            AppTheme(selected) {
+              PinMaterialTheme { AppTheme(appDefault) { seen = MaterialTheme.colorScheme } }
+            }
+          }
+          waitForIdle()
+          assertSame(selected, seen)
+        }
+      }
+
+      test("only the colour scheme is pinned") {
+        runComposeUiTest {
+          var seen: Typography? = null
+          setContent {
+            PreviewMaterialTheme(colorScheme = selected) {
+              PinMaterialTheme { AppTheme(appDefault) { seen = MaterialTheme.typography } }
+            }
+          }
+          waitForIdle()
+          assertEquals(31.sp, seen?.bodyLarge?.fontSize)
+        }
       }
     }
-    waitForIdle()
-    assertEquals(31.sp, seen?.bodyLarge?.fontSize)
-  }
 }

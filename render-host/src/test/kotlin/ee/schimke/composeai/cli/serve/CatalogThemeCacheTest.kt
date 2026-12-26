@@ -1,15 +1,14 @@
 package ee.schimke.composeai.cli.serve
 
-import kotlin.test.Test
+import de.infix.testBalloon.framework.core.testSuite
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-class CatalogThemeCacheTest {
-  @Test
-  fun `render cache evicts least recently used entries at its byte cap`() {
+val CatalogThemeCacheTest by testSuite {
+  test("render cache evicts least recently used entries at its byte cap") {
     val cache = CatalogThemeCache(maxBytes = 6)
     cache.put("a", byteArrayOf(1, 1, 1))
     cache.put("b", byteArrayOf(2, 2, 2))
@@ -29,8 +28,7 @@ class CatalogThemeCacheTest {
     assertEquals(1, snapshot.evictions)
   }
 
-  @Test
-  fun `a render larger than the byte cap is not retained`() {
+  test("a render larger than the byte cap is not retained") {
     val cache = CatalogThemeCache(maxBytes = 2)
     cache.put("large", byteArrayOf(1, 2, 3))
 
@@ -44,8 +42,7 @@ class CatalogThemeCacheTest {
    * bundle) must stop being re-attempted, or every request pays a render-lock wait that pushes the
    * rest of the grid into a Busy back-off.
    */
-  @Test
-  fun `a run of render failures latches, and the reason is readable`() {
+  test("a run of render failures latches, and the reason is readable") {
     val cache = CatalogThemeCache()
 
     assertEquals(false, cache.recordRenderFailure("k", "boom"))
@@ -57,8 +54,7 @@ class CatalogThemeCacheTest {
     assertEquals("NotFoundException: ic_play.xml", cache.failureReason("k"))
   }
 
-  @Test
-  fun `a successful render clears the latch and its failure count`() {
+  test("a successful render clears the latch and its failure count") {
     val cache = CatalogThemeCache()
     repeat(CatalogThemeCache.FAILURE_LATCH) { cache.recordRenderFailure("k", "boom") }
     assertEquals("boom", cache.failureReason("k"))
@@ -74,8 +70,7 @@ class CatalogThemeCacheTest {
    * The optimizer gives up on merely-busy keys as well as failed ones; only the latter may be
    * reported to visitors as terminal.
    */
-  @Test
-  fun `an optimizer miss with no captured failure stays retryable`() {
+  test("an optimizer miss with no captured failure stays retryable") {
     val cache = CatalogThemeCache()
 
     cache.markFailed("busy-only")
@@ -93,8 +88,7 @@ class CatalogThemeCacheTest {
    * `Busy` means "ask again", but without a ceiling it is "never": such keys were never counted,
    * reported or given up on, and the pass sat at `paused` with `failed: 0`.
    */
-  @Test
-  fun `a long run of background Busy latches with a readable reason`() {
+  test("a long run of background Busy latches with a readable reason") {
     val cache = CatalogThemeCache()
 
     repeat(CatalogThemeCache.BUSY_LATCH - 1) {
@@ -108,8 +102,7 @@ class CatalogThemeCacheTest {
     assertTrue(reason.contains("busy or absent"), "the reason names the condition: $reason")
   }
 
-  @Test
-  fun `Busy tolerance is far looser than the render-failure latch`() {
+  test("Busy tolerance is far looser than the render-failure latch") {
     // Otherwise a daemon that is merely slow to warm would be reported as permanently broken.
     assertTrue(CatalogThemeCache.BUSY_LATCH > CatalogThemeCache.FAILURE_LATCH)
     val cache = CatalogThemeCache()
@@ -117,8 +110,7 @@ class CatalogThemeCacheTest {
     assertNull(cache.failureReason("k"), "a Busy run as long as FAILURE_LATCH is not yet terminal")
   }
 
-  @Test
-  fun `a successful render clears the Busy run`() {
+  test("a successful render clears the Busy run") {
     val cache = CatalogThemeCache()
     repeat(CatalogThemeCache.BUSY_LATCH) { cache.recordBackgroundBusy("k") }
     assertNotNull(cache.failureReason("k"))
@@ -129,8 +121,7 @@ class CatalogThemeCacheTest {
     assertEquals(false, cache.recordBackgroundBusy("k"), "and the run restarts from zero")
   }
 
-  @Test
-  fun `a latched Busy key is reported in the failed count and ends the pass degraded`() {
+  test("a latched Busy key is reported in the failed count and ends the pass degraded") {
     // The point of latching: /status names the stuck previews instead of showing `failed: 0`
     // beside a `remaining` that never moves, and the state stops reading like ordinary throttling.
     val cache = CatalogThemeCache()
@@ -147,8 +138,7 @@ class CatalogThemeCacheTest {
   }
 
   /** A reason recorded before the latch closes must not make the key terminal on its own. */
-  @Test
-  fun `a reason without the full run of failures is not yet terminal`() {
+  test("a reason without the full run of failures is not yet terminal") {
     val cache = CatalogThemeCache()
     cache.recordRenderFailure("k", "boom")
     assertNull(cache.failureReason("k"))
@@ -158,8 +148,7 @@ class CatalogThemeCacheTest {
    * `cached`/`remaining` alone can't say whether the pass keeps up, or whether it is render- or
    * gate-bound; the rate must use active time.
    */
-  @Test
-  fun `optimizer stats report rate, ETA, time split and observed batch width`() {
+  test("optimizer stats report rate, ETA, time split and observed batch width") {
     val cache = CatalogThemeCache()
     cache.configureTargets((1..10).map { "k$it" })
 
@@ -197,8 +186,7 @@ class CatalogThemeCacheTest {
    * With many catalogs optimizing at once, gate waits (loosen the quiet window) and permit waits
    * (prefetch fewer at once) need different fixes, so they must read differently.
    */
-  @Test
-  fun `a permit-starved pass and a gate-starved pass are distinguishable`() {
+  test("a permit-starved pass and a gate-starved pass are distinguishable") {
     fun snapshotOf(gate: Long, permit: Long) =
       CatalogThemeCache()
         .apply {
@@ -226,8 +214,7 @@ class CatalogThemeCacheTest {
    * Cold Android warms (34–68s) dominate `renderMillis` on short passes; split out, the per-entry
    * cost is sub-second. "Faster renderer" vs "fewer cold starts" must be distinguishable.
    */
-  @Test
-  fun `a cold-start-dominated pass and a render-dominated pass are distinguishable`() {
+  test("a cold-start-dominated pass and a render-dominated pass are distinguishable") {
     fun snapshotOf(batch: Long, warm: Long) =
       CatalogThemeCache()
         .apply {
@@ -249,8 +236,7 @@ class CatalogThemeCacheTest {
     assertEquals(110_000L, slowRenders.batchMillis)
   }
 
-  @Test
-  fun `rate and ETA stay null before the pass has done anything to divide by`() {
+  test("rate and ETA stay null before the pass has done anything to divide by") {
     val cache = CatalogThemeCache()
     cache.configureTargets(listOf("a", "b"))
     val s = cache.snapshot()
@@ -263,8 +249,7 @@ class CatalogThemeCacheTest {
    * Foreground renders also land in this cache; counting them would report prefetch throughput the
    * prefetcher never achieved. The numerator must be optimizer output.
    */
-  @Test
-  fun `foreground-filled entries do not inflate the prefetch rate`() {
+  test("foreground-filled entries do not inflate the prefetch rate") {
     val cache = CatalogThemeCache()
     cache.configureTargets((1..10).map { "k$it" })
     cache.recordGateWait(60_000)

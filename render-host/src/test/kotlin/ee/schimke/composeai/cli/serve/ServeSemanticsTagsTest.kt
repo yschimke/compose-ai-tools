@@ -1,8 +1,8 @@
 package ee.schimke.composeai.cli.serve
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.data.layoutinspector.ComposeSemanticsNode
 import ee.schimke.composeai.data.layoutinspector.ComposeSemanticsPayload
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -16,25 +16,8 @@ import kotlinx.serialization.json.jsonPrimitive
  * The uniqueness signal ([ServeSemanticsTags.TagEntry.count]) must be trustworthy in the cases that
  * would otherwise report a duplicate as unique.
  */
-class ServeSemanticsTagsTest {
-
-  private fun node(
-    id: String,
-    bounds: String,
-    testTag: String? = null,
-    placed: Boolean = true,
-    children: List<ComposeSemanticsNode> = emptyList(),
-  ) =
-    ComposeSemanticsNode(
-      nodeId = id,
-      boundsInRoot = bounds,
-      testTag = testTag,
-      placed = placed,
-      children = children,
-    )
-
-  @Test
-  fun `a trial-measured copy of a tag is not a second use of it`() {
+val ServeSemanticsTagsTest by testSuite {
+  test("a trial-measured copy of a tag is not a second use of it") {
     // A `SubcomposeLayout` measuring a trial copy of its content to choose a layout (Wear
     // `AlertDialogContent`) duplicates every tag in the tree. The copy was never placed, so it is
     // not on the frame — counting it reports `count = 2` for a tag that identifies exactly one
@@ -61,11 +44,7 @@ class ServeSemanticsTagsTest {
     assertEquals(AnnotationBounds(10, 10, 50, 30), entry?.bounds)
   }
 
-  private fun index(root: ComposeSemanticsNode) =
-    ServeSemanticsTags.index(ComposeSemanticsPayload(root))
-
-  @Test
-  fun `a unique tag reports count one and its render-pixel box`() {
+  test("a unique tag reports count one and its render-pixel box") {
     val tags = index(node("0", "0,0,100,100", children = listOf(node("1", "24,24,48,48", "glyph"))))
     assertEquals(setOf("glyph"), tags.keys)
     assertEquals(1, tags.getValue("glyph").count)
@@ -75,8 +54,7 @@ class ServeSemanticsTagsTest {
     )
   }
 
-  @Test
-  fun `a repeated tag reports every occurrence`() {
+  test("a repeated tag reports every occurrence") {
     val tags =
       index(
         node(
@@ -94,8 +72,7 @@ class ServeSemanticsTagsTest {
   }
 
   /** A zero-area duplicate still counts, or the tag reads as unique. */
-  @Test
-  fun `a duplicate with no usable bounds still raises the count`() {
+  test("a duplicate with no usable bounds still raises the count") {
     val tags =
       index(
         node(
@@ -117,16 +94,14 @@ class ServeSemanticsTagsTest {
     )
   }
 
-  @Test
-  fun `a tag whose only node has no usable bounds reports a count and no box`() {
+  test("a tag whose only node has no usable bounds reports a count and no box") {
     val tags = index(node("0", "0,0,100,100", children = listOf(node("1", "5,5,5,5", "ghost"))))
     assertEquals(1, tags.getValue("ghost").count)
     assertNull(tags.getValue("ghost").bounds)
   }
 
   /** Depth-first, so "first usable box" means the same thing in both engines. */
-  @Test
-  fun `the first usable box in depth-first order is the one reported`() {
+  test("the first usable box in depth-first order is the one reported") {
     val tags =
       index(
         node(
@@ -147,8 +122,7 @@ class ServeSemanticsTagsTest {
   }
 
   /** Tags match as exact strings; trimming would merge distinct tags into false ambiguity. */
-  @Test
-  fun `a tag is keyed verbatim, not trimmed`() {
+  test("a tag is keyed verbatim, not trimmed") {
     val tags =
       index(
         node(
@@ -162,8 +136,7 @@ class ServeSemanticsTagsTest {
     assertEquals(1, tags.getValue(" pad ").count)
   }
 
-  @Test
-  fun `blank and absent tags are not keys`() {
+  test("blank and absent tags are not keys") {
     val tags =
       index(
         node(
@@ -184,8 +157,7 @@ class ServeSemanticsTagsTest {
    * The space is on the wire because the doc and this producer disagree about canonical-plane vs
    * render-pixel; consumers must not guess.
    */
-  @Test
-  fun `every entry names its coordinate space`() {
+  test("every entry names its coordinate space") {
     val tags = index(node("0", "0,0,64,64", "tagged"))
     assertEquals(ServeSemanticsTags.RENDER_PIXELS, tags.getValue("tagged").space)
   }
@@ -194,8 +166,7 @@ class ServeSemanticsTagsTest {
    * Asserted on raw JSON: decoding restores the Kotlin default, so a round-trip test passes even if
    * the field never reaches the wire (`encodeDefaults = false` without `@EncodeDefault`).
    */
-  @Test
-  fun `the coordinate space survives serialisation under encodeDefaults false`() {
+  test("the coordinate space survives serialisation under encodeDefaults false") {
     val json = Json { ignoreUnknownKeys = true } // the host's config: encodeDefaults defaults false
     val encoded =
       json.encodeToString(
@@ -217,8 +188,7 @@ class ServeSemanticsTagsTest {
     )
   }
 
-  @Test
-  fun `a tagged root is indexed like any other node`() {
+  test("a tagged root is indexed like any other node") {
     val tags = index(node("0", "0,0,64,64", "root-tag"))
     assertEquals(1, tags.getValue("root-tag").count)
     assertEquals(
@@ -227,3 +197,21 @@ class ServeSemanticsTagsTest {
     )
   }
 }
+
+private fun node(
+  id: String,
+  bounds: String,
+  testTag: String? = null,
+  placed: Boolean = true,
+  children: List<ComposeSemanticsNode> = emptyList(),
+) =
+  ComposeSemanticsNode(
+    nodeId = id,
+    boundsInRoot = bounds,
+    testTag = testTag,
+    placed = placed,
+    children = children,
+  )
+
+private fun index(root: ComposeSemanticsNode) =
+  ServeSemanticsTags.index(ComposeSemanticsPayload(root))

@@ -1,15 +1,14 @@
 package ee.schimke.composeai.previewdriver
 
+import de.infix.testBalloon.framework.core.testSuite
 import java.io.ByteArrayOutputStream
 import java.io.PrintStream
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-class RenderFailuresTest {
-  @Test
-  fun `prints failures grouped by task path with class+method id`() {
+val RenderFailuresTest by testSuite {
+  test("prints failures grouped by task path with class+method id") {
     val failures =
       listOf(
         CapturedTestFailure(
@@ -53,8 +52,7 @@ class RenderFailuresTest {
     assertFalse(out.contains("line.5"), "stack trace should be capped at 4 lines: $out")
   }
 
-  @Test
-  fun `falls back to displayName when class+method are absent`() {
+  test("falls back to displayName when class+method are absent") {
     val failures =
       listOf(
         CapturedTestFailure(
@@ -75,8 +73,7 @@ class RenderFailuresTest {
     assertTrue(out.contains("no testRuntimeOnly libraries available"), out)
   }
 
-  @Test
-  fun `empty list is a no-op`() {
+  test("empty list is a no-op") {
     val buf = ByteArrayOutputStream()
 
     printCapturedTestFailures(emptyList(), PrintStream(buf))

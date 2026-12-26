@@ -1,13 +1,11 @@
 package ee.schimke.composeai.plugin.tooling
 
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
-import org.junit.Test
+import de.infix.testBalloon.framework.core.testSuite
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
 
-class AarManifestReaderTest {
-
-  @Test
-  fun `reads package and integer minSdk`() {
+val AarManifestReaderTest by testSuite {
+  test("reads package and integer minSdk") {
     val parsed =
       AarManifestReader.parse(
         """
@@ -22,8 +20,7 @@ class AarManifestReaderTest {
     assertEquals(35, parsed.minSdk)
   }
 
-  @Test
-  fun `missing uses-sdk yields null minSdk`() {
+  test("missing uses-sdk yields null minSdk") {
     val parsed =
       AarManifestReader.parse(
         """<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.example" />""",
@@ -32,8 +29,7 @@ class AarManifestReaderTest {
     assertNull(parsed.minSdk)
   }
 
-  @Test
-  fun `codename minSdk is treated as unknown`() {
+  test("codename minSdk is treated as unknown") {
     val parsed =
       AarManifestReader.parse(
         """
@@ -46,15 +42,13 @@ class AarManifestReaderTest {
     assertNull(parsed.minSdk)
   }
 
-  @Test
-  fun `malformed xml does not throw`() {
+  test("malformed xml does not throw") {
     val parsed = AarManifestReader.parse("not xml <<<")
     assertNull(parsed.packageName)
     assertNull(parsed.minSdk)
   }
 
-  @Test
-  fun `blank package is reported as null`() {
+  test("blank package is reported as null") {
     val parsed =
       AarManifestReader.parse(
         """

@@ -1,11 +1,10 @@
 package ee.schimke.composeai.plugin
 
 import com.google.common.truth.Truth.assertThat
+import de.infix.testBalloon.framework.core.testSuite
+import ee.schimke.composeai.testsupport.TempFolder
 import java.io.File
 import org.gradle.testkit.runner.GradleRunner
-import org.junit.Rule
-import org.junit.Test
-import org.junit.rules.TemporaryFolder
 
 /**
  * `composePreview { renderGraph { exclude(…) } }` lets a consumer keep a strict-version platform
@@ -14,69 +13,72 @@ import org.junit.rules.TemporaryFolder
  * `reject("(v,")` constraints that a newer renderer dependency can't satisfy. Guava stands in: the
  * platform pins 31.1-jre, the renderer config asks for 33.0.0-jre.
  */
-class RenderGraphExcludesFunctionalTest {
+val RenderGraphExcludesFunctionalTest by testSuite {
+  testFixture {
+    object {
+      val tempDir = TempFolder()
 
-  @get:Rule val tempDir = TemporaryFolder()
+      /**
+       * [renderGraphBlock] is spliced into the `composePreview { }` extension, so one harness
+       * covers the unconfigured build (the failure), the DSL and — via [extraArgs] — the Gradle
+       * property.
+       */
+      fun createTestProject(renderGraphBlock: String = ""): File {
+        val projectDir = tempDir.root
 
-  /**
-   * [renderGraphBlock] is spliced into the `composePreview { }` extension, so one harness covers
-   * the unconfigured build (the failure), the DSL and — via [extraArgs] — the Gradle property.
-   */
-  private fun createTestProject(renderGraphBlock: String = ""): File {
-    val projectDir = tempDir.root
-
-    File(projectDir, "settings.gradle.kts")
-      .writeText(
-        """
-        pluginManagement {
-            repositories {
-                gradlePluginPortal()
-                google()
-                mavenCentral()
+        File(projectDir, "settings.gradle.kts")
+          .writeText(
+            """
+            pluginManagement {
+                repositories {
+                    gradlePluginPortal()
+                    google()
+                    mavenCentral()
+                }
             }
-        }
-        dependencyResolutionManagement {
-            repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
-            repositories {
-                google()
-                mavenCentral()
+            dependencyResolutionManagement {
+                repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+                repositories {
+                    google()
+                    mavenCentral()
+                }
             }
-        }
-        rootProject.name = "test-render-graph-excludes"
-        include(":constraints")
-        """
-          .trimIndent(),
-      )
+            rootProject.name = "test-render-graph-excludes"
+            include(":constraints")
+            """
+              .trimIndent(),
+          )
 
-    // The consumer's version-constraints platform: `strictly` + `reject` on every module it
-    // manages, exactly the shape that makes a newer renderer dependency unresolvable rather than
-    // merely downgraded.
-    File(projectDir, "constraints").mkdirs()
-    File(projectDir, "constraints/build.gradle.kts")
-      .writeText(
-        """
-        plugins {
-            `java-platform`
-        }
-        group = "com.example"
-        version = "1.0"
-        dependencies {
-            constraints {
-                api("com.google.guava:guava") {
-                    version {
-                        strictly("31.1-jre")
-                        reject("(31.1-jre,")
+        // The consumer's version-constraints platform: `strictly` + `reject` on every module it
+        // manages, exactly the shape that makes a newer renderer dependency unresolvable rather
+        // than
+        // merely downgraded.
+        File(projectDir, "constraints").mkdirs()
+        File(projectDir, "constraints/build.gradle.kts")
+          .writeText(
+            """
+            plugins {
+                `java-platform`
+            }
+            group = "com.example"
+            version = "1.0"
+            dependencies {
+                constraints {
+                    api("com.google.guava:guava") {
+                        version {
+                            strictly("31.1-jre")
+                            reject("(31.1-jre,")
+                        }
                     }
                 }
             }
-        }
-        """
-          .trimIndent(),
-      )
+            """
+              .trimIndent(),
+          )
 
-    File(projectDir, "build.gradle.kts")
-      .writeText(
-        """
+        File(projectDir, "build.gradle.kts")
+          .writeText(
+            """
         @file:Suppress("DEPRECATION")
         plugins {
             kotlin("jvm") version "2.2.21"
@@ -112,93 +114,103 @@ class RenderGraphExcludesFunctionalTest {
             }
         }
         """
-          .trimIndent(),
-      )
+              .trimIndent(),
+          )
 
-    return projectDir
+        return projectDir
+      }
+
+      fun runner(projectDir: File, vararg extraArgs: String) =
+        GradleRunner.create()
+          .withProjectDir(projectDir)
+          .withArguments("dumpRendererClasspath", "-q", "--stacktrace", *extraArgs)
+          .withPluginClasspath()
+
+      fun rendererJars(output: String): List<String> =
+        output
+          .lineSequence()
+          .filter { it.startsWith("RENDERER_JAR ") }
+          .map { it.removePrefix("RENDERER_JAR ").trim() }
+          .toList()
+    }
   }
+    .closeWith {
+      tempDir.close()
+    }
+    .asContextForEach {
+      test(
+        "without an exclusion the inherited strict platform makes the render graph unresolvable",
+      ) {
+        // The bug report, reproduced. This is the baseline the DSL has to move: if this ever starts
+        // passing on its own, the two tests below stop proving anything.
+        val result = runner(createTestProject()).buildAndFail()
 
-  private fun runner(projectDir: File, vararg extraArgs: String) =
-    GradleRunner.create()
-      .withProjectDir(projectDir)
-      .withArguments("dumpRendererClasspath", "-q", "--stacktrace", *extraArgs)
-      .withPluginClasspath()
+        assertThat(result.output).contains("guava")
+        assertThat(result.output).contains("composePreviewRenderer")
+      }
 
-  private fun rendererJars(output: String): List<String> =
-    output
-      .lineSequence()
-      .filter { it.startsWith("RENDERER_JAR ") }
-      .map { it.removePrefix("RENDERER_JAR ").trim() }
-      .toList()
+      test("the renderGraph DSL keeps the platform off the render graph") {
+        val projectDir =
+          createTestProject(
+            renderGraphBlock =
+              """renderGraph { exclude(group = "com.example", module = "constraints") }""",
+          )
 
-  @Test
-  fun `without an exclusion the inherited strict platform makes the render graph unresolvable`() {
-    // The bug report, reproduced. This is the baseline the DSL has to move: if this ever starts
-    // passing on its own, the two tests below stop proving anything.
-    val result = runner(createTestProject()).buildAndFail()
+        val result = runner(projectDir).build()
 
-    assertThat(result.output).contains("guava")
-    assertThat(result.output).contains("composePreviewRenderer")
-  }
+        // Resolution now succeeds AND lands on the renderer's own version: the exclusion removed
+        // the
+        // platform's pressure rather than merely tolerating the conflict.
+        assertThat(rendererJars(result.output)).contains("guava-33.0.0-jre.jar")
+      }
 
-  @Test
-  fun `the renderGraph DSL keeps the platform off the render graph`() {
-    val projectDir =
-      createTestProject(
-        renderGraphBlock =
-          """renderGraph { exclude(group = "com.example", module = "constraints") }""",
-      )
+      test("the gradle property is equivalent for a build script the consumer cannot edit") {
+        // The CLI auto-injects the plugin into builds that never mention it, so there is not always
+        // a
+        // `composePreview { }` block to put the DSL in.
+        val result =
+          runner(
+              createTestProject(),
+              "-PcomposePreview.renderGraphExcludes=com.example:constraints",
+            )
+            .build()
 
-    val result = runner(projectDir).build()
+        assertThat(rendererJars(result.output)).contains("guava-33.0.0-jre.jar")
+      }
 
-    // Resolution now succeeds AND lands on the renderer's own version: the exclusion removed the
-    // platform's pressure rather than merely tolerating the conflict.
-    assertThat(rendererJars(result.output)).contains("guava-33.0.0-jre.jar")
-  }
+      test("the consumer's own classpath keeps the platform") {
+        val projectDir =
+          createTestProject(
+            renderGraphBlock =
+              """renderGraph { exclude(group = "com.example", module = "constraints") }""",
+          )
+        File(projectDir, "build.gradle.kts")
+          .appendText(
+            """
 
-  @Test
-  fun `the gradle property is equivalent for a build script the consumer cannot edit`() {
-    // The CLI auto-injects the plugin into builds that never mention it, so there is not always a
-    // `composePreview { }` block to put the DSL in.
-    val result =
-      runner(createTestProject(), "-PcomposePreview.renderGraphExcludes=com.example:constraints")
-        .build()
-
-    assertThat(rendererJars(result.output)).contains("guava-33.0.0-jre.jar")
-  }
-
-  @Test
-  fun `the consumer's own classpath keeps the platform`() {
-    val projectDir =
-      createTestProject(
-        renderGraphBlock =
-          """renderGraph { exclude(group = "com.example", module = "constraints") }""",
-      )
-    File(projectDir, "build.gradle.kts")
-      .appendText(
-        """
-
-        tasks.register("dumpConsumerConstraints") {
-            val runtime = configurations.getByName("runtimeClasspath")
-            doLast {
-                runtime.incoming.resolutionResult.allComponents.forEach {
-                    println("CONSUMER_COMPONENT ${'$'}{it.id.displayName}")
+            tasks.register("dumpConsumerConstraints") {
+                val runtime = configurations.getByName("runtimeClasspath")
+                doLast {
+                    runtime.incoming.resolutionResult.allComponents.forEach {
+                        println("CONSUMER_COMPONENT ${'$'}{it.id.displayName}")
+                    }
                 }
             }
-        }
-        """
-          .trimIndent(),
-      )
+            """
+              .trimIndent(),
+          )
 
-    val result =
-      GradleRunner.create()
-        .withProjectDir(projectDir)
-        .withArguments("dumpConsumerConstraints", "-q", "--stacktrace")
-        .withPluginClasspath()
-        .build()
+        val result =
+          GradleRunner.create()
+            .withProjectDir(projectDir)
+            .withArguments("dumpConsumerConstraints", "-q", "--stacktrace")
+            .withPluginClasspath()
+            .build()
 
-    // The exclusion is scoped to configurations the plugin owns. A consumer's normal build — and
-    // every guarantee their platform gives it — must resolve exactly as it did before.
-    assertThat(result.output).contains("CONSUMER_COMPONENT project ':constraints'")
-  }
+        // The exclusion is scoped to configurations the plugin owns. A consumer's normal build —
+        // and
+        // every guarantee their platform gives it — must resolve exactly as it did before.
+        assertThat(result.output).contains("CONSUMER_COMPONENT project ':constraints'")
+      }
+    }
 }

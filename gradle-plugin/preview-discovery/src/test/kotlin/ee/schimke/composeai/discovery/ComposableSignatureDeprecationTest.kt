@@ -1,19 +1,17 @@
 package ee.schimke.composeai.discovery
 
 import com.google.common.truth.Truth.assertThat
+import de.infix.testBalloon.framework.core.testSuite
 import io.github.classgraph.ClassGraph
 import java.io.ByteArrayOutputStream
 import java.io.PrintStream
 import java.nio.file.Files
 import org.jetbrains.kotlin.cli.common.ExitCode
 import org.jetbrains.kotlin.cli.jvm.K2JVMCompiler
-import org.junit.Test
 
 /** [ComposableSignature.isDeprecated] against what kotlinc actually writes for each declaration. */
-class ComposableSignatureDeprecationTest {
-
-  @Test
-  fun `only a real deprecation counts, not the JVM synthetic flag alone`() {
+val ComposableSignatureDeprecationTest by testSuite {
+  test("only a real deprecation counts, not the JVM synthetic flag alone") {
     val root = Files.createTempDirectory("deprecation-fixture")
     try {
       val source = root.resolve("Fixture.kt")

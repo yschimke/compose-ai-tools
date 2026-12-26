@@ -1,6 +1,6 @@
 package ee.schimke.composeai.cli.serve
 
-import kotlin.test.Test
+import de.infix.testBalloon.framework.core.testSuite
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
@@ -16,15 +16,8 @@ import kotlin.test.assertTrue
  * the allowlist exists because that set is not closed — a denylist would have to have anticipated
  * `<set attributeName="href">`, and the next one after it.
  */
-class SvgSanitizerTest {
-
-  private fun clean(svg: String): String? = SvgSanitizer.sanitize(svg)
-
-  private fun wrap(body: String): String =
-    """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10">$body</svg>"""
-
-  @Test
-  fun `a design export keeps its shapes, paint and node ids`() {
+val SvgSanitizerTest by testSuite {
+  test("a design export keeps its shapes, paint and node ids") {
     val out =
       assertNotNull(
         clean(
@@ -44,8 +37,7 @@ class SvgSanitizerTest {
     assertTrue(out.contains("Circle"))
   }
 
-  @Test
-  fun `script is removed with its contents`() {
+  test("script is removed with its contents") {
     val out =
       assertNotNull(clean(wrap("""<script>alert(1)</script><rect width="1" height="1"/>""")))
     assertFalse(out.contains("script"))
@@ -53,8 +45,7 @@ class SvgSanitizerTest {
     assertTrue(out.contains("rect"))
   }
 
-  @Test
-  fun `event handlers go before the allowlist is even consulted`() {
+  test("event handlers go before the allowlist is even consulted") {
     val out =
       assertNotNull(clean(wrap("""<rect width="1" height="1" onload="alert(1)" onclick="x()"/>""")))
     assertFalse(out.contains("onload"))
@@ -62,8 +53,7 @@ class SvgSanitizerTest {
     assertTrue(out.contains("width=\"1\""))
   }
 
-  @Test
-  fun `foreignObject is removed WITH its subtree, never unwrapped`() {
+  test("foreignObject is removed WITH its subtree, never unwrapped") {
     // Its children are HTML. Promoting them into the parent — the usual "keep the content" instinct
     // — would keep exactly the payload the removal was for.
     val out =
@@ -75,8 +65,7 @@ class SvgSanitizerTest {
     assertFalse(out.contains("alert"))
   }
 
-  @Test
-  fun `animation elements that rewrite attributes are removed`() {
+  test("animation elements that rewrite attributes are removed") {
     // `<animate attributeName="href">` rewrites a link after load; `<set>` does it with no
     // animation at all. Neither is anything a specimen sheet needs.
     val out =
@@ -94,8 +83,7 @@ class SvgSanitizerTest {
     assertFalse(out.contains("javascript"))
   }
 
-  @Test
-  fun `an href is judged by value, not by name`() {
+  test("an href is judged by value, not by name") {
     // `url(#…)` internal references are how every export clips and gradients, so the name cannot be
     // the check. Off-document targets are the ones that matter.
     val out =
@@ -114,8 +102,7 @@ class SvgSanitizerTest {
     assertFalse(out.contains("example.test"))
   }
 
-  @Test
-  fun `a data URI carrying SVG is refused — the allowlist would stop at the first hop`() {
+  test("a data URI carrying SVG is refused — the allowlist would stop at the first hop") {
     val out =
       assertNotNull(
         clean(
@@ -127,8 +114,7 @@ class SvgSanitizerTest {
     assertFalse(out.contains("svg+xml"))
   }
 
-  @Test
-  fun `a style attribute reaching off-document is dropped, an internal one survives`() {
+  test("a style attribute reaching off-document is dropped, an internal one survives") {
     val out =
       assertNotNull(
         clean(
@@ -144,8 +130,7 @@ class SvgSanitizerTest {
     assertFalse(out.contains("example.test"))
   }
 
-  @Test
-  fun `a DOCTYPE with an external entity does not read a file off this host`() {
+  test("a DOCTYPE with an external entity does not read a file off this host") {
     val bomb =
       """<?xml version="1.0"?>
          <!DOCTYPE svg [<!ENTITY xxe SYSTEM "file:///etc/passwd">]>
@@ -156,40 +141,40 @@ class SvgSanitizerTest {
     if (out != null) assertFalse(out.contains("root:"))
   }
 
-  @Test
-  fun `markup that is not an SVG document is refused`() {
+  test("markup that is not an SVG document is refused") {
     assertNull(clean("<html><body>nope</body></html>"))
     assertNull(clean("not xml at all"))
     assertNull(clean(""))
   }
 
-  @Test
-  fun `an oversized export is refused rather than parsed into a DOM`() {
+  test("an oversized export is refused rather than parsed into a DOM") {
     val huge = "<svg xmlns=\"http://www.w3.org/2000/svg\">" + " ".repeat(SvgSanitizer.MAX_BYTES)
     assertNull(clean(huge))
   }
 
-  @Test
-  fun `a fourteen megabyte maximum-node design page is accepted`() {
+  test("a fourteen megabyte maximum-node design page is accepted") {
     // m3-catalog's 500-node Buttons export is 14,576,730 bytes. The old 12 MiB ceiling silently
     // dropped that page even though the node boundary itself is inclusive.
     val body = " ".repeat(14 * 1024 * 1024)
     assertNotNull(clean(wrap(body)))
   }
 
-  @Test
-  fun `the output has no XML prologue — it is spliced into an HTML document`() {
+  test("the output has no XML prologue — it is spliced into an HTML document") {
     val out =
       assertNotNull(clean("""<?xml version="1.0"?>${wrap("<rect width=\"1\" height=\"1\"/>")}"""))
     assertFalse(out.contains("<?xml"))
     assertEquals("<svg", out.take(4))
   }
 
-  @Test
-  fun `comments and processing instructions are dropped`() {
+  test("comments and processing instructions are dropped") {
     val out =
       assertNotNull(clean(wrap("""<!-- secret --><?php echo 1;?><rect width="1" height="1"/>""")))
     assertFalse(out.contains("secret"))
     assertFalse(out.contains("php"))
   }
 }
+
+private fun clean(svg: String): String? = SvgSanitizer.sanitize(svg)
+
+private fun wrap(body: String): String =
+  """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10">$body</svg>"""

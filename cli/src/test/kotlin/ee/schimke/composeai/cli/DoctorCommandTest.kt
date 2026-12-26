@@ -1,20 +1,18 @@
 package ee.schimke.composeai.cli
 
-import kotlin.test.Test
+import de.infix.testBalloon.framework.core.testSuite
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-class DoctorReportSerializationTest {
-  @Test
-  fun `compose bom preflight matches the compose 1_10 render floor`() {
+val DoctorReportSerializationTest by testSuite {
+  test("compose bom preflight matches the compose 1_10 render floor") {
     assertEquals(true, DoctorCommand.isComposeBomBelowRenderFloor("2025.11.01"))
     assertEquals(false, DoctorCommand.isComposeBomBelowRenderFloor("2025.12.00"))
     assertEquals(false, DoctorCommand.isComposeBomBelowRenderFloor("2026.01.00"))
     assertEquals(null, DoctorCommand.isComposeBomBelowRenderFloor("catalog.version"))
   }
 
-  @Test
-  fun `round-trips a report with all fields populated`() {
+  test("round-trips a report with all fields populated") {
     val report =
       DoctorReport(
         schema = "compose-preview-doctor/v1",
@@ -59,8 +57,7 @@ class DoctorReportSerializationTest {
     assertTrue("\"schema\": \"compose-preview-doctor/v1\"" in text)
   }
 
-  @Test
-  fun `default schema field stays at v1`() {
+  test("default schema field stays at v1") {
     // Bump this test intentionally when rolling to v2 — guards against
     // accidentally breaking the CLI→agent contract.
     val report =
@@ -73,8 +70,7 @@ class DoctorReportSerializationTest {
     assertEquals("compose-preview-doctor/v1", report.schema)
   }
 
-  @Test
-  fun `composePreviewRender task-info serialises round-trip`() {
+  test("composePreviewRender task-info serialises round-trip") {
     // The nested RenderPreviewsTaskInfo model sits behind the
     // project.<module>.render-previews-jvm check — verify it
     // serialises cleanly via the CLI's action type so the JSON

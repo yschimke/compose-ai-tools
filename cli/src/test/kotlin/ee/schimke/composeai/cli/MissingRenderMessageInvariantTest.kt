@@ -1,8 +1,8 @@
 package ee.schimke.composeai.cli
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.previewdriver.GradleTaskDisposition
 import ee.schimke.composeai.previewdriver.GradleTaskOutcome
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
@@ -16,116 +16,8 @@ import kotlin.test.assertTrue
  *
  * Enumerated rather than randomised, so failures reproduce everywhere.
  */
-class MissingRenderMessageInvariantTest {
-
-  /** Sentences that assert something about **this invocation's** renderer behaviour. */
-  private val thisRunClaims =
-    listOf("the build wiring is fine", "did not run in this invocation", "earlier run — ")
-
-  private fun sidecar(exception: String) =
-    RenderErrorSidecar(
-      schema = "compose-preview-error/v1",
-      exception = exception,
-      message = "boom",
-      stackTrace = "$exception: boom\n\tat com.example.App.render(App.kt:1)",
-    )
-
-  private val sidecarSets =
-    mapOf(
-      "none" to emptyList(),
-      "one" to listOf(SidecarFinding("renders/A.png", sidecar("java.lang.IllegalStateException"))),
-      "two" to
-        listOf(
-          SidecarFinding("renders/A_500ms.png", sidecar("java.lang.IllegalStateException")),
-          SidecarFinding("renders/A_1000ms.png", sidecar("java.lang.NullPointerException")),
-        ),
-      // A `@PreviewParameter` row found by scanning: the renderer may never have attempted it this
-      // run, because nothing deletes a fan-out sidecar when its provider value goes away.
-      "scanned" to
-        listOf(
-          SidecarFinding(
-            "renders/A_Alice.png",
-            sidecar("java.lang.IllegalStateException"),
-            OutputDiscovery.SCANNED,
-          ),
-        ),
-      // The mixed shape: one output the manifest names, one row only a scan found.
-      "declared+scanned" to
-        listOf(
-          SidecarFinding("renders/A.png", sidecar("java.lang.IllegalStateException")),
-          SidecarFinding(
-            "renders/A_Alice.png",
-            sidecar("java.lang.NullPointerException"),
-            OutputDiscovery.SCANNED,
-          ),
-        ),
-    )
-
-  private fun owners(module: String) =
-    listOf(
-      ownerTaskFor(module, "COMPOSE", emptyMap()),
-      ownerTaskFor(
-        module,
-        "LOTTIE",
-        mapOf(
-          "$module:composePreviewRenderLottie" to
-            GradleTaskOutcome("$module:composePreviewRenderLottie", GradleTaskDisposition.SUCCESS),
-        ),
-      ),
-      ownerTaskFor(
-        module,
-        "SVG",
-        mapOf(
-          "$module:composePreviewRenderSvg" to
-            GradleTaskOutcome("$module:composePreviewRenderSvg", GradleTaskDisposition.SUCCESS),
-        ),
-      ),
-    )
-
-  private val runEvidence: List<Evidence<GradleTaskDisposition>> =
-    listOf(Evidence.Unobserved) +
-      GradleTaskDisposition.entries.map { Evidence.Observed(it, source = "test") }
-
-  /** Every diagnosis the resolver can produce, as far as the message is concerned. */
-  private fun space(): List<PreviewDiagnosis> = buildList {
-    var n = 0
-    for (module in listOf(":app", ":feature")) {
-      for (owner in owners(module)) {
-        for (run in runEvidence) {
-          for ((label, sidecars) in sidecarSets) {
-            add(
-              PreviewDiagnosis(
-                id = "com.example.PreviewsKt.P${n++}_$label",
-                module = module,
-                coords = "default",
-                className = "com.example.PreviewsKt",
-                owner = owner,
-                ownerRun = run,
-                sidecars = sidecars,
-              ),
-            )
-          }
-        }
-      }
-    }
-  }
-
-  /** Every report the space can produce: each point alone, plus a spread of combinations. */
-  private fun reports(): List<List<PreviewDiagnosis>> {
-    val space = space()
-    val singles = space.map { listOf(it) }
-    // Pairs across a stride so every owner × evidence × sidecar combination meets several others
-    // without running 108² reports.
-    val pairs = space.indices.map { i -> listOf(space[i], space[(i * 7 + 11) % space.size]) }
-    val triples =
-      space.indices.step(3).map { i ->
-        listOf(space[i], space[(i + 37) % space.size], space[(i + 71) % space.size])
-      }
-    return singles + pairs + triples
-  }
-
-  @Test
-  fun `nothing about this run is claimed when nothing about this run was observed`() {
+val MissingRenderMessageInvariantTest by testSuite {
+  test("nothing about this run is claimed when nothing about this run was observed") {
     // The issue's own formulation. A report built entirely from Unobserved evidence may describe
     // the exceptions it found — the sidecars are real files — but may not say when they were
     // written, whether the renderer ran, or that the build wiring is fine.
@@ -137,8 +29,7 @@ class MissingRenderMessageInvariantTest {
     }
   }
 
-  @Test
-  fun `the build-wiring verdict requires an observed run that reached the preview`() {
+  test("the build-wiring verdict requires an observed run that reached the preview") {
     // Stated in primitive evidence, never a derived flag (which would move with the code it
     // checks). "Rendered and threw" needs both an observed renderer run and a manifest-named
     // output; a scanned fan-out row only has the first, since stale fan-out sidecars are never
@@ -164,8 +55,7 @@ class MissingRenderMessageInvariantTest {
     }
   }
 
-  @Test
-  fun `a scanned parameter row is never dated to this run`() {
+  test("a scanned parameter row is never dated to this run") {
     // The #3815 fan-out finding as a property: a sidecar found by scanning is reported — the file
     // is real — but this run may not have attempted that row, so it is marked undated and the
     // caution explaining why is printed exactly when one is reported.
@@ -193,8 +83,7 @@ class MissingRenderMessageInvariantTest {
     }
   }
 
-  @Test
-  fun `a skipped-renderer sentence names only tasks observed to have skipped`() {
+  test("a skipped-renderer sentence names only tasks observed to have skipped") {
     // Rounds #3793 / #3794: the sentence must belong to the task that actually skipped, in the
     // module it skipped in, and may only offer NO-SOURCE for a task that can report it.
     val didNotRun =
@@ -227,8 +116,7 @@ class MissingRenderMessageInvariantTest {
     }
   }
 
-  @Test
-  fun `the testClassesDirs remedy is offered only for the task that has one`() {
+  test("the testClassesDirs remedy is offered only for the task that has one") {
     // Round #3794's finding as a property: the historical NO-SOURCE guidance belongs to the main
     // renderer, and a report with no unexplained main-renderer preview must not print it.
     for (report in reports()) {
@@ -250,8 +138,7 @@ class MissingRenderMessageInvariantTest {
     }
   }
 
-  @Test
-  fun `a module is named only for a group that is entirely in it`() {
+  test("a module is named only for a group that is entirely in it") {
     // Round #3794's second finding: "in :app (N here)" is a claim about scope. Every such phrase
     // must match the entries of exactly one (module, owner) group.
     val scoped = Regex("`([^`]+)` renders [^(]*in (\\S+) \\((\\d+) here\\)")
@@ -272,8 +159,7 @@ class MissingRenderMessageInvariantTest {
     }
   }
 
-  @Test
-  fun `a task the reader is sent to inspect is always module-qualified`() {
+  test("a task the reader is sent to inspect is always module-qualified") {
     // Round #3794 again: task names repeat across modules, so any task the message tells the reader
     // to go and look at must carry its module. (The generic "a common cause is the
     // `composePreviewRender` task…" hypothesis names no specific invocation and is exempt.)
@@ -293,8 +179,7 @@ class MissingRenderMessageInvariantTest {
     }
   }
 
-  @Test
-  fun `every sidecar the report quotes belongs to an entry that has one`() {
+  test("every sidecar the report quotes belongs to an entry that has one") {
     // The resolver decides which sidecars exist; the message may not invent, drop or reattribute
     // them. Each distinct sidecar of each entry appears exactly once.
     for (report in reports()) {
@@ -307,4 +192,110 @@ class MissingRenderMessageInvariantTest {
       )
     }
   }
+}
+
+/** Sentences that assert something about **this invocation's** renderer behaviour. */
+private val thisRunClaims =
+  listOf("the build wiring is fine", "did not run in this invocation", "earlier run — ")
+
+private val sidecarSets =
+  mapOf(
+    "none" to emptyList(),
+    "one" to listOf(SidecarFinding("renders/A.png", sidecar("java.lang.IllegalStateException"))),
+    "two" to
+      listOf(
+        SidecarFinding("renders/A_500ms.png", sidecar("java.lang.IllegalStateException")),
+        SidecarFinding("renders/A_1000ms.png", sidecar("java.lang.NullPointerException")),
+      ),
+    // A `@PreviewParameter` row found by scanning: the renderer may never have attempted it this
+    // run, because nothing deletes a fan-out sidecar when its provider value goes away.
+    "scanned" to
+      listOf(
+        SidecarFinding(
+          "renders/A_Alice.png",
+          sidecar("java.lang.IllegalStateException"),
+          OutputDiscovery.SCANNED,
+        ),
+      ),
+    // The mixed shape: one output the manifest names, one row only a scan found.
+    "declared+scanned" to
+      listOf(
+        SidecarFinding("renders/A.png", sidecar("java.lang.IllegalStateException")),
+        SidecarFinding(
+          "renders/A_Alice.png",
+          sidecar("java.lang.NullPointerException"),
+          OutputDiscovery.SCANNED,
+        ),
+      ),
+  )
+
+private val runEvidence: List<Evidence<GradleTaskDisposition>> =
+  listOf(Evidence.Unobserved) +
+    GradleTaskDisposition.entries.map { Evidence.Observed(it, source = "test") }
+
+private fun sidecar(exception: String) =
+  RenderErrorSidecar(
+    schema = "compose-preview-error/v1",
+    exception = exception,
+    message = "boom",
+    stackTrace = "$exception: boom\n\tat com.example.App.render(App.kt:1)",
+  )
+
+private fun owners(module: String) =
+  listOf(
+    ownerTaskFor(module, "COMPOSE", emptyMap()),
+    ownerTaskFor(
+      module,
+      "LOTTIE",
+      mapOf(
+        "$module:composePreviewRenderLottie" to
+          GradleTaskOutcome("$module:composePreviewRenderLottie", GradleTaskDisposition.SUCCESS),
+      ),
+    ),
+    ownerTaskFor(
+      module,
+      "SVG",
+      mapOf(
+        "$module:composePreviewRenderSvg" to
+          GradleTaskOutcome("$module:composePreviewRenderSvg", GradleTaskDisposition.SUCCESS),
+      ),
+    ),
+  )
+
+/** Every diagnosis the resolver can produce, as far as the message is concerned. */
+private fun space(): List<PreviewDiagnosis> = buildList {
+  var n = 0
+  for (module in listOf(":app", ":feature")) {
+    for (owner in owners(module)) {
+      for (run in runEvidence) {
+        for ((label, sidecars) in sidecarSets) {
+          add(
+            PreviewDiagnosis(
+              id = "com.example.PreviewsKt.P${n++}_$label",
+              module = module,
+              coords = "default",
+              className = "com.example.PreviewsKt",
+              owner = owner,
+              ownerRun = run,
+              sidecars = sidecars,
+            ),
+          )
+        }
+      }
+    }
+  }
+}
+
+/** Every report the space can produce: each point alone, plus a spread of combinations. */
+private fun reports(): List<List<PreviewDiagnosis>> {
+  val space = space()
+  val singles = space.map { listOf(it) }
+  // Pairs across a stride so every owner × evidence × sidecar combination meets several others
+  // without running 108² reports.
+  val pairs = space.indices.map { i -> listOf(space[i], space[(i * 7 + 11) % space.size]) }
+  val triples =
+    space.indices.step(3).map { i ->
+      listOf(space[i], space[(i + 37) % space.size], space[(i + 71) % space.size])
+    }
+  return singles + pairs + triples
 }

@@ -6,7 +6,7 @@ import androidx.compose.material3.Typography
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlin.test.Test
+import de.infix.testBalloon.framework.core.testSuite
 import kotlin.test.assertEquals
 
 /**
@@ -14,10 +14,8 @@ import kotlin.test.assertEquals
  * let an app re-skin the M3 catalog's corners and type scale through the same string-knob surface
  * as colors, with no per-preview change. Pure-logic (no render), like [CatalogColorSchemeTest].
  */
-class CatalogShapesTypographyTest {
-
-  @Test
-  fun `shapes round-trip through the theme_shapes wire form`() {
+val CatalogShapesTypographyTest by testSuite {
+  test("shapes round-trip through the theme_shapes wire form") {
     // Values deliberately unlike the stock M3 set so the assertions bite.
     val blob = serializeCatalogShapes(0.dp, 2.dp, 6.dp, 10.dp, 50.dp)
     val shapes = catalogShapes(blob)
@@ -28,8 +26,7 @@ class CatalogShapesTypographyTest {
     assertEquals(RoundedCornerShape(50.dp), shapes.extraLarge)
   }
 
-  @Test
-  fun `a partial shape set overrides only the tokens supplied, the rest stay stock M3`() {
+  test("a partial shape set overrides only the tokens supplied, the rest stay stock M3") {
     val shapes = catalogShapes("shapes:m=20")
     assertEquals(RoundedCornerShape(20.dp), shapes.medium)
     // Tokens the blob didn't carry keep their stock M3 corner.
@@ -37,15 +34,13 @@ class CatalogShapesTypographyTest {
     assertEquals(Shapes().extraLarge, shapes.extraLarge)
   }
 
-  @Test
-  fun `absent or unparseable shapes fall back to stock M3`() {
+  test("absent or unparseable shapes fall back to stock M3") {
     assertEquals(Shapes().medium, catalogShapes("").medium)
     assertEquals(Shapes().medium, catalogShapes("M3").medium)
     assertEquals(Shapes().medium, catalogShapes("shapes:garbage").medium)
   }
 
-  @Test
-  fun `typography metrics round-trip through the theme_typography wire form`() {
+  test("typography metrics round-trip through the theme_typography wire form") {
     // A branded scale: a bigger, bolder display role and a re-sized body role.
     val base = Typography()
     val custom =
@@ -71,8 +66,7 @@ class CatalogShapesTypographyTest {
     assertEquals(blob, serializeCatalogTypography(applied))
   }
 
-  @Test
-  fun `an absent or non-typo value leaves the base typography unchanged`() {
+  test("an absent or non-typo value leaves the base typography unchanged") {
     val base = catalogTypography(null)
     assertEquals(base, catalogApplyTypography(base, ""))
     assertEquals(base, catalogApplyTypography(base, "Roboto Flex"))
@@ -80,8 +74,7 @@ class CatalogShapesTypographyTest {
     assertEquals(base, catalogApplyTypography(base, "typo:"))
   }
 
-  @Test
-  fun `an out-of-range font weight is ignored rather than thrown`() {
+  test("an out-of-range font weight is ignored rather than thrown") {
     val base = catalogTypography(null)
     // FontWeight requires 1..1000; a query-driven 0 / 2000 must fall back to the base weight, not
     // throw and sink the whole render.

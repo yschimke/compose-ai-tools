@@ -27,7 +27,6 @@ dependencies {
   // Material 3 and the Compose runtime it compiles against are the ones resolved here.
   testImplementation(libs.jetbrains.compose.material3)
   testImplementation(project(":theme-pin-runtime"))
-  testImplementation(libs.junit)
 }
 
 tasks.test {

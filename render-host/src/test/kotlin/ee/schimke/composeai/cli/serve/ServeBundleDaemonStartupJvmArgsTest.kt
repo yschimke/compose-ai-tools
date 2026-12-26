@@ -1,8 +1,8 @@
 package ee.schimke.composeai.cli.serve
 
+import de.infix.testBalloon.framework.core.testSuite
 import java.io.File
 import java.nio.file.Files
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
@@ -13,12 +13,8 @@ import kotlin.test.assertTrue
  * daemon: an auto-created, per-classpath CDS archive on a JDK that has the feature, and remote
  * bytecode verification off, each behind its own opt-out.
  */
-class ServeBundleDaemonStartupJvmArgsTest {
-
-  private fun cdsDir(): File = Files.createTempDirectory("serve-daemon-cds").toFile()
-
-  @Test
-  fun `jdk 19 and later get an auto-created archive keyed by the classpath`() {
+val ServeBundleDaemonStartupJvmArgsTest by testSuite {
+  test("jdk 19 and later get an auto-created archive keyed by the classpath") {
     val dir = cdsDir()
     val args =
       ServeBundleDaemon.androidDaemonStartupJvmArgs(
@@ -50,8 +46,7 @@ class ServeBundleDaemonStartupJvmArgsTest {
     assertEquals("-XX:+UseSerialGC", args.first(), "the collector flag leads, so a later -XX wins")
   }
 
-  @Test
-  fun `a torn archive is unlinked before launch, an intact one is kept`() {
+  test("a torn archive is unlinked before launch, an intact one is kept") {
     val dir = cdsDir()
     val cp = listOf("/x/one.jar")
     val archivePath =
@@ -82,8 +77,7 @@ class ServeBundleDaemonStartupJvmArgsTest {
     assertFalse(ServeBundleDaemon.validateArchive(archive))
   }
 
-  @Test
-  fun `the archive name follows the classpath, in order`() {
+  test("the archive name follows the classpath, in order") {
     val dir = cdsDir()
     fun archiveFor(cp: List<String>) =
       ServeBundleDaemon.androidDaemonStartupJvmArgs(cp, 21, dir, cdsEnabled = true).single {
@@ -95,8 +89,7 @@ class ServeBundleDaemonStartupJvmArgsTest {
     assertNotEquals(a, archiveFor(listOf("/x/one.jar")), "a different catalog gets its own file")
   }
 
-  @Test
-  fun `no archive flags below jdk 19 or when the archive is opted out`() {
+  test("no archive flags below jdk 19 or when the archive is opted out") {
     val dir = cdsDir()
     val cp = listOf("/x/one.jar")
     for (args in
@@ -109,8 +102,7 @@ class ServeBundleDaemonStartupJvmArgsTest {
     }
   }
 
-  @Test
-  fun `restoring verification leaves nothing but the archive flags`() {
+  test("restoring verification leaves nothing but the archive flags") {
     val args =
       ServeBundleDaemon.androidDaemonStartupJvmArgs(
         listOf("/x/one.jar"),
@@ -124,8 +116,7 @@ class ServeBundleDaemonStartupJvmArgsTest {
     assertEquals(7, args.size, args.toString())
   }
 
-  @Test
-  fun `the archive directory is pruned oldest-first, sparing this launch's archives`() {
+  test("the archive directory is pruned oldest-first, sparing this launch's archives") {
     val dir = cdsDir()
     fun put(name: String, bytes: Int, ageMinutes: Long): File =
       File(dir, name).apply {
@@ -149,8 +140,7 @@ class ServeBundleDaemonStartupJvmArgsTest {
     assertEquals(emptyList(), ServeBundleDaemon.pruneArchives(dir, "android-daemon-cccc", 350))
   }
 
-  @Test
-  fun `pruning cannot evict below the budget when only this launch's archives remain`() {
+  test("pruning cannot evict below the budget when only this launch's archives remain") {
     val dir = cdsDir()
     File(dir, "android-daemon-cccc.jsa").writeBytes(ByteArray(500))
     File(dir, "android-daemon-cccc-worker0.jsa").writeBytes(ByteArray(500))
@@ -158,8 +148,7 @@ class ServeBundleDaemonStartupJvmArgsTest {
     assertEquals(2, dir.listFiles()!!.size)
   }
 
-  @Test
-  fun `the serial collector has its own opt-out`() {
+  test("the serial collector has its own opt-out") {
     val off =
       ServeBundleDaemon.androidDaemonStartupJvmArgs(
         listOf("/x/one.jar"),
@@ -182,8 +171,7 @@ class ServeBundleDaemonStartupJvmArgsTest {
     assertEquals(listOf("-XX:+UseSerialGC"), on)
   }
 
-  @Test
-  fun `everything off yields no flags at all`() {
+  test("everything off yields no flags at all") {
     val args =
       ServeBundleDaemon.androidDaemonStartupJvmArgs(
         listOf("/x/one.jar"),
@@ -196,3 +184,5 @@ class ServeBundleDaemonStartupJvmArgsTest {
     assertEquals(emptyList(), args)
   }
 }
+
+private fun cdsDir(): File = Files.createTempDirectory("serve-daemon-cds").toFile()

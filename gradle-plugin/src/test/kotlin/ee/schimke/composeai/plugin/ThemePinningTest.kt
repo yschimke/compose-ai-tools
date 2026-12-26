@@ -1,14 +1,12 @@
 package ee.schimke.composeai.plugin
 
 import com.google.common.truth.Truth.assertThat
+import de.infix.testBalloon.framework.core.testSuite
 import org.gradle.api.Project
 import org.gradle.testfixtures.ProjectBuilder
-import org.junit.Test
 
-class ThemePinningTest {
-
-  @Test
-  fun `the gate compares major and minor Kotlin lines`() {
+val ThemePinningTest by testSuite {
+  test("the gate compares major and minor Kotlin lines") {
     assertThat(ThemePinning.isSupported("2.4.20", "2.4.20")).isTrue()
     assertThat(ThemePinning.isSupported("2.4.0", "2.4.20")).isTrue()
     assertThat(ThemePinning.isSupported("2.4.30-RC", "2.4.20")).isTrue()
@@ -17,8 +15,7 @@ class ThemePinningTest {
     assertThat(ThemePinning.isSupported(null, "2.4.20")).isFalse()
   }
 
-  @Test
-  fun `a KMP module pins only its JVM and Android targets`() {
+  test("a KMP module pins only its JVM and Android targets") {
     val project = project()
     listOf(
         "desktopMainRuntimeOnly",
@@ -37,8 +34,7 @@ class ThemePinningTest {
     assertThat(project.deps("kotlinCompilerPluginClasspathMetadataCommonMain")).isEmpty()
   }
 
-  @Test
-  fun `the pair completes whichever half is created second`() {
+  test("the pair completes whichever half is created second") {
     val pluginFirst = project()
     ThemePinning.wire(pluginFirst, multiplatform = true, RUNTIME, PLUGIN)
     pluginFirst.configurations.create("kotlinCompilerPluginClasspathDesktopMain")
@@ -54,16 +50,14 @@ class ThemePinningTest {
       .containsExactly(PLUGIN)
   }
 
-  @Test
-  fun `a compiler plugin classpath with no runtime bucket is never attached`() {
+  test("a compiler plugin classpath with no runtime bucket is never attached") {
     val project = project()
     ThemePinning.wire(project, multiplatform = true, RUNTIME, PLUGIN)
     project.configurations.create("kotlinCompilerPluginClasspathServerMain")
     assertThat(project.deps("kotlinCompilerPluginClasspathServerMain")).isEmpty()
   }
 
-  @Test
-  fun `a plain JVM or Android module pairs runtimeOnly with every compilation`() {
+  test("a plain JVM or Android module pairs runtimeOnly with every compilation") {
     val project = project()
     listOf("runtimeOnly", "kotlinCompilerPluginClasspathMain", "kotlinCompilerPluginClasspathDebug")
       .forEach { project.configurations.create(it) }
@@ -74,28 +68,25 @@ class ThemePinningTest {
     assertThat(project.deps("kotlinCompilerPluginClasspathDebug")).containsExactly(PLUGIN)
   }
 
-  @Test
-  fun `the compiler plugin's Kotlin is baked into the plugin`() {
+  test("the compiler plugin's Kotlin is baked into the plugin") {
     assertThat(ThemePinning.compilerPluginKotlin).matches("""\d+\.\d+\.\d+.*""")
   }
 
-  @Test
-  fun `the pair's own published versions are baked into the plugin`() {
+  test("the pair's own published versions are baked into the plugin") {
     // Outside a release both equal this build's version; on a release that skips the pair they are
     // the versions it last published at, never the plugin's.
     assertThat(ThemePinning.runtimeVersion).matches("""\d+\.\d+\.\d+.*""")
     assertThat(ThemePinning.compilerPluginVersion).matches("""\d+\.\d+\.\d+.*""")
   }
-
-  private fun project(): Project = ProjectBuilder.builder().build()
-
-  private fun Project.deps(configuration: String): List<String> =
-    configurations.getByName(configuration).dependencies.map {
-      "${it.group}:${it.name}:${it.version}"
-    }
-
-  private companion object {
-    const val RUNTIME = "ee.schimke.composeai:theme-pin-runtime:1.0"
-    const val PLUGIN = "ee.schimke.composeai:theme-pin-compiler-plugin:1.0"
-  }
 }
+
+private const val RUNTIME = "ee.schimke.composeai:theme-pin-runtime:1.0"
+
+private const val PLUGIN = "ee.schimke.composeai:theme-pin-compiler-plugin:1.0"
+
+private fun project(): Project = ProjectBuilder.builder().build()
+
+private fun Project.deps(configuration: String): List<String> =
+  configurations.getByName(configuration).dependencies.map {
+    "${it.group}:${it.name}:${it.version}"
+  }

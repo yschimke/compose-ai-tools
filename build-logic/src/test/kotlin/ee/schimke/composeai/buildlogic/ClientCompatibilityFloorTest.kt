@@ -1,17 +1,36 @@
 package ee.schimke.composeai.buildlogic
 
+import de.infix.testBalloon.framework.core.testSuite
+import ee.schimke.composeai.testsupport.TempFolder
 import java.io.File
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
-import org.junit.jupiter.api.io.TempDir
 
-class ClientCompatibilityFloorTest {
+val ClientCompatibilityFloorTest by testSuite {
+testFixture {
+object {
+  val tmp = TempFolder()
 
-  @Test
-  fun `flags versions above ceiling and lockstep drift`() {
+  fun classHeader(major: Int): ByteArray =
+    byteArrayOf(
+      0xCA.toByte(),
+      0xFE.toByte(),
+      0xBA.toByte(),
+      0xBE.toByte(),
+      0x00,
+      0x00,
+      ((major shr 8) and 0xFF).toByte(),
+      (major and 0xFF).toByte(),
+    )
+}
+}
+.closeWith {
+tmp.close()
+}
+.asContextForEach {
+test("flags versions above ceiling and lockstep drift") {
     val ceilings =
       listOf(
         ClientCompatibilityFloor.Ceiling("androidx.compose.ui:ui", 1, 9, "compose-bom-compat"),
@@ -43,8 +62,8 @@ class ClientCompatibilityFloorTest {
     assertTrue(lockstepOffenders.single().contains("org.slf4j:slf4j-nop:2.0.18 != org.slf4j:slf4j-api:2.0.17"))
   }
 
-  @Test
-  fun `flags class files above Java 17 while ignoring multi-release entries`(@TempDir tempDir: File) {
+test("flags class files above Java 17 while ignoring multi-release entries") {
+val tempDir = tmp.root
     val jar = File(tempDir, "sample.jar")
     ZipOutputStream(jar.outputStream()).use { zos ->
       zos.putNextEntry(ZipEntry("com/example/Java17.class"))
@@ -63,16 +82,5 @@ class ClientCompatibilityFloorTest {
     val offenders = ClientCompatibilityFloor.findBytecodeOffenders(listOf(jar), maxClassMajor = 61)
     assertEquals(listOf("sample.jar!com/example/Java25.class (major 69)"), offenders)
   }
-
-  private fun classHeader(major: Int): ByteArray =
-    byteArrayOf(
-      0xCA.toByte(),
-      0xFE.toByte(),
-      0xBA.toByte(),
-      0xBE.toByte(),
-      0x00,
-      0x00,
-      ((major shr 8) and 0xFF).toByte(),
-      (major and 0xFF).toByte(),
-    )
+}
 }

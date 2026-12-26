@@ -1,36 +1,18 @@
 package ee.schimke.composeai.plugin
 
 import com.google.common.truth.Truth.assertThat
+import de.infix.testBalloon.framework.core.testSuite
 import java.io.File
 import java.nio.file.Files
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import org.junit.Test
 
 /**
  * The catalog guidelines file: found only beside the chosen policy, and checked before publishing.
  */
-class UiBuilderGuidelinesFileTest {
-  private fun dir(): File =
-    Files.createTempDirectory("ui-builder-guidelines").toFile().also { it.deleteOnExit() }
-
-  private val valid =
-    """
-    {
-      "schema": "compose-ui-builder/catalog-guidelines/v1",
-      "catalog": "remote-widgets", "platform": "launcher", "version": 1,
-      "frames": [{"kind": "sized", "label": "2x1", "widthDp": 130, "heightDp": 102}],
-      "rules": [
-        {"id": "launcher.purpose.single-use-case", "kind": "structure", "severity": "warning",
-         "guidance": "Focus on one task.", "check": "Does it do one thing?",
-         "source": "https://developer.android.com/design/ui/mobile/guides/widgets"}
-      ]
-    }
-    """
-
-  @Test
-  fun `it is found beside the policy, and only there`() {
+val UiBuilderGuidelinesFileTest by testSuite {
+  test("it is found beside the policy, and only there") {
     val module = dir()
     val policy = File(module, "ui-builder.policy.json").apply { writeText("{}") }
     assertThat(UiBuilderGuidelinesFile.besidePolicy(policy)).isNull()
@@ -44,13 +26,11 @@ class UiBuilderGuidelinesFileTest {
     assertThat(UiBuilderGuidelinesFile.besidePolicy(nestedPolicy)).isNull()
   }
 
-  @Test
-  fun `a well-formed file for this catalog has no problems`() {
+  test("a well-formed file for this catalog has no problems") {
     assertThat(UiBuilderGuidelinesFile.problems(valid, "remote-widgets")).isEmpty()
   }
 
-  @Test
-  fun `a malformed file names everything wrong with it`() {
+  test("a malformed file names everything wrong with it") {
     val problems =
       UiBuilderGuidelinesFile.problems(
         """
@@ -72,48 +52,13 @@ class UiBuilderGuidelinesFileTest {
     assertThat(UiBuilderGuidelinesFile.problems("[]", "x")).containsExactly("is not a JSON object")
   }
 
-  private val pack =
-    """
-    {"schema": "compose-ui-builder/catalog-guidelines/v1", "catalog": "general",
-     "platform": "any", "version": 1,
-     "frames": [{"kind": "sized", "label": "2x1", "widthDp": 130, "heightDp": 102},
-                {"kind": "device"}],
-     "rules": [
-       {"id": "general.all", "kind": "structure", "severity": "info", "guidance": "g",
-        "check": "all?", "source": "https://developer.android.com/a"},
-       {"id": "general.wear", "platforms": ["wear"], "kind": "structure", "severity": "info",
-        "guidance": "g", "check": "wear?", "source": "https://developer.android.com/b"},
-       {"id": "general.launcher", "platforms": ["launcher"], "kind": "structure",
-        "severity": "info", "guidance": "g", "check": "launcher?",
-        "source": "https://developer.android.com/c"},
-       {"id": "general.skip", "kind": "structure", "severity": "info", "guidance": "g",
-        "check": "skip?", "source": "https://developer.android.com/d"},
-       {"id": "launcher.purpose.single-use-case", "kind": "structure", "severity": "info",
-        "guidance": "pack", "check": "pack?", "source": "https://developer.android.com/e"}
-     ]}
-    """
-      .toByteArray()
-
-  private val packUrl = "https://raw.githubusercontent.com/o/r/v1/compose-ui.guidelines.json"
-
-  private fun sha256(bytes: ByteArray): String =
-    java.security.MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") {
-      "%02x".format(it)
-    }
-
-  private fun including(sha: String = sha256(pack), extra: String = "") =
-    valid.trimEnd().removeSuffix("}") +
-      """, "includes": [{"url": "$packUrl", "sha256": "$sha"$extra}]}"""
-
-  @Test
-  fun `a file with no includes is published byte for byte`() {
+  test("a file with no includes is published byte for byte") {
     val flat = UiBuilderGuidelinesFile.flatten(valid) { error("nothing to fetch") }
     assertThat(flat.text).isEqualTo(valid)
     assertThat(flat.problem).isNull()
   }
 
-  @Test
-  fun `includes are merged in and removed, so the published file is flat`() {
+  test("includes are merged in and removed, so the published file is flat") {
     val text = including(extra = ""","exclude": ["general.skip"]""")
     assertThat(UiBuilderGuidelinesFile.problems(text, "remote-widgets")).isEmpty()
     val flat =
@@ -148,16 +93,14 @@ class UiBuilderGuidelinesFileTest {
     assertThat(UiBuilderGuidelinesFile.problems(flat.text, "remote-widgets")).isEmpty()
   }
 
-  @Test
-  fun `a pack that does not match its pin is published as written, with the reason`() {
+  test("a pack that does not match its pin is published as written, with the reason") {
     val text = including(sha = "0".repeat(64))
     val flat = UiBuilderGuidelinesFile.flatten(text) { pack }
     assertThat(flat.text).isEqualTo(text)
     assertThat(flat.problem).contains("does not match its pin")
   }
 
-  @Test
-  fun `an include must be an https URL with a sha256`() {
+  test("an include must be an https URL with a sha256") {
     val problems =
       UiBuilderGuidelinesFile.problems(
         valid.trimEnd().removeSuffix("}") +
@@ -171,8 +114,7 @@ class UiBuilderGuidelinesFileTest {
       )
   }
 
-  @Test
-  fun `more includes than a reader takes are not flattened`() {
+  test("more includes than a reader takes are not flattened") {
     val many =
       (1..UiBuilderGuidelinesFile.MAX_INCLUDES + 1).joinToString(",") {
         """{"url": "$packUrl?$it", "sha256": "${sha256(pack)}"}"""
@@ -183,8 +125,7 @@ class UiBuilderGuidelinesFileTest {
     assertThat(flat.problem).contains("more than")
   }
 
-  @Test
-  fun `a pack with a malformed rule is not merged in`() {
+  test("a pack with a malformed rule is not merged in") {
     val bad =
       String(pack).replace("\"check\": \"all?\"", "\"check\": \"a statement\"").toByteArray()
     val text = including(sha = sha256(bad))
@@ -193,8 +134,7 @@ class UiBuilderGuidelinesFileTest {
     assertThat(flat.problem).contains("is not a question")
   }
 
-  @Test
-  fun `a verified pack is reused by URL and pin, and a new pin fetches again`() {
+  test("a verified pack is reused by URL and pin, and a new pin fetches again") {
     var fetches = 0
     val counting: (String) -> ByteArray = {
       fetches++
@@ -212,3 +152,53 @@ class UiBuilderGuidelinesFileTest {
     assertThat(fetches).isEqualTo(2)
   }
 }
+
+private val valid =
+  """
+    {
+      "schema": "compose-ui-builder/catalog-guidelines/v1",
+      "catalog": "remote-widgets", "platform": "launcher", "version": 1,
+      "frames": [{"kind": "sized", "label": "2x1", "widthDp": 130, "heightDp": 102}],
+      "rules": [
+        {"id": "launcher.purpose.single-use-case", "kind": "structure", "severity": "warning",
+         "guidance": "Focus on one task.", "check": "Does it do one thing?",
+         "source": "https://developer.android.com/design/ui/mobile/guides/widgets"}
+      ]
+    }
+    """
+
+private val pack =
+  """
+    {"schema": "compose-ui-builder/catalog-guidelines/v1", "catalog": "general",
+     "platform": "any", "version": 1,
+     "frames": [{"kind": "sized", "label": "2x1", "widthDp": 130, "heightDp": 102},
+                {"kind": "device"}],
+     "rules": [
+       {"id": "general.all", "kind": "structure", "severity": "info", "guidance": "g",
+        "check": "all?", "source": "https://developer.android.com/a"},
+       {"id": "general.wear", "platforms": ["wear"], "kind": "structure", "severity": "info",
+        "guidance": "g", "check": "wear?", "source": "https://developer.android.com/b"},
+       {"id": "general.launcher", "platforms": ["launcher"], "kind": "structure",
+        "severity": "info", "guidance": "g", "check": "launcher?",
+        "source": "https://developer.android.com/c"},
+       {"id": "general.skip", "kind": "structure", "severity": "info", "guidance": "g",
+        "check": "skip?", "source": "https://developer.android.com/d"},
+       {"id": "launcher.purpose.single-use-case", "kind": "structure", "severity": "info",
+        "guidance": "pack", "check": "pack?", "source": "https://developer.android.com/e"}
+     ]}
+    """
+    .toByteArray()
+
+private val packUrl = "https://raw.githubusercontent.com/o/r/v1/compose-ui.guidelines.json"
+
+private fun dir(): File =
+  Files.createTempDirectory("ui-builder-guidelines").toFile().also { it.deleteOnExit() }
+
+private fun sha256(bytes: ByteArray): String =
+  java.security.MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") {
+    "%02x".format(it)
+  }
+
+private fun including(sha: String = sha256(pack), extra: String = "") =
+  valid.trimEnd().removeSuffix("}") +
+    """, "includes": [{"url": "$packUrl", "sha256": "$sha"$extra}]}"""

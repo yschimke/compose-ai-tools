@@ -1,5 +1,6 @@
 package ee.schimke.composeai.cli
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.guidelines.CatalogGuidelinesLoader
 import ee.schimke.composeai.guidelines.GuidelineAnnotator
 import ee.schimke.composeai.guidelines.GuidelineEngine
@@ -21,7 +22,6 @@ import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
 import java.nio.file.Files
 import javax.imageio.ImageIO
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -30,9 +30,8 @@ import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
-class GuidelinesEvidenceTest {
-  @Test
-  fun `a preview's source runs from its fun line to the end of its body`() {
+val GuidelinesEvidenceTest by testSuite {
+  test("a preview's source runs from its fun line to the end of its body") {
     val lines =
       """
       @Composable
@@ -55,8 +54,7 @@ class GuidelinesEvidenceTest {
     assertTrue("fun Next" !in source, source)
   }
 
-  @Test
-  fun `a preview's source includes the wrapper it calls from another file in its module`() {
+  test("a preview's source includes the wrapper it calls from another file in its module") {
     val module = Files.createTempDirectory("guidelines-wrapper").toFile()
     val pkg = module.resolve("src/main/kotlin/demo").apply { mkdirs() }
     val preview =
@@ -99,14 +97,12 @@ class GuidelinesEvidenceTest {
     assertNull(SourceIndex.forSourceFile(preview, within = elsewhere))
   }
 
-  @Test
-  fun `an expression body ends where its brackets close`() {
+  test("an expression body ends where its brackets close") {
     val lines = listOf("fun Chip() = Chip(", "  label = \"A\",", ")", "", "fun Other() {}")
     assertEquals("fun Chip() = Chip(\n  label = \"A\",\n)", PreviewSourceReader.extract(lines, 0))
   }
 
-  @Test
-  fun `handoff reads renders, source and nodes from the CI files, and findings cite the nodes`() {
+  test("handoff reads renders, source and nodes from the CI files, and findings cite the nodes") {
     val dir = Files.createTempDirectory("guidelines-handoff").toFile()
     val module = dir.resolve("catalog").apply { mkdirs() }
     module.resolve("src/main/kotlin/Stop.kt").apply {
@@ -202,8 +198,7 @@ class GuidelinesEvidenceTest {
     )
   }
 
-  @Test
-  fun `the handoff a11y summary names scrolling containers and the checks that reported`() {
+  test("the handoff a11y summary names scrolling containers and the checks that reported") {
     val dir = Files.createTempDirectory("guidelines-handoff-summary").toFile()
     dir.resolve("A.png").writeBytes(png())
     dir.resolve("B.png").writeBytes(png())
@@ -241,8 +236,7 @@ class GuidelinesEvidenceTest {
     )
   }
 
-  @Test
-  fun `a live host fetches accessibility data once, for the previews a round asks about`() {
+  test("a live host fetches accessibility data once, for the previews a round asks about") {
     val calls = mutableListOf<List<String>>()
     val host =
       CliEvidenceHost(
@@ -284,8 +278,9 @@ class GuidelinesEvidenceTest {
     assertEquals(setOf("A", "B"), host.knownNodes().keys)
   }
 
-  @Test
-  fun `a fetch's own entries are dropped first, so a failed fetch cannot serve an older render's`() {
+  test(
+    "a fetch's own entries are dropped first, so a failed fetch cannot serve an older render's",
+  ) {
     val report =
       Files.createTempFile("accessibility", ".json").toFile().apply {
         writeText(
@@ -298,8 +293,7 @@ class GuidelinesEvidenceTest {
     assertTrue(!text.contains("\"A\"") && text.contains("\"B\"") && text.contains("partial"), text)
   }
 
-  @Test
-  fun `whether a11y evidence is available is part of a render's identity`() {
+  test("whether a11y evidence is available is part of a render's identity") {
     val dir = Files.createTempDirectory("guidelines-identity").toFile()
     dir.resolve("A.png").writeBytes(png())
     val without = HandoffInputs.read(null, dir, null, null, null).subjects.single().renderHash
@@ -314,8 +308,7 @@ class GuidelinesEvidenceTest {
     assertTrue(with != without && with == without + "+a11y", "$without -> $with")
   }
 
-  @Test
-  fun `a live host stops offering accessibility data once a fetch produces none`() {
+  test("a live host stops offering accessibility data once a fetch produces none") {
     val host =
       CliEvidenceHost(
         projectDir = Files.createTempDirectory("guidelines-live-none").toFile(),
@@ -335,8 +328,7 @@ class GuidelinesEvidenceTest {
     assertTrue(host.a11yMissing("A") && host.a11yMissing("B"))
   }
 
-  @Test
-  fun `handoff offers the staged long screenshot and the ATF results as evidence`() {
+  test("handoff offers the staged long screenshot and the ATF results as evidence") {
     val dir = Files.createTempDirectory("guidelines-handoff-long").toFile()
     val renders = dir.resolve("renders").apply { mkdirs() }
     renders.resolve("List-1.png").writeBytes(png())
@@ -399,8 +391,7 @@ class GuidelinesEvidenceTest {
     assertEquals("4,4,28,28", check.bounds)
   }
 
-  @Test
-  fun `a gradle run files a render under the identity a handoff run gives the staged copy`() {
+  test("a gradle run files a render under the identity a handoff run gives the staged copy") {
     // The catalog publish (Gradle mode) saves results a PR's check (handoff mode) reads, so the
     // same render, long screenshot included, must hash the same in both.
     val module = Files.createTempDirectory("guidelines-identity").toFile()
@@ -464,21 +455,14 @@ class GuidelinesEvidenceTest {
     assertEquals(handoff["x.Plain"], gradle(plain, buildDir.resolve("renders/Plain-2.png")))
   }
 
-  private fun sha256(bytes: ByteArray): String =
-    java.security.MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") {
-      "%02x".format(it)
-    }
-
-  @Test
-  fun `a handoff with no extra captures offers no evidence, as before`() {
+  test("a handoff with no extra captures offers no evidence, as before") {
     val dir = Files.createTempDirectory("guidelines-handoff-plain").toFile()
     dir.resolve("A.png").writeBytes(png())
     val inputs = HandoffInputs.read(null, dir, null, null, null)
     assertEquals(emptyList<String>(), inputs.host.available)
   }
 
-  @Test
-  fun `a capture scrolled to its end says so, so scrolled-away content is not judged missing`() {
+  test("a capture scrolled to its end says so, so scrolled-away content is not judged missing") {
     val end = HandoffInputs.describeCapture(192, 192, "END")!!
     assertTrue("END" in end && "out of view" in end, end)
     assertEquals(
@@ -488,8 +472,7 @@ class GuidelinesEvidenceTest {
     assertNull(HandoffInputs.describeCapture(0, 0, null))
   }
 
-  @Test
-  fun `a long capture stopped at its scroll limit says its bottom edge may be mid-scroll`() {
+  test("a long capture stopped at its scroll limit says its bottom edge may be mid-scroll") {
     val whole = HandoffInputs.describeCapture(192, 192, "LONG")!!
     assertTrue("whole scrolling content" in whole && "SCROLL LIMIT" !in whole, whole)
     // Uncapped, or capped but the renderer recorded reaching the content's end: the whole thing.
@@ -518,8 +501,7 @@ class GuidelinesEvidenceTest {
     )
   }
 
-  @Test
-  fun `handoff carries a long capture's scroll limit to the picture it describes`() {
+  test("handoff carries a long capture's scroll limit to the picture it describes") {
     val dir = Files.createTempDirectory("guidelines-handoff-capped").toFile()
     val renders = dir.resolve("renders").apply { mkdirs() }
     renders.resolve("List-1.png").writeBytes(png())
@@ -553,8 +535,7 @@ class GuidelinesEvidenceTest {
     assertTrue(wide.description!!.contains("is mid-scroll"), wide.description)
   }
 
-  @Test
-  fun `a handoff path leaving the staged tree is refused`() {
+  test("a handoff path leaving the staged tree is refused") {
     val root = Files.createTempDirectory("guidelines-within").toFile()
     root.resolve("src").mkdirs()
     kotlin.test.assertNotNull(HandoffInputs.within(root, "src/A.kt"))
@@ -563,8 +544,7 @@ class GuidelinesEvidenceTest {
     assertNull(HandoffInputs.within(root, "/etc/passwd"))
   }
 
-  @Test
-  fun `a flat id list narrows the PNGs in a renders directory`() {
+  test("a flat id list narrows the PNGs in a renders directory") {
     val dir = Files.createTempDirectory("guidelines-flat").toFile()
     dir.resolve("A.png").writeBytes(png())
     dir.resolve("B.png").writeBytes(png())
@@ -577,8 +557,7 @@ class GuidelinesEvidenceTest {
     assertNull(inputs.subjects.single().source)
   }
 
-  @Test
-  fun `a render need becomes a render cell, and one asking nothing a cell changes does not`() {
+  test("a render need becomes a render cell, and one asking nothing a cell changes does not") {
     val dark =
       GuidelineEvidenceNeedV1.Builder(GuidelineEvidenceNeedV1.KIND_RENDER)
         .apply {
@@ -596,71 +575,7 @@ class GuidelinesEvidenceTest {
     assertNull(CliEvidenceHost.cellFor(nothing))
   }
 
-  private fun guidelines() =
-    CatalogGuidelinesLoader.parse(
-        """
-        {"schema": "compose-ui-builder/catalog-guidelines/v1", "catalog": "wear-m3",
-         "platform": "wear", "version": 6, "rules": [
-          {"id": "touch", "kind": "structure", "severity": "warning", "guidance": "48dp",
-           "check": "Is every tap target at least 48dp?",
-           "source": "https://developer.android.com/x", "surfaces": ["screen"]}
-        ]}
-        """,
-      )
-      .guidelines!!
-
-  private fun png(size: Int = 8): ByteArray =
-    ByteArrayOutputStream()
-      .also { ImageIO.write(BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB), "png", it) }
-      .toByteArray()
-
-  private fun pixels(png: ByteArray): IntArray {
-    val image = ImageIO.read(java.io.ByteArrayInputStream(png))
-    return image.getRGB(0, 0, image.width, image.height, null, 0, image.width)
-  }
-
-  /** A reply judging rule `touch` of `s1`, asking for [needs] when it is non-null. */
-  private fun reply(verdict: String, nodeIds: String, needs: String?): String =
-    """{"verdicts":[{"subjectId":"s1","ruleId":"touch","verdict":"$verdict","confidence":0.9,""" +
-      """"nodeIds":[$nodeIds],"reason":"The icon button is fixed at 36dp.","needs":[""" +
-      (needs?.let {
-        """{"kind":"$it","theme":null,"fontScale":null,"device":null,"reason":"tap targets"}"""
-      } ?: "") +
-      """],"regions":[]}]}"""
-
-  private class FakeModel(vararg replies: String) : GuidelineModel {
-    val requests = mutableListOf<GuidelineRequestV1>()
-    private val replies = ArrayDeque(replies.toList())
-
-    override fun complete(request: GuidelineRequestV1, model: String): ModelResponse {
-      requests += request
-      val content =
-        replies.removeFirstOrNull()
-          ?: ("""{"verdicts":[{"subjectId":"s1","ruleId":"touch","verdict":"fail","confidence":0.9,""" +
-            """"nodeIds":["stop"],"reason":"The icon button is fixed at 36dp.","needs":[],""" +
-            """"regions":[]}],"others":[""" +
-            request.subjects.indices.joinToString(",") {
-              """{"subjectId":"s${it + 1}","verdict":"pass","confidence":0.9}"""
-            } +
-            "]}")
-      val body = buildJsonObject {
-        put("id", "gen-1")
-        put("model", "deepseek/deepseek-v4.1-flash")
-        put(
-          "choices",
-          buildJsonArray {
-            add(buildJsonObject { put("message", buildJsonObject { put("content", content) }) })
-          },
-        )
-      }
-      return ModelResponse(200, body.toString())
-    }
-
-    override fun decide(body: JsonObject): ModelResponse = ModelResponse(500, "{}")
-  }
-
-  @Test
-  fun `a run answered from the cache still writes every result to guidelines json`() {
+  test("a run answered from the cache still writes every result to guidelines json") {
     val buildDir = Files.createTempDirectory("guidelines-report").toFile()
     val subjects =
       listOf("a", "b").map { id ->
@@ -702,8 +617,7 @@ class GuidelinesEvidenceTest {
     buildDir.deleteRecursively()
   }
 
-  @Test
-  fun `a widget preview in the manifest is judged as a widget of its profile`() {
+  test("a widget preview in the manifest is judged as a widget of its profile") {
     // remote-m3-catalog#72's sticker: a fixed widthDp/heightDp and no device, so before discovery
     // recorded `widget` it was judged a component and asked none of the catalog's widget rules.
     val dir = Files.createTempDirectory("guidelines-handoff-widget").toFile()
@@ -749,8 +663,7 @@ class GuidelinesEvidenceTest {
     )
   }
 
-  @Test
-  fun `guidelines json says when nothing was judged`() {
+  test("guidelines json says when nothing was judged") {
     val buildDir = Files.createTempDirectory("guidelines-unjudged").toFile()
     val subjects =
       listOf(
@@ -782,8 +695,7 @@ class GuidelinesEvidenceTest {
     buildDir.deleteRecursively()
   }
 
-  @Test
-  fun `an incomplete check exits 2 even with findings, so CI never reads it as clean`() {
+  test("an incomplete check exits 2 even with findings, so CI never reads it as clean") {
     assertEquals(2, guidelinesExitCode(incomplete = true, failed = false, buildOk = true))
     assertEquals(2, guidelinesExitCode(incomplete = true, failed = true, buildOk = true))
     assertEquals(1, guidelinesExitCode(incomplete = false, failed = true, buildOk = true))
@@ -791,3 +703,71 @@ class GuidelinesEvidenceTest {
     assertEquals(2, guidelinesExitCode(incomplete = false, failed = false, buildOk = false))
   }
 }
+
+private class FakeModel(vararg replies: String) : GuidelineModel {
+  val requests = mutableListOf<GuidelineRequestV1>()
+  private val replies = ArrayDeque(replies.toList())
+
+  override fun complete(request: GuidelineRequestV1, model: String): ModelResponse {
+    requests += request
+    val content =
+      replies.removeFirstOrNull()
+        ?: ("""{"verdicts":[{"subjectId":"s1","ruleId":"touch","verdict":"fail","confidence":0.9,""" +
+          """"nodeIds":["stop"],"reason":"The icon button is fixed at 36dp.","needs":[],""" +
+          """"regions":[]}],"others":[""" +
+          request.subjects.indices.joinToString(",") {
+            """{"subjectId":"s${it + 1}","verdict":"pass","confidence":0.9}"""
+          } +
+          "]}")
+    val body = buildJsonObject {
+      put("id", "gen-1")
+      put("model", "deepseek/deepseek-v4.1-flash")
+      put(
+        "choices",
+        buildJsonArray {
+          add(buildJsonObject { put("message", buildJsonObject { put("content", content) }) })
+        },
+      )
+    }
+    return ModelResponse(200, body.toString())
+  }
+
+  override fun decide(body: JsonObject): ModelResponse = ModelResponse(500, "{}")
+}
+
+private fun sha256(bytes: ByteArray): String =
+  java.security.MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") {
+    "%02x".format(it)
+  }
+
+private fun guidelines() =
+  CatalogGuidelinesLoader.parse(
+      """
+        {"schema": "compose-ui-builder/catalog-guidelines/v1", "catalog": "wear-m3",
+         "platform": "wear", "version": 6, "rules": [
+          {"id": "touch", "kind": "structure", "severity": "warning", "guidance": "48dp",
+           "check": "Is every tap target at least 48dp?",
+           "source": "https://developer.android.com/x", "surfaces": ["screen"]}
+        ]}
+        """,
+    )
+    .guidelines!!
+
+private fun png(size: Int = 8): ByteArray =
+  ByteArrayOutputStream()
+    .also { ImageIO.write(BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB), "png", it) }
+    .toByteArray()
+
+private fun pixels(png: ByteArray): IntArray {
+  val image = ImageIO.read(java.io.ByteArrayInputStream(png))
+  return image.getRGB(0, 0, image.width, image.height, null, 0, image.width)
+}
+
+/** A reply judging rule `touch` of `s1`, asking for [needs] when it is non-null. */
+private fun reply(verdict: String, nodeIds: String, needs: String?): String =
+  """{"verdicts":[{"subjectId":"s1","ruleId":"touch","verdict":"$verdict","confidence":0.9,""" +
+    """"nodeIds":[$nodeIds],"reason":"The icon button is fixed at 36dp.","needs":[""" +
+    (needs?.let {
+      """{"kind":"$it","theme":null,"fontScale":null,"device":null,"reason":"tap targets"}"""
+    } ?: "") +
+    """],"regions":[]}]}"""

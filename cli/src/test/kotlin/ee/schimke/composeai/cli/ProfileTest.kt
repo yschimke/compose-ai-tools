@@ -1,6 +1,6 @@
 package ee.schimke.composeai.cli
 
-import kotlin.test.Test
+import de.infix.testBalloon.framework.core.testSuite
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlinx.serialization.json.Json
@@ -11,14 +11,10 @@ import kotlinx.serialization.json.Json
  * `compose-preview a11y` in `AccessibilityFunctionalTest`; here we just lock the wire shape and the
  * argv translation so a profile is provably equivalent to "the flags a user would have typed."
  */
-class ProfileTest {
-
-  private val json = Json { ignoreUnknownKeys = true }
+val ProfileTest by testSuite {
 
   // ---------- parsing ----------
-
-  @Test
-  fun `minimal profile uses defaults for filter and failOn`() {
+  test("minimal profile uses defaults for filter and failOn") {
     val profile =
       json.decodeFromString(
         Profile.serializer(),
@@ -35,8 +31,7 @@ class ProfileTest {
     assertEquals(null, profile.report)
   }
 
-  @Test
-  fun `profile parses filter and failOn`() {
+  test("profile parses filter and failOn") {
     val profile =
       json.decodeFromString(
         Profile.serializer(),
@@ -62,32 +57,26 @@ class ProfileTest {
     assertEquals("a11y", profile.report)
   }
 
-  @Test
-  fun `schema defaults to v1 when omitted`() {
+  test("schema defaults to v1 when omitted") {
     val profile = json.decodeFromString(Profile.serializer(), """{"extensions": ["a11y"]}""")
     assertEquals(PROFILE_SCHEMA_V1, profile.schema)
   }
 
   // ---------- resolveReportExtension ----------
-
-  @Test
-  fun `resolveReportExtension prefers explicit report field`() {
+  test("resolveReportExtension prefers explicit report field") {
     val profile = Profile(extensions = listOf("a11y"), report = "a11y")
     val cmd = ProfileCommand(emptyList())
     assertEquals("a11y", cmd.resolveReportExtension(profile))
   }
 
-  @Test
-  fun `resolveReportExtension falls back to first extension`() {
+  test("resolveReportExtension falls back to first extension") {
     val profile = Profile(extensions = listOf("a11y"))
     val cmd = ProfileCommand(emptyList())
     assertEquals("a11y", cmd.resolveReportExtension(profile))
   }
 
   // ---------- synthesiseArgs ----------
-
-  @Test
-  fun `synthesiseArgs omits the report extension from --with-extension`() {
+  test("synthesiseArgs omits the report extension from --with-extension") {
     // The report extension is added implicitly by ReportCommand.implicitExtensions(); emitting it
     // here too would still work (extensionGradleArgs deduplicates) but bloats the synthesised
     // argv that diagnostics print. Keep the argv clean.
@@ -97,8 +86,7 @@ class ProfileTest {
     assertEquals(listOf("--with-extension", "theme"), argv)
   }
 
-  @Test
-  fun `synthesiseArgs translates filter axes into the existing global flags`() {
+  test("synthesiseArgs translates filter axes into the existing global flags") {
     val profile =
       Profile(
         extensions = listOf("a11y"),
@@ -130,8 +118,7 @@ class ProfileTest {
     )
   }
 
-  @Test
-  fun `synthesiseArgs only emits --fail-on for the chosen report extension`() {
+  test("synthesiseArgs only emits --fail-on for the chosen report extension") {
     // Profile may declare per-extension thresholds, but today's CLI only honours one (the chosen
     // renderer's). Other entries are dropped on the floor — multi-extension fail-on is on the
     // v2 roadmap, tracked alongside the scripting follow-up.
@@ -150,8 +137,7 @@ class ProfileTest {
     assertEquals(1, argv.count { it == "--fail-on" })
   }
 
-  @Test
-  fun `synthesiseArgs preserves trailing user flags after profile fields`() {
+  test("synthesiseArgs preserves trailing user flags after profile fields") {
     // Last-write-wins is the CLI's general rule; profiles preserve it so `compose-preview profile
     // foo.json --json` overrides the profile's silence and `compose-preview profile foo.json
     // --module :other` re-targets the run without editing the file.
@@ -168,11 +154,12 @@ class ProfileTest {
     assertEquals(listOf("--module", ":samples:android", "--json", "--module", ":other"), argv)
   }
 
-  @Test
-  fun `synthesiseArgs emits no extension flags when only the report extension is listed`() {
+  test("synthesiseArgs emits no extension flags when only the report extension is listed") {
     val profile = Profile(extensions = listOf("a11y"))
     val cmd = ProfileCommand(emptyList())
     val argv = cmd.synthesiseArgs(profile, reportExtensionId = "a11y", extraArgs = emptyList())
     assertEquals(emptyList(), argv)
   }
 }
+
+private val json = Json { ignoreUnknownKeys = true }

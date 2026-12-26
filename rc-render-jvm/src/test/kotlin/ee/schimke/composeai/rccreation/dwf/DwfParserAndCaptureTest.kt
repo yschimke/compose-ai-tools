@@ -1,119 +1,18 @@
 package ee.schimke.composeai.rccreation.dwf
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.rcplayer.protocol.RcConditionalOperations
 import ee.schimke.composeai.rcplayer.protocol.RcDrawTextAnchored
 import ee.schimke.composeai.rcplayer.protocol.RcDrawTextOnCircle
 import ee.schimke.composeai.rcplayer.protocol.RcNamedVariable
 import ee.schimke.composeai.rcplayer.protocol.RcOpcodes
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import kotlinx.coroutines.test.runTest
 
-class DwfParserAndCaptureTest {
-  private val sampleWatchFaceXml =
-    """
-    <?xml version="1.0" encoding="utf-8"?>
-    <WatchFace width="450" height="450" clipShape="CIRCLE">
-      <Metadata key="CLOCK_TYPE" value="ANALOG" />
-      <Metadata key="PREVIEW_TIME" value="10:10:30" />
-
-      <UserConfigurations>
-        <ColorConfiguration id="theme" displayName="Theme" defaultValue="cyber">
-          <ColorOption id="cyber" displayName="Cyber" colors="#FF00E5FF #FF7C4DFF" />
-          <ColorOption id="ember" displayName="Ember" colors="#FFFF6D00 #FFFF1744" />
-        </ColorConfiguration>
-        <ListConfiguration id="dial_style" displayName="Dial" defaultValue="sport">
-          <ListOption id="sport" displayName="Sport" />
-          <ListOption id="minimal" displayName="Minimal" />
-        </ListConfiguration>
-        <BooleanConfiguration id="show_ticks" displayName="Ticks" defaultValue="true" />
-      </UserConfigurations>
-
-      <Scene backgroundColor="#FF0D1117">
-        <Variant mode="AMBIENT" target="backgroundColor" value="#FF000000" />
-
-        <!-- Progress ring driven by [STEP_PERCENT] -->
-        <PartDraw x="25" y="25" width="400" height="400">
-          <Variant mode="AMBIENT" target="alpha" value="110" />
-          <Arc centerX="200" centerY="200" width="380" height="380" startAngle="0" endAngle="360">
-            <Transform target="endAngle" value="clamp([STEP_PERCENT] * 3.6, 0, 360)" />
-            <Stroke color="[CONFIGURATION.theme.0]" thickness="14" cap="ROUND" />
-          </Arc>
-        </PartDraw>
-
-        <!-- Curved top label -->
-        <PartText x="0" y="0" width="450" height="450">
-          <TextCircular centerX="225" centerY="225" width="330" height="330"
-              startAngle="320" endAngle="40" align="CENTER" direction="CLOCKWISE">
-            <Font family="SYNC_TO_DEVICE" size="18" weight="MEDIUM" color="#FFB0BEC5">
-              <Upper><Template>%s %d<Parameter expression="[DAY_OF_WEEK_S]" /><Parameter expression="[DAY]" /></Template></Upper>
-            </Font>
-          </TextCircular>
-        </PartText>
-
-        <!-- Digital sub-readout -->
-        <DigitalClock x="125" y="95" width="200" height="48">
-          <TimeText format="HH:mm" hourFormat="SYNC_TO_DEVICE" align="CENTER">
-            <Font family="SYNC_TO_DEVICE" size="34" weight="BOLD" color="#FFFFFFFF" />
-          </TimeText>
-        </DigitalClock>
-
-        <!-- Complication slot -->
-        <ComplicationSlot x="155" y="285" width="140" height="72" slotId="1"
-            supportedTypes="SHORT_TEXT RANGED_VALUE EMPTY" defaultSystemProvider="WATCH_BATTERY"
-            defaultSystemProviderType="SHORT_TEXT">
-          <BoundingOval x="0" y="0" width="140" height="72" />
-          <Complication type="SHORT_TEXT">
-            <PartDraw x="0" y="0" width="140" height="72">
-              <RoundRectangle x="0" y="0" width="140" height="72" cornerRadiusX="36" cornerRadiusY="36">
-                <Fill color="#22FFFFFF" />
-              </RoundRectangle>
-            </PartDraw>
-            <PartText x="10" y="14" width="120" height="44">
-              <Text align="CENTER">
-                <Font family="SYNC_TO_DEVICE" size="22" weight="SEMI_BOLD" color="[CONFIGURATION.theme.1]">
-                  <Parameter expression="[COMPLICATION.TEXT]" />
-                </Font>
-              </Text>
-            </PartText>
-          </Complication>
-        </ComplicationSlot>
-
-        <!-- Conditional low-battery badge -->
-        <Condition>
-          <Expressions>
-            <Expression name="low_batt">[BATTERY_IS_LOW]</Expression>
-          </Expressions>
-          <Compare expression="low_batt">
-            <PartText x="175" y="368" width="100" height="28">
-              <Text align="CENTER">
-                <Font size="16" color="#FFFF5252">LOW</Font>
-              </Text>
-            </PartText>
-          </Compare>
-          <Default>
-            <PartImage x="209" y="366" width="32" height="32" resource="@drawable/ic_bolt" tintColor="[CONFIGURATION.theme.0]" />
-          </Default>
-        </Condition>
-
-        <!-- Analog hands -->
-        <AnalogClock x="0" y="0" width="450" height="450">
-          <HourHand x="217" y="105" width="16" height="140" pivotX="0.5" pivotY="0.86" />
-          <MinuteHand x="219" y="65" width="12" height="180" pivotX="0.5" pivotY="0.89" />
-          <SecondHand x="222" y="45" width="6" height="210" pivotX="0.5" pivotY="0.86">
-            <Sweep frequency="15" />
-          </SecondHand>
-        </AnalogClock>
-      </Scene>
-    </WatchFace>
-    """
-      .trimIndent()
-
-  @Test
-  fun detectsWatchFaceRootAndRejectsOtherXml() {
+val DwfParserAndCaptureTest by testSuite {
+  test("detects watch face root and rejects other xml") {
     assertTrue(DwfParser.isDwfXml(sampleWatchFaceXml))
     assertTrue(
       !DwfParser.isDwfXml("<vector xmlns:android=\"http://schemas.android.com/apk/res/android\"/>"),
@@ -121,8 +20,7 @@ class DwfParserAndCaptureTest {
     assertNull(DwfParser.parseOrNull("<resources><string name=\"app\">Watch</string></resources>"))
   }
 
-  @Test
-  fun parsesWatchFaceAstMetadataConfigsAndSceneNodes() {
+  test("parses watch face ast metadata configs and scene nodes") {
     val doc = DwfParser.parse(sampleWatchFaceXml)
     assertEquals(450, doc.width)
     assertEquals(450, doc.height)
@@ -144,8 +42,7 @@ class DwfParserAndCaptureTest {
     )
   }
 
-  @Test
-  fun parsesVectorDrawableAndCapturesRemoteComposeDocument() = runTest {
+  test("parses vector drawable and captures remote compose document") {
     val boltVector =
       DwfVectorDrawable.parseOrNull(
         """
@@ -196,8 +93,7 @@ class DwfParserAndCaptureTest {
     )
   }
 
-  @Test
-  fun parsesFlavorsWeightedStrokesAndAppliesFakeComplicationAndWeatherSeeds() = runTest {
+  test("parses flavors weighted strokes and applies fake complication and weather seeds") {
     val xml =
       """
       <WatchFace width="450" height="450" clipShape="CIRCLE">
@@ -340,8 +236,7 @@ class DwfParserAndCaptureTest {
     )
   }
 
-  @Test
-  fun complicationSlotWithoutDefaultProviderPolicyDefaultsToEmpty() {
+  test("complication slot without default provider policy defaults to empty") {
     val xml =
       """
       <WatchFace width="450" height="450">
@@ -381,8 +276,7 @@ class DwfParserAndCaptureTest {
     assertEquals(DwfVariables.COMPLICATION_TYPE_EMPTY, intConst?.value)
   }
 
-  @Test
-  fun timeTextDefaultsAlignToCenter() {
+  test("time text defaults align to center") {
     val xml =
       """
       <WatchFace width="450" height="450">
@@ -405,8 +299,7 @@ class DwfParserAndCaptureTest {
     assertEquals(DwfHorizontalAlign.START, clock.timeTexts[1].align)
   }
 
-  @Test
-  fun parsesBoundingRoundBoxCornerRadius() {
+  test("parses bounding round box corner radius") {
     val xml =
       """
       <WatchFace width="450" height="450">
@@ -424,3 +317,102 @@ class DwfParserAndCaptureTest {
     assertEquals(10f, slot.boundingShape?.cornerRadius)
   }
 }
+
+private val sampleWatchFaceXml =
+  """
+  <?xml version="1.0" encoding="utf-8"?>
+  <WatchFace width="450" height="450" clipShape="CIRCLE">
+    <Metadata key="CLOCK_TYPE" value="ANALOG" />
+    <Metadata key="PREVIEW_TIME" value="10:10:30" />
+
+    <UserConfigurations>
+      <ColorConfiguration id="theme" displayName="Theme" defaultValue="cyber">
+        <ColorOption id="cyber" displayName="Cyber" colors="#FF00E5FF #FF7C4DFF" />
+        <ColorOption id="ember" displayName="Ember" colors="#FFFF6D00 #FFFF1744" />
+      </ColorConfiguration>
+      <ListConfiguration id="dial_style" displayName="Dial" defaultValue="sport">
+        <ListOption id="sport" displayName="Sport" />
+        <ListOption id="minimal" displayName="Minimal" />
+      </ListConfiguration>
+      <BooleanConfiguration id="show_ticks" displayName="Ticks" defaultValue="true" />
+    </UserConfigurations>
+
+    <Scene backgroundColor="#FF0D1117">
+      <Variant mode="AMBIENT" target="backgroundColor" value="#FF000000" />
+
+      <!-- Progress ring driven by [STEP_PERCENT] -->
+      <PartDraw x="25" y="25" width="400" height="400">
+        <Variant mode="AMBIENT" target="alpha" value="110" />
+        <Arc centerX="200" centerY="200" width="380" height="380" startAngle="0" endAngle="360">
+          <Transform target="endAngle" value="clamp([STEP_PERCENT] * 3.6, 0, 360)" />
+          <Stroke color="[CONFIGURATION.theme.0]" thickness="14" cap="ROUND" />
+        </Arc>
+      </PartDraw>
+
+      <!-- Curved top label -->
+      <PartText x="0" y="0" width="450" height="450">
+        <TextCircular centerX="225" centerY="225" width="330" height="330"
+            startAngle="320" endAngle="40" align="CENTER" direction="CLOCKWISE">
+          <Font family="SYNC_TO_DEVICE" size="18" weight="MEDIUM" color="#FFB0BEC5">
+            <Upper><Template>%s %d<Parameter expression="[DAY_OF_WEEK_S]" /><Parameter expression="[DAY]" /></Template></Upper>
+          </Font>
+        </TextCircular>
+      </PartText>
+
+      <!-- Digital sub-readout -->
+      <DigitalClock x="125" y="95" width="200" height="48">
+        <TimeText format="HH:mm" hourFormat="SYNC_TO_DEVICE" align="CENTER">
+          <Font family="SYNC_TO_DEVICE" size="34" weight="BOLD" color="#FFFFFFFF" />
+        </TimeText>
+      </DigitalClock>
+
+      <!-- Complication slot -->
+      <ComplicationSlot x="155" y="285" width="140" height="72" slotId="1"
+          supportedTypes="SHORT_TEXT RANGED_VALUE EMPTY" defaultSystemProvider="WATCH_BATTERY"
+          defaultSystemProviderType="SHORT_TEXT">
+        <BoundingOval x="0" y="0" width="140" height="72" />
+        <Complication type="SHORT_TEXT">
+          <PartDraw x="0" y="0" width="140" height="72">
+            <RoundRectangle x="0" y="0" width="140" height="72" cornerRadiusX="36" cornerRadiusY="36">
+              <Fill color="#22FFFFFF" />
+            </RoundRectangle>
+          </PartDraw>
+          <PartText x="10" y="14" width="120" height="44">
+            <Text align="CENTER">
+              <Font family="SYNC_TO_DEVICE" size="22" weight="SEMI_BOLD" color="[CONFIGURATION.theme.1]">
+                <Parameter expression="[COMPLICATION.TEXT]" />
+              </Font>
+            </Text>
+          </PartText>
+        </Complication>
+      </ComplicationSlot>
+
+      <!-- Conditional low-battery badge -->
+      <Condition>
+        <Expressions>
+          <Expression name="low_batt">[BATTERY_IS_LOW]</Expression>
+        </Expressions>
+        <Compare expression="low_batt">
+          <PartText x="175" y="368" width="100" height="28">
+            <Text align="CENTER">
+              <Font size="16" color="#FFFF5252">LOW</Font>
+            </Text>
+          </PartText>
+        </Compare>
+        <Default>
+          <PartImage x="209" y="366" width="32" height="32" resource="@drawable/ic_bolt" tintColor="[CONFIGURATION.theme.0]" />
+        </Default>
+      </Condition>
+
+      <!-- Analog hands -->
+      <AnalogClock x="0" y="0" width="450" height="450">
+        <HourHand x="217" y="105" width="16" height="140" pivotX="0.5" pivotY="0.86" />
+        <MinuteHand x="219" y="65" width="12" height="180" pivotX="0.5" pivotY="0.89" />
+        <SecondHand x="222" y="45" width="6" height="210" pivotX="0.5" pivotY="0.86">
+          <Sweep frequency="15" />
+        </SecondHand>
+      </AnalogClock>
+    </Scene>
+  </WatchFace>
+  """
+    .trimIndent()

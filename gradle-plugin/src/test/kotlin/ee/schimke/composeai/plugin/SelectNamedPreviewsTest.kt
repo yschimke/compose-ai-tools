@@ -1,53 +1,33 @@
 package ee.schimke.composeai.plugin
 
 import com.google.common.truth.Truth.assertThat
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.discovery.PreviewInfo
 import ee.schimke.composeai.discovery.PreviewKind
 import ee.schimke.composeai.discovery.PreviewParams
 import org.gradle.api.GradleException
-import org.junit.Test
 
-class SelectNamedPreviewsTest {
-
-  private fun preview(functionName: String, pkg: String = "com.example.preview") =
-    PreviewInfo(
-      id = "$pkg.$functionName",
-      functionName = functionName,
-      className = "$pkg.PreviewsKt",
-    )
-
-  private val all =
-    listOf(
-      preview("ExportHelpDialogPreview"),
-      preview("HomeScreenPreview"),
-      preview("BrokenPreview"),
-    )
-
-  @Test
-  fun `empty filter returns every preview`() {
+val SelectNamedPreviewsTest by testSuite {
+  test("empty filter returns every preview") {
     assertThat(selectNamedPreviews(all, emptyList())).isEqualTo(all)
   }
 
-  @Test
-  fun `blank-only filter returns every preview`() {
+  test("blank-only filter returns every preview") {
     assertThat(selectNamedPreviews(all, listOf("  ", ""))).isEqualTo(all)
   }
 
-  @Test
-  fun `glob narrows to the single matching preview`() {
+  test("glob narrows to the single matching preview") {
     val selected = selectNamedPreviews(all, listOf("*ExportHelpDialogPreview"))
     assertThat(selected.map { it.functionName }).containsExactly("ExportHelpDialogPreview")
   }
 
-  @Test
-  fun `an unrelated broken preview is not selected by a non-matching filter`() {
+  test("an unrelated broken preview is not selected by a non-matching filter") {
     val selected = selectNamedPreviews(all, listOf("HomeScreenPreview"))
     assertThat(selected.map { it.functionName }).containsExactly("HomeScreenPreview")
     assertThat(selected.map { it.functionName }).doesNotContain("BrokenPreview")
   }
 
-  @Test
-  fun `no match fails fast and lists available preview names`() {
+  test("no match fails fast and lists available preview names") {
     val thrown =
       try {
         selectNamedPreviews(all, listOf("DoesNotExist"))
@@ -64,8 +44,7 @@ class SelectNamedPreviewsTest {
     assertThat(message).contains("com.example.preview.HomeScreenPreview")
   }
 
-  @Test
-  fun `no match with no discovered previews explains the empty module`() {
+  test("no match with no discovered previews explains the empty module") {
     val thrown =
       try {
         selectNamedPreviews(emptyList(), listOf("Anything"))
@@ -76,8 +55,7 @@ class SelectNamedPreviewsTest {
     assertThat(thrown!!.message).contains("no discovered previews")
   }
 
-  @Test
-  fun `no match reports manifest path and separates code from asset previews`() {
+  test("no match reports manifest path and separates code from asset previews") {
     val asset =
       PreviewInfo(
         id = "svg__badge",
@@ -99,3 +77,17 @@ class SelectNamedPreviewsTest {
     assertThat(message).contains("/tmp/previews.json")
   }
 }
+
+private val all =
+  listOf(
+    preview("ExportHelpDialogPreview"),
+    preview("HomeScreenPreview"),
+    preview("BrokenPreview"),
+  )
+
+private fun preview(functionName: String, pkg: String = "com.example.preview") =
+  PreviewInfo(
+    id = "$pkg.$functionName",
+    functionName = functionName,
+    className = "$pkg.PreviewsKt",
+  )

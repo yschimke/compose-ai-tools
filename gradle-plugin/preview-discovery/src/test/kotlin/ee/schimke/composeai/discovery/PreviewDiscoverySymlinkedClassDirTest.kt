@@ -1,12 +1,11 @@
 package ee.schimke.composeai.discovery
 
 import com.google.common.truth.Truth.assertThat
+import de.infix.testBalloon.framework.core.testSuite
+import ee.schimke.composeai.testsupport.TempFolder
+import ee.schimke.composeai.testsupport.skipTest
 import java.io.File
 import java.nio.file.Files
-import org.junit.Assume.assumeTrue
-import org.junit.Rule
-import org.junit.Test
-import org.junit.rules.TemporaryFolder
 import org.objectweb.asm.AnnotationVisitor
 import org.objectweb.asm.ClassWriter
 import org.objectweb.asm.Opcodes
@@ -27,82 +26,91 @@ import org.objectweb.asm.Opcodes
  * `CLASS` retention, so it's emitted as a `RuntimeInvisibleAnnotations` entry (ASM `visible =
  * false`).
  */
-class PreviewDiscoverySymlinkedClassDirTest {
+val PreviewDiscoverySymlinkedClassDirTest by testSuite {
+  testFixture {
+    object {
+      val tempDir = TempFolder()
 
-  @get:Rule val tempDir = TemporaryFolder()
+      /**
+       * Writes a single class with one parameterless `public static` method annotated with
+       * `androidx.compose.ui.tooling.preview.Preview` (emitted as `RuntimeInvisibleAnnotations` to
+       * match the CLASS-retention bytecode the Compose compiler produces) into [classesDir], laid
+       * out by package like a real compiler output directory.
+       */
+      fun writePreviewClass(classesDir: File, internalName: String, methodName: String) {
+        val cw = ClassWriter(0)
+        cw.visit(
+          Opcodes.V17,
+          Opcodes.ACC_PUBLIC or Opcodes.ACC_FINAL or Opcodes.ACC_SUPER,
+          internalName,
+          null,
+          "java/lang/Object",
+          null,
+        )
+        val mv =
+          cw.visitMethod(Opcodes.ACC_PUBLIC or Opcodes.ACC_STATIC, methodName, "()V", null, null)
+        val av: AnnotationVisitor =
+          mv.visitAnnotation("Landroidx/compose/ui/tooling/preview/Preview;", false)
+        av.visitEnd()
+        mv.visitCode()
+        mv.visitInsn(Opcodes.RETURN)
+        mv.visitMaxs(0, 0)
+        mv.visitEnd()
+        cw.visitEnd()
 
-  @Test
-  fun `previews under a symlinked class dir are discovered and method-walked`() {
-    val realClasses = File(tempDir.root, "real/classes")
-    writePreviewClass(
-      classesDir = realClasses,
-      internalName = "test/ZzDiagDirectPreviewKt",
-      methodName = "ZzDiagDirectPreview",
-    )
-
-    // The path discovery is actually handed points at the class dir through a symlink, exactly as a
-    // symlinked / overlay build tree exposes `build/.../classes`. ClassGraph resolves it to the
-    // real
-    // path; discovery must still recognise the classes as the project's own.
-    val linkRoot = File(tempDir.root, "link").toPath()
-    try {
-      Files.createSymbolicLink(linkRoot, File(tempDir.root, "real").toPath())
-    } catch (e: Exception) {
-      // Some CI filesystems / Windows without privilege can't create symlinks — skip rather than
-      // fail; the production fix is exercised wherever symlinks are supported.
-      assumeTrue("symlinks unsupported on this filesystem: ${e.message}", false)
+        val classFile = File(classesDir, "$internalName.class")
+        classFile.parentFile.mkdirs()
+        classFile.writeBytes(cw.toByteArray())
+      }
     }
-    val symlinkedClasses = File(linkRoot.toFile(), "classes")
-    assertThat(symlinkedClasses.canonicalPath).isEqualTo(realClasses.canonicalPath)
-    assertThat(symlinkedClasses.absolutePath).isNotEqualTo(realClasses.canonicalPath)
-
-    val outcome =
-      PreviewDiscovery.discover(
-        PreviewDiscovery.Input(
-          classDirs = listOf(symlinkedClasses),
-          dependencyJars = emptyList(),
-          sourceFiles = emptyList(),
-          moduleName = ":overlay-samples",
-          variantName = "debug",
-          projectDirectory = tempDir.root,
-          failOnEmpty = true,
-        ),
-      )
-
-    assertThat(outcome).isInstanceOf(PreviewDiscovery.Outcome.Success::class.java)
-    val preview = (outcome as PreviewDiscovery.Outcome.Success).manifest.previews.single()
-    assertThat(preview.className).isEqualTo("test.ZzDiagDirectPreviewKt")
-    assertThat(preview.functionName).isEqualTo("ZzDiagDirectPreview")
   }
+    .closeWith {
+      tempDir.close()
+    }
+    .asContextForEach {
+      test("previews under a symlinked class dir are discovered and method-walked") {
+        val realClasses = File(tempDir.root, "real/classes")
+        writePreviewClass(
+          classesDir = realClasses,
+          internalName = "test/ZzDiagDirectPreviewKt",
+          methodName = "ZzDiagDirectPreview",
+        )
 
-  /**
-   * Writes a single class with one parameterless `public static` method annotated with
-   * `androidx.compose.ui.tooling.preview.Preview` (emitted as `RuntimeInvisibleAnnotations` to
-   * match the CLASS-retention bytecode the Compose compiler produces) into [classesDir], laid out
-   * by package like a real compiler output directory.
-   */
-  private fun writePreviewClass(classesDir: File, internalName: String, methodName: String) {
-    val cw = ClassWriter(0)
-    cw.visit(
-      Opcodes.V17,
-      Opcodes.ACC_PUBLIC or Opcodes.ACC_FINAL or Opcodes.ACC_SUPER,
-      internalName,
-      null,
-      "java/lang/Object",
-      null,
-    )
-    val mv = cw.visitMethod(Opcodes.ACC_PUBLIC or Opcodes.ACC_STATIC, methodName, "()V", null, null)
-    val av: AnnotationVisitor =
-      mv.visitAnnotation("Landroidx/compose/ui/tooling/preview/Preview;", false)
-    av.visitEnd()
-    mv.visitCode()
-    mv.visitInsn(Opcodes.RETURN)
-    mv.visitMaxs(0, 0)
-    mv.visitEnd()
-    cw.visitEnd()
+        // The path discovery is actually handed points at the class dir through a symlink, exactly
+        // as a
+        // symlinked / overlay build tree exposes `build/.../classes`. ClassGraph resolves it to the
+        // real
+        // path; discovery must still recognise the classes as the project's own.
+        val linkRoot = File(tempDir.root, "link").toPath()
+        try {
+          Files.createSymbolicLink(linkRoot, File(tempDir.root, "real").toPath())
+        } catch (e: Exception) {
+          // Some CI filesystems / Windows without privilege can't create symlinks — skip rather
+          // than
+          // fail; the production fix is exercised wherever symlinks are supported.
+          skipTest("symlinks unsupported on this filesystem: ${e.message}")
+        }
+        val symlinkedClasses = File(linkRoot.toFile(), "classes")
+        assertThat(symlinkedClasses.canonicalPath).isEqualTo(realClasses.canonicalPath)
+        assertThat(symlinkedClasses.absolutePath).isNotEqualTo(realClasses.canonicalPath)
 
-    val classFile = File(classesDir, "$internalName.class")
-    classFile.parentFile.mkdirs()
-    classFile.writeBytes(cw.toByteArray())
-  }
+        val outcome =
+          PreviewDiscovery.discover(
+            PreviewDiscovery.Input(
+              classDirs = listOf(symlinkedClasses),
+              dependencyJars = emptyList(),
+              sourceFiles = emptyList(),
+              moduleName = ":overlay-samples",
+              variantName = "debug",
+              projectDirectory = tempDir.root,
+              failOnEmpty = true,
+            ),
+          )
+
+        assertThat(outcome).isInstanceOf(PreviewDiscovery.Outcome.Success::class.java)
+        val preview = (outcome as PreviewDiscovery.Outcome.Success).manifest.previews.single()
+        assertThat(preview.className).isEqualTo("test.ZzDiagDirectPreviewKt")
+        assertThat(preview.functionName).isEqualTo("ZzDiagDirectPreview")
+      }
+    }
 }

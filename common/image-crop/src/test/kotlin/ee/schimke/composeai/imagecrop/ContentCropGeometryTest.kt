@@ -1,10 +1,10 @@
 package ee.schimke.composeai.imagecrop
 
+import de.infix.testBalloon.framework.core.testSuite
 import java.awt.Color
 import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
 import javax.imageio.ImageIO
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
@@ -16,16 +16,8 @@ import kotlin.test.assertNull
  * shows the component instead of the empty canvas. Mirrors the static gallery's client crop
  * (`render-index-html.mjs`).
  */
-class ServeThumbCropTest {
-
-  private fun svg(viewBox: String?, translate: String?): String {
-    val vb = viewBox?.let { " viewBox=\"$it\"" } ?: ""
-    val tr = translate?.let { "<g transform=\"$it\">" } ?: "<g>"
-    return "<svg xmlns=\"http://www.w3.org/2000/svg\"$vb>$tr</g></svg>"
-  }
-
-  @Test
-  fun `a small wear sticker on a 454 canvas is cropped to its component box`() {
+val ServeThumbCropTest by testSuite {
+  test("a small wear sticker on a 454 canvas is cropped to its component box") {
     // viewBox = component box (120×48), translate places it in the centred 454² render.
     val crop = computeThumbCrop(svg("0 0 120 48", "translate(-167, -203)"), 454, 454)
     assertNotNull(crop)
@@ -39,16 +31,14 @@ class ServeThumbCropTest {
     assertEquals(-203, crop.offset.top)
   }
 
-  @Test
-  fun `a render already tight to the component is not cropped`() {
+  test("a render already tight to the component is not cropped") {
     // A phone/desktop capture: the component box ≈ the render (within 10%), so no framing.
     assertNull(computeThumbCrop(svg("0 0 301 210", "translate(0, 0)"), 301, 210))
     // Just inside the 90% guard on both axes → still a no-op.
     assertNull(computeThumbCrop(svg("0 0 280 200", "translate(-5, -5)"), 301, 210))
   }
 
-  @Test
-  fun `a component larger than the cap is scaled down, offsets scale with it`() {
+  test("a component larger than the cap is scaled down, offsets scale with it") {
     // 300×100 component in a 600² render → not close-cropped, so it frames + downscales.
     val crop = computeThumbCrop(svg("0 0 300 100", "translate(-150, -250)"), 600, 600)
     assertNotNull(crop)
@@ -65,16 +55,14 @@ class ServeThumbCropTest {
     assertEquals(-200, crop.offset.top) // -250 * 0.8
   }
 
-  @Test
-  fun `a missing translate defaults the component box to the render origin`() {
+  test("a missing translate defaults the component box to the render origin") {
     val crop = computeThumbCrop(svg("0 0 120 48", null), 454, 454)
     assertNotNull(crop)
     assertEquals(0, crop.offset.left)
     assertEquals(0, crop.offset.top)
   }
 
-  @Test
-  fun `svgContentBox reads the native-pixel box (viewBox size, translate origin)`() {
+  test("svgContentBox reads the native-pixel box (viewBox size, translate origin)") {
     val box = svgContentBox(svg("0 0 166 136", "translate(-144, -159)"))
     assertNotNull(box)
     // Origin is the negated translate (component's top-left in the render); size is the viewBox.
@@ -85,20 +73,7 @@ class ServeThumbCropTest {
     assertNull(svgContentBox(svg(null, "translate(-1,-1)")), "no viewBox → null")
   }
 
-  /** An ARGB PNG with an opaque rect at [x],[y] sized [w]×[h] on a transparent [canvas]² canvas. */
-  private fun opaqueRectPng(x: Int, y: Int, w: Int, h: Int, canvas: Int = 454): ByteArray {
-    val img = BufferedImage(canvas, canvas, BufferedImage.TYPE_INT_ARGB)
-    val g = img.createGraphics()
-    g.color = Color(0x66, 0x55, 0x88)
-    g.fillRect(x, y, w, h)
-    g.dispose()
-    val baos = ByteArrayOutputStream()
-    ImageIO.write(img, "png", baos)
-    return baos.toByteArray()
-  }
-
-  @Test
-  fun `pngAlphaBounds reads the tight bbox of the non-transparent pixels`() {
+  test("pngAlphaBounds reads the tight bbox of the non-transparent pixels") {
     val box = pngAlphaBounds(opaqueRectPng(x = 140, y = 155, w = 175, h = 145))
     assertNotNull(box)
     assertEquals(140, box.x)
@@ -118,8 +93,7 @@ class ServeThumbCropTest {
     assertNull(pngAlphaBounds(byteArrayOf(1, 2, 3)), "undecodable → null")
   }
 
-  @Test
-  fun `contentBounds unions into the crop box so pixels outside the figma box are not clipped`() {
+  test("contentBounds unions into the crop box so pixels outside the figma box are not clipped") {
     // figma box = 166×136 at (144,159); the render's opaque pixels overrun it to
     // (140,155)…(315,300).
     val alpha = pngAlphaBounds(opaqueRectPng(x = 140, y = 155, w = 175, h = 145))
@@ -132,8 +106,7 @@ class ServeThumbCropTest {
     assertEquals(-155, crop.offset.top)
   }
 
-  @Test
-  fun `contentBounds within the figma box leaves the crop unchanged`() {
+  test("contentBounds within the figma box leaves the crop unchanged") {
     // Opaque pixels sit inside the figma box → union is the figma box, same crop as without bounds.
     val alpha = pngAlphaBounds(opaqueRectPng(x = 170, y = 210, w = 100, h = 40))
     val crop = computeThumbCrop(svg("0 0 120 48", "translate(-167, -203)"), 454, 454, alpha)
@@ -144,23 +117,20 @@ class ServeThumbCropTest {
     assertEquals(-203, crop.offset.top)
   }
 
-  @Test
-  fun `a full-screen render stays uncropped even when alpha bounds are supplied`() {
+  test("a full-screen render stays uncropped even when alpha bounds are supplied") {
     // Opaque pixels fill the canvas → union still fills the render → the no-op guard trips.
     val alpha = pngAlphaBounds(opaqueRectPng(x = 0, y = 0, w = 454, h = 454))
     assertNull(computeThumbCrop(svg("0 0 454 454", "translate(0, 0)"), 454, 454, alpha))
   }
 
-  @Test
-  fun `no viewBox, non-positive dimensions, or degenerate box yield no crop`() {
+  test("no viewBox, non-positive dimensions, or degenerate box yield no crop") {
     assertNull(computeThumbCrop(svg(null, "translate(-10, -10)"), 454, 454)) // no viewBox
     assertNull(computeThumbCrop(svg("0 0 120 48", "translate(-1, -1)"), 0, 454)) // renderW <= 0
     assertNull(computeThumbCrop(svg("0 0 120 48", "translate(-1, -1)"), 454, 0)) // renderH <= 0
     assertNull(computeThumbCrop(svg("0 0 0 48", "translate(-1, -1)"), 454, 454)) // vw <= 0
   }
 
-  @Test
-  fun `a declared capture gutter is trimmed off, leaving the component's own box`() {
+  test("a declared capture gutter is trimmed off, leaving the component's own box") {
     // m3-catalog's `Button/Elevated`: a 249x126 button captured with an 11/11/11/13 px gutter, so
     // the canvas is 271x150 and the sheet drew it 7% smaller than the four siblings beside it
     // (m3-catalog#179). Subtracting the gutter gives the sibling's box back, to the pixel.
@@ -178,8 +148,7 @@ class ServeThumbCropTest {
     assertFalse(crop.clip)
   }
 
-  @Test
-  fun `a gutter crop is not gated by the close-cropped guard the svg path applies`() {
+  test("a gutter crop is not gated by the close-cropped guard the svg path applies") {
     // A 392² box on a 400² render fills 98% of both axes, so the vector path reads it as a capture
     // already tight to its component and declines. A gutter is not inferred from the pixels — the
     // renderer recorded it when it grew the canvas — so there is nothing there to be unsure about,
@@ -192,8 +161,7 @@ class ServeThumbCropTest {
     assertEquals(240, crop.window.h)
   }
 
-  @Test
-  fun `a tall gutter box is capped on its height, the way a plain image is`() {
+  test("a tall gutter box is capped on its height, the way a plain image is") {
     // `Card/Elevated`: 945x1260 of card inside a 967x1282 canvas. The plain card beside it is an
     // `<img>` the stylesheet caps at 240 tall, width following — so this box scales by the same
     // rule and the two land on the same size. (The cap cannot live in CSS here: this box carries
@@ -208,8 +176,7 @@ class ServeThumbCropTest {
     assertEquals(-2, crop.offset.top)
   }
 
-  @Test
-  fun `a wide but short component is not shrunk by the cap`() {
+  test("a wide but short component is not shrunk by the cap") {
     // 249 is past the 240 cap on the WIDTH axis, and a plain sibling image is not shrunk for that
     // — the stylesheet caps height. Capping the largest edge here would draw the guttered button
     // 3.6% smaller than the four beside it: the very mismatch this window removes.
@@ -219,8 +186,7 @@ class ServeThumbCropTest {
     assertEquals(126, crop.window.h)
   }
 
-  @Test
-  fun `no gutter, an empty one, or one larger than its render yields no crop`() {
+  test("no gutter, an empty one, or one larger than its render yields no crop") {
     assertNull(computeGutterCrop(0, 0, 0, 0, 271, 150))
     // Negative edges clamp to zero rather than growing the box past the image.
     assertNull(computeGutterCrop(-4, -4, -4, -4, 271, 150))
@@ -228,4 +194,22 @@ class ServeThumbCropTest {
     assertNull(computeGutterCrop(200, 11, 200, 13, 271, 150))
     assertNull(computeGutterCrop(11, 11, 11, 13, 0, 0))
   }
+}
+
+private fun svg(viewBox: String?, translate: String?): String {
+  val vb = viewBox?.let { " viewBox=\"$it\"" } ?: ""
+  val tr = translate?.let { "<g transform=\"$it\">" } ?: "<g>"
+  return "<svg xmlns=\"http://www.w3.org/2000/svg\"$vb>$tr</g></svg>"
+}
+
+/** An ARGB PNG with an opaque rect at [x],[y] sized [w]×[h] on a transparent [canvas]² canvas. */
+private fun opaqueRectPng(x: Int, y: Int, w: Int, h: Int, canvas: Int = 454): ByteArray {
+  val img = BufferedImage(canvas, canvas, BufferedImage.TYPE_INT_ARGB)
+  val g = img.createGraphics()
+  g.color = Color(0x66, 0x55, 0x88)
+  g.fillRect(x, y, w, h)
+  g.dispose()
+  val baos = ByteArrayOutputStream()
+  ImageIO.write(img, "png", baos)
+  return baos.toByteArray()
 }

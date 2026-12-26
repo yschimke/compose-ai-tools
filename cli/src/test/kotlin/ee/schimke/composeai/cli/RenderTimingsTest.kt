@@ -1,25 +1,13 @@
 package ee.schimke.composeai.cli
 
-import kotlin.test.Test
+import de.infix.testBalloon.framework.core.testSuite
 import kotlin.test.assertEquals
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
 
-class RenderTimingsTest {
-
-  private fun finished(tookMs: Long, steps: Map<String, Long> = emptyMap(), heapMb: Long? = null) =
-    buildJsonObject {
-      put("tookMs", tookMs)
-      if (steps.isNotEmpty())
-        putJsonObject("workTrace") {
-          putJsonObject("stepMs") { steps.forEach { (k, v) -> put(k, v) } }
-        }
-      if (heapMb != null) putJsonObject("metrics") { put("heapAfterGcMb", heapMb) }
-    }
-
-  @Test
-  fun `summarises per-preview percentiles and per-step costs, most expensive first`() {
+val RenderTimingsTest by testSuite {
+  test("summarises per-preview percentiles and per-step costs, most expensive first") {
     val timings = RenderTimings()
     for (i in 1..20) {
       timings.recordFinished(
@@ -46,8 +34,7 @@ class RenderTimingsTest {
     )
   }
 
-  @Test
-  fun `an older daemon's bare renderFinished still yields the headline and percentiles`() {
+  test("an older daemon's bare renderFinished still yields the headline and percentiles") {
     val timings = RenderTimings()
     timings.recordFinished("A", buildJsonObject { put("id", "A") })
 
@@ -62,11 +49,20 @@ class RenderTimingsTest {
     )
   }
 
-  @Test
-  fun `percentile is nearest-rank`() {
+  test("percentile is nearest-rank") {
     val values = (1L..10L).toList()
     assertEquals(5L, RenderTimings.percentile(values, 0.5))
     assertEquals(10L, RenderTimings.percentile(values, 0.95))
     assertEquals(1L, RenderTimings.percentile(listOf(1L), 0.95))
   }
 }
+
+private fun finished(tookMs: Long, steps: Map<String, Long> = emptyMap(), heapMb: Long? = null) =
+  buildJsonObject {
+    put("tookMs", tookMs)
+    if (steps.isNotEmpty())
+      putJsonObject("workTrace") {
+        putJsonObject("stepMs") { steps.forEach { (k, v) -> put(k, v) } }
+      }
+    if (heapMb != null) putJsonObject("metrics") { put("heapAfterGcMb", heapMb) }
+  }

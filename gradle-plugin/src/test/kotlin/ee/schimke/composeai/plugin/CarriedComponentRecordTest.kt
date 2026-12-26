@@ -1,6 +1,7 @@
 package ee.schimke.composeai.plugin
 
 import com.google.common.truth.Truth.assertThat
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.discovery.BuilderPolicy
 import ee.schimke.composeai.discovery.ComponentBinding
 import ee.schimke.composeai.discovery.ComponentOrigin
@@ -8,47 +9,14 @@ import ee.schimke.composeai.discovery.ComponentRecord
 import ee.schimke.composeai.discovery.ComponentRecordFile
 import ee.schimke.composeai.discovery.ComponentSymbol
 import ee.schimke.composeai.discovery.TargetParameter
-import org.junit.Test
 
 /**
  * Pins [carriedComponentRecord]: a bundle carrying only some previews of an overloaded component
  * publishes the overload the FULL record chose, so `components.json` and `ui-builder.json` (built
  * from the full record) describe one signature, while its bindings stay the bundle's own previews.
  */
-class CarriedComponentRecordTest {
-
-  private fun record(
-    name: String,
-    descriptor: String,
-    parameter: String,
-    previews: List<String>,
-    builder: BuilderPolicy? = null,
-  ) =
-    ComponentRecord.Builder(
-        canonicalId = "catalog/acme.${name}Kt.$name",
-        symbol =
-          ComponentSymbol.Builder(
-              jvmOwner = "acme.${name}Kt",
-              callable = "acme.$name",
-              name = name,
-              origin = ComponentOrigin.PROJECT,
-            )
-            .also { b -> b.descriptor = descriptor }
-            .build(),
-      )
-      .also { b ->
-        b.parameters = listOf(TargetParameter.Builder(name = parameter, type = "String").build())
-        b.bindings = previews.map { ComponentBinding.Builder(previewId = it).build() }
-        b.signatureKnown = true
-        b.builder = builder
-      }
-      .build()
-
-  private fun file(vararg components: ComponentRecord) =
-    ComponentRecordFile.Builder(":app", "debug", components.toList()).build()
-
-  @Test
-  fun `the full record's overload is carried, with only the bundle's own bindings`() {
+val CarriedComponentRecordTest by testSuite {
+  test("the full record's overload is carried, with only the bundle's own bindings") {
     val bundleIds = assignBundleEntryIds(listOf("acme.ButtonText", "acme.ButtonIcon A"))
     val full =
       file(
@@ -83,3 +51,33 @@ class CarriedComponentRecordTest {
     assertThat(button.builder!!.declaredBy).containsExactly(bundleIds.getValue("acme.ButtonIcon A"))
   }
 }
+
+private fun record(
+  name: String,
+  descriptor: String,
+  parameter: String,
+  previews: List<String>,
+  builder: BuilderPolicy? = null,
+) =
+  ComponentRecord.Builder(
+      canonicalId = "catalog/acme.${name}Kt.$name",
+      symbol =
+        ComponentSymbol.Builder(
+            jvmOwner = "acme.${name}Kt",
+            callable = "acme.$name",
+            name = name,
+            origin = ComponentOrigin.PROJECT,
+          )
+          .also { b -> b.descriptor = descriptor }
+          .build(),
+    )
+    .also { b ->
+      b.parameters = listOf(TargetParameter.Builder(name = parameter, type = "String").build())
+      b.bindings = previews.map { ComponentBinding.Builder(previewId = it).build() }
+      b.signatureKnown = true
+      b.builder = builder
+    }
+    .build()
+
+private fun file(vararg components: ComponentRecord) =
+  ComponentRecordFile.Builder(":app", "debug", components.toList()).build()

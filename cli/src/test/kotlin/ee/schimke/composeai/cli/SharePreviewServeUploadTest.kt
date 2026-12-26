@@ -2,9 +2,10 @@ package ee.schimke.composeai.cli
 
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
+import de.infix.testBalloon.framework.core.testSuite
+import ee.schimke.composeai.testsupport.skipTest
 import java.io.File
 import java.net.InetSocketAddress
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
@@ -17,12 +18,10 @@ import kotlin.test.assertTrue
  * answers a real host never gives; [`a real serve host and this client agree`] checks the real
  * endpoint.
  */
-class SharePreviewServeUploadTest {
+val SharePreviewServeUploadTest by testSuite {
 
   // ---- where a credential may be sent -------------------------------------------------------
-
-  @Test
-  fun `a github token is only ever sent over https, or to loopback`() {
+  test("a github token is only ever sent over https, or to loopback") {
     assertNull(ServeImageUploader.rejectUnsafeUrl("https://preview.coo.ee"))
     assertNull(ServeImageUploader.rejectUnsafeUrl("http://127.0.0.1:8080"))
     assertNull(ServeImageUploader.rejectUnsafeUrl("http://localhost:8080"))
@@ -32,8 +31,7 @@ class SharePreviewServeUploadTest {
     assertTrue(plaintext.contains("https://"), plaintext)
   }
 
-  @Test
-  fun `a url carrying credentials is refused rather than used`() {
+  test("a url carrying credentials is refused rather than used") {
     val refusal = ServeImageUploader.rejectUnsafeUrl("https://user:hunter2@preview.coo.ee")
     assertNotNull(refusal)
     assertTrue(refusal.contains("credentials"), refusal)
@@ -41,17 +39,14 @@ class SharePreviewServeUploadTest {
     assertFalse(refusal.contains("hunter2"), refusal)
   }
 
-  @Test
-  fun `nonsense is refused with the shape it wanted`() {
+  test("nonsense is refused with the shape it wanted") {
     assertNotNull(ServeImageUploader.rejectUnsafeUrl("preview.coo.ee"))
     assertNotNull(ServeImageUploader.rejectUnsafeUrl("ftp://preview.coo.ee"))
     assertNotNull(ServeImageUploader.rejectUnsafeUrl(""))
   }
 
   // ---- where a credential comes from --------------------------------------------------------
-
-  @Test
-  fun `an explicit token file outranks an inherited environment variable`() {
+  test("an explicit token file outranks an inherited environment variable") {
     val file = File.createTempFile("token", ".txt").apply { writeText("  from-the-file\n") }
     try {
       val resolved =
@@ -66,8 +61,7 @@ class SharePreviewServeUploadTest {
     }
   }
 
-  @Test
-  fun `the environment is read in order, then gh`() {
+  test("the environment is read in order, then gh") {
     val fromGithubToken =
       AgentGithubToken.resolve(null, env = { if (it == "GITHUB_TOKEN") "a" else "b" })
         as AgentGithubToken.Result.Ok
@@ -86,8 +80,7 @@ class SharePreviewServeUploadTest {
     assertEquals("gh auth token", fromCli.source)
   }
 
-  @Test
-  fun `a blank credential is no credential, and the error names every safe source`() {
+  test("a blank credential is no credential, and the error names every safe source") {
     val err =
       AgentGithubToken.resolve(null, env = { "   " }, ghToken = { "" })
         as AgentGithubToken.Result.Err
@@ -98,8 +91,7 @@ class SharePreviewServeUploadTest {
     assertTrue(err.message.contains("visible in `ps`"), err.message)
   }
 
-  @Test
-  fun `a missing or empty token file is an error, not a silent fallthrough`() {
+  test("a missing or empty token file is an error, not a silent fallthrough") {
     val missing = AgentGithubToken.resolve("/no/such/token", env = { "from-the-env" })
     assertTrue(missing is AgentGithubToken.Result.Err)
     val empty = File.createTempFile("token", ".txt").apply { writeText("\n") }
@@ -115,9 +107,7 @@ class SharePreviewServeUploadTest {
   }
 
   // ---- the upload itself --------------------------------------------------------------------
-
-  @Test
-  fun `an upload sends the credential as a bearer header and returns the absolute url`() {
+  test("an upload sends the credential as a bearer header and returns the absolute url") {
     val seen = mutableListOf<Recorded>()
     withServer(
       seen,
@@ -137,8 +127,7 @@ class SharePreviewServeUploadTest {
     assertEquals(3, request.bodyBytes, "the file's bytes, not a form wrapper")
   }
 
-  @Test
-  fun `a redirect is refused rather than followed`() {
+  test("a redirect is refused rather than followed") {
     val seen = mutableListOf<Recorded>()
     withServer(seen, status = 302, body = "", location = "https://elsewhere.example/images") { base
       ->
@@ -153,8 +142,7 @@ class SharePreviewServeUploadTest {
     assertEquals(1, seen.size)
   }
 
-  @Test
-  fun `a refusal from the host is reported without the credential in it`() {
+  test("a refusal from the host is reported without the credential in it") {
     val seen = mutableListOf<Recorded>()
     withServer(
       seen,
@@ -170,8 +158,7 @@ class SharePreviewServeUploadTest {
     }
   }
 
-  @Test
-  fun `a bodyless 404 says the lane is off rather than leaving a bare status`() {
+  test("a bodyless 404 says the lane is off rather than leaving a bare status") {
     // A host without `--accept-images` returns a bodyless 404, which alone reads as a wrong URL.
     val seen = mutableListOf<Recorded>()
     withServer(seen, status = 404, body = "") { base ->
@@ -188,8 +175,7 @@ class SharePreviewServeUploadTest {
     }
   }
 
-  @Test
-  fun `a bodyless 405 gets the same explanation as a bodyless 404`() {
+  test("a bodyless 405 gets the same explanation as a bodyless 404") {
     // Disabling the lane can leave a catch-all that matches the path but not POST, so the same
     // configuration answers 405 instead — ServeImageRoutingTest accepts either.
     val seen = mutableListOf<Recorded>()
@@ -202,8 +188,7 @@ class SharePreviewServeUploadTest {
     }
   }
 
-  @Test
-  fun `a 404 that explains itself is passed through as the host wrote it`() {
+  test("a 404 that explains itself is passed through as the host wrote it") {
     val seen = mutableListOf<Recorded>()
     withServer(seen, status = 404, body = "no such image") { base ->
       val reason =
@@ -214,8 +199,7 @@ class SharePreviewServeUploadTest {
     }
   }
 
-  @Test
-  fun `a host token rides in the query, where that host's other routes read it`() {
+  test("a host token rides in the query, where that host's other routes read it") {
     val seen = mutableListOf<Recorded>()
     withServer(seen, status = 201, body = """{"url":"https://h/i/a.png"}""") { base ->
       ServeImageUploader(base, "gho_secret", hostToken = "browse").upload(png(), label = "a.png")
@@ -223,8 +207,7 @@ class SharePreviewServeUploadTest {
     assertTrue(seen.single().query.contains("token=browse"), seen.single().query)
   }
 
-  @Test
-  fun `the real serve host has the route this client posts to`() {
+  test("the real serve host has the route this client posts to") {
     // Against the real distribution, a full upload can't complete (the host authenticates uploaders
     // with GitHub), so this checks the part that drifts: an unknown bearer is refused rather than
     // 404ed, which requires the path, method, host-token query and `Authorization: Bearer` header
@@ -232,11 +215,8 @@ class SharePreviewServeUploadTest {
     //
     // The host token matters: without it the server answers 404, not 401, hiding the token-gated
     // route.
-    val session = ServeDistributionHarness.start()
-    if (session == null) {
-      org.junit.jupiter.api.Assumptions.assumeTrue(false, ServeDistributionHarness.skipReason())
-      return
-    }
+    val session =
+      ServeDistributionHarness.start() ?: skipTest(ServeDistributionHarness.skipReason())
     session.use {
       val file = File.createTempFile("shot", ".png").apply { writeBytes(realPng()) }
       try {
@@ -264,75 +244,67 @@ class SharePreviewServeUploadTest {
       }
     }
   }
+}
 
-  // ---- harness ------------------------------------------------------------------------------
+// ---- harness ------------------------------------------------------------------------------
 
-  private class Recorded(val query: String, val authorization: String?, val bodyBytes: Int)
+private class Recorded(val query: String, val authorization: String?, val bodyBytes: Int)
 
-  /**
-   * A one-shot HTTP endpoint answering [status]/[body] and recording what it was sent; deliberately
-   * dumb so the client can face answers a real host never gives.
-   */
-  private fun withServer(
-    into: MutableList<Recorded>,
-    status: Int,
-    body: String,
-    location: String? = null,
-    block: (String) -> Unit,
-  ) {
-    val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
-    server.createContext("/images") { exchange: HttpExchange ->
-      val sent = exchange.requestBody.readBytes()
-      into +=
-        Recorded(
-          query = exchange.requestURI.query ?: "",
-          authorization = exchange.requestHeaders.getFirst("Authorization"),
-          bodyBytes = sent.size,
-        )
-      location?.let { exchange.responseHeaders.add("Location", it) }
-      val bytes = body.toByteArray()
-      exchange.sendResponseHeaders(status, if (bytes.isEmpty()) -1 else bytes.size.toLong())
-      if (bytes.isNotEmpty()) exchange.responseBody.use { it.write(bytes) }
-      exchange.close()
-    }
-    server.start()
-    try {
-      block("http://127.0.0.1:${server.address.port}")
-    } finally {
-      server.stop(0)
-    }
+/**
+ * A one-shot HTTP endpoint answering [status]/[body] and recording what it was sent; deliberately
+ * dumb so the client can face answers a real host never gives.
+ */
+private fun withServer(
+  into: MutableList<Recorded>,
+  status: Int,
+  body: String,
+  location: String? = null,
+  block: (String) -> Unit,
+) {
+  val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+  server.createContext("/images") { exchange: HttpExchange ->
+    val sent = exchange.requestBody.readBytes()
+    into +=
+      Recorded(
+        query = exchange.requestURI.query ?: "",
+        authorization = exchange.requestHeaders.getFirst("Authorization"),
+        bodyBytes = sent.size,
+      )
+    location?.let { exchange.responseHeaders.add("Location", it) }
+    val bytes = body.toByteArray()
+    exchange.sendResponseHeaders(status, if (bytes.isEmpty()) -1 else bytes.size.toLong())
+    if (bytes.isNotEmpty()) exchange.responseBody.use { it.write(bytes) }
+    exchange.close()
   }
-
-  private fun png(): File =
-    File.createTempFile("shot", ".png").apply {
-      writeBytes(byteArrayOf(1, 2, 3))
-      deleteOnExit()
-    }
-
-  /** A real PNG, for the round trip that goes through the host's content sniff. */
-  private fun realPng(): ByteArray {
-    val header =
-      byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A) +
-        byteArrayOf(0, 0, 0, 13) +
-        "IHDR".toByteArray() +
-        byteArrayOf(0, 0, 0, 2, 0, 0, 0, 2, 8, 2, 0, 0, 0)
-    // Enough of a document for the sniff (signature + IHDR); the host stores bytes, it never
-    // decodes them.
-    return header + ByteArray(16)
+  server.start()
+  try {
+    block("http://127.0.0.1:${server.address.port}")
+  } finally {
+    server.stop(0)
   }
 }
 
+private fun png(): File =
+  File.createTempFile("shot", ".png").apply {
+    writeBytes(byteArrayOf(1, 2, 3))
+    deleteOnExit()
+  }
+
+/** A real PNG, for the round trip that goes through the host's content sniff. */
+private fun realPng(): ByteArray {
+  val header =
+    byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A) +
+      byteArrayOf(0, 0, 0, 13) +
+      "IHDR".toByteArray() +
+      byteArrayOf(0, 0, 0, 2, 0, 0, 0, 2, 8, 2, 0, 0, 0)
+  // Enough of a document for the sniff (signature + IHDR); the host stores bytes, it never
+  // decodes them.
+  return header + ByteArray(16)
+}
+
 /** Rewriting a report's relative image references onto the URLs they were uploaded to. */
-class SharePreviewMarkdownTest {
-
-  private val uploaded =
-    mapOf(
-      "before.png" to "https://preview.coo.ee/i/one.png",
-      "after.png" to "https://preview.coo.ee/i/two.png",
-    )
-
-  @Test
-  fun `references are rewritten by basename, whatever path they used`() {
+val SharePreviewMarkdownTest by testSuite {
+  test("references are rewritten by basename, whatever path they used") {
     val markdown =
       """
       | before | after |
@@ -345,31 +317,33 @@ class SharePreviewMarkdownTest {
     assertTrue(rewritten.contains("![after](https://preview.coo.ee/i/two.png)"), rewritten)
   }
 
-  @Test
-  fun `a reference to something that was not uploaded is left alone`() {
+  test("a reference to something that was not uploaded is left alone") {
     val markdown = "![untouched](diagram.svg) and ![before](before.png)"
     val rewritten = SharePreviewMarkdown.rewrite(markdown, uploaded)
     assertTrue(rewritten.contains("![untouched](diagram.svg)"), rewritten)
     assertTrue(rewritten.contains("https://preview.coo.ee/i/one.png"), rewritten)
   }
 
-  @Test
-  fun `a backticked destination is not treated as a reference`() {
+  test("a backticked destination is not treated as a reference") {
     // The malformed shape the PR-body rule warns about; leave it visibly broken rather than rewrite
     // it.
     val markdown = "![before](`before.png`)"
     assertEquals(markdown, SharePreviewMarkdown.rewrite(markdown, uploaded))
   }
 
-  @Test
-  fun `plain links and surrounding prose are untouched`() {
+  test("plain links and surrounding prose are untouched") {
     val markdown = "See [the report](before.png) — text stays, `code` stays."
     assertEquals(markdown, SharePreviewMarkdown.rewrite(markdown, uploaded))
   }
 
-  @Test
-  fun `an empty map is a no-op`() {
+  test("an empty map is a no-op") {
     val markdown = "![before](before.png)"
     assertEquals(markdown, SharePreviewMarkdown.rewrite(markdown, emptyMap()))
   }
 }
+
+private val uploaded =
+  mapOf(
+    "before.png" to "https://preview.coo.ee/i/one.png",
+    "after.png" to "https://preview.coo.ee/i/two.png",
+  )

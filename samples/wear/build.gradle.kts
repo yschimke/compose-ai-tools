@@ -73,6 +73,5 @@ dependencies {
   // wrapper; the reusable card takes `loading` explicitly.
   implementation(libs.composeai.data.preview.overrides.runtime)
 
-  testImplementation(libs.junit)
   testImplementation(libs.truth)
 }

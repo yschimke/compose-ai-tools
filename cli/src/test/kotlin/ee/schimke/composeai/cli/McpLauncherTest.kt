@@ -1,7 +1,7 @@
 package ee.schimke.composeai.cli
 
+import de.infix.testBalloon.framework.core.testSuite
 import java.io.File
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
@@ -16,28 +16,21 @@ import kotlin.test.assertTrue
  * added (`compose-preview-mcp` IS the server), and it is discovered and cached under its own names
  * so a fetched server and a fetched MCP server never collide.
  */
-class McpLauncherTest {
-
-  private fun argv(vararg args: String) =
-    McpCommand.mcpLaunchCommand("/opt/compose-preview-mcp", args.toList())
-
-  @Test
-  fun `no subcommand word is added`() {
+val McpLauncherTest by testSuite {
+  test("no subcommand word is added") {
     // `serve` passes "serve" to the server binary; the MCP binary has no subcommands at all, so a
     // word added here would be read as an unknown flag.
     assertEquals(listOf("/opt/compose-preview-mcp"), argv())
   }
 
-  @Test
-  fun `caller arguments pass through in order`() {
+  test("caller arguments pass through in order") {
     assertEquals(
       listOf("/opt/compose-preview-mcp", "--project", "/w/app:app", "--streamable-http"),
       argv("--project", "/w/app:app", "--streamable-http"),
     )
   }
 
-  @Test
-  fun `the launcher's own flag is dropped with its value`() {
+  test("the launcher's own flag is dropped with its value") {
     // `--mcp-binary` is this CLI's, not the MCP server's: forwarding it makes every invocation
     // fail on an unknown argument.
     assertEquals(
@@ -46,13 +39,11 @@ class McpLauncherTest {
     )
   }
 
-  @Test
-  fun `a trailing launcher flag consumes nothing that is not there`() {
+  test("a trailing launcher flag consumes nothing that is not there") {
     assertEquals(listOf("/opt/compose-preview-mcp"), argv("--mcp-binary"))
   }
 
-  @Test
-  fun `the flag wins over the environment and PATH`() {
+  test("the flag wins over the environment and PATH") {
     val choice =
       ServerBinaryDiscovery.choose(
         listOf("--mcp-binary", "/from/flag"),
@@ -65,8 +56,7 @@ class McpLauncherTest {
     assertEquals("--mcp-binary", choice?.source)
   }
 
-  @Test
-  fun `the MCP environment variable is read, not the server's`() {
+  test("the MCP environment variable is read, not the server's") {
     val choice =
       ServerBinaryDiscovery.choose(
         emptyList(),
@@ -79,8 +69,7 @@ class McpLauncherTest {
     assertEquals("COMPOSE_PREVIEW_MCP", choice?.source)
   }
 
-  @Test
-  fun `nothing anywhere is a miss, which the caller turns into a fetch`() {
+  test("nothing anywhere is a miss, which the caller turns into a fetch") {
     assertNull(
       ServerBinaryDiscovery.choose(
         emptyList(),
@@ -92,8 +81,7 @@ class McpLauncherTest {
     )
   }
 
-  @Test
-  fun `the two distributions cache and fetch under separate names`() {
+  test("the two distributions cache and fetch under separate names") {
     // Two repositories, two archives. Sharing a cache directory would let an interrupted fetch of
     // one satisfy the completeness check for the other.
     val version = "4.0.0"
@@ -119,8 +107,7 @@ class McpLauncherTest {
     assertTrue(server.path != mcp.path, "expected separate cache roots, both were ${server.path}")
   }
 
-  @Test
-  fun `the MCP server resolves and pins its own release, not the preview server's`() {
+  test("the MCP server resolves and pins its own release, not the preview server's") {
     val seen = mutableListOf<String>()
     val resolved =
       ServerDistributionProvision.latestVersion(
@@ -147,8 +134,7 @@ class McpLauncherTest {
     )
   }
 
-  @Test
-  fun `the installation hint names the MCP binary and what still works without it`() {
+  test("the installation hint names the MCP binary and what still works without it") {
     val hint = ServerBinaryDiscovery.installationHint(ReleasedDistribution.MCP)
     assertTrue(hint.contains("compose-preview-mcp"), hint)
     assertTrue(hint.contains("COMPOSE_PREVIEW_MCP"), hint)
@@ -160,8 +146,7 @@ class McpLauncherTest {
     assertTrue(hint.contains("mcp install"), hint)
   }
 
-  @Test
-  fun `serve names the CLI launcher to the server unless the environment already does`() {
+  test("serve names the CLI launcher to the server unless the environment already does") {
     assertEquals(
       "/home/u/.local/bin/compose-preview",
       McpCommand.cliEnvironment("/home/u/.local/bin/compose-preview", emptyMap()),
@@ -176,3 +161,6 @@ class McpLauncherTest {
     assertNull(McpCommand.cliEnvironment(" ", emptyMap()))
   }
 }
+
+private fun argv(vararg args: String) =
+  McpCommand.mcpLaunchCommand("/opt/compose-preview-mcp", args.toList())

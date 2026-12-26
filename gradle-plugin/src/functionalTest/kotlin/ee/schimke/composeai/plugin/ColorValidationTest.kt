@@ -1,13 +1,12 @@
 package ee.schimke.composeai.plugin
 
 import com.google.common.truth.Truth.assertThat
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.discovery.*
+import ee.schimke.composeai.testsupport.TempFolder
 import java.io.File
 import kotlinx.serialization.json.Json
 import org.gradle.testkit.runner.GradleRunner
-import org.junit.Rule
-import org.junit.Test
-import org.junit.rules.TemporaryFolder
 
 /**
  * Discovery-side coverage for `@Preview(backgroundColor = …)`. Pixel-level checks that the produced
@@ -15,142 +14,147 @@ import org.junit.rules.TemporaryFolder
  * render run); the synthetic tempdir project here can't see the published
  * `ee.schimke.composeai:renderer-desktop` AAR through Maven Central at functional-test time.
  */
-class ColorValidationTest {
+val ColorValidationTest by testSuite {
+  testFixture {
+    object {
+      val tempDir = TempFolder()
+      val json = Json { ignoreUnknownKeys = true }
 
-  @get:Rule val tempDir = TemporaryFolder()
+      fun createColorProject(): File {
+        val projectDir = tempDir.root
 
-  private val json = Json { ignoreUnknownKeys = true }
-
-  private fun createColorProject(): File {
-    val projectDir = tempDir.root
-
-    File(projectDir, "settings.gradle.kts")
-      .writeText(
-        """
-        pluginManagement {
-            repositories {
-                gradlePluginPortal()
-                google()
-                mavenCentral()
+        File(projectDir, "settings.gradle.kts")
+          .writeText(
+            """
+            pluginManagement {
+                repositories {
+                    gradlePluginPortal()
+                    google()
+                    mavenCentral()
+                }
             }
-        }
-        dependencyResolutionManagement {
-            repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
-            repositories {
-                google()
-                mavenCentral()
+            dependencyResolutionManagement {
+                repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+                repositories {
+                    google()
+                    mavenCentral()
+                }
             }
-        }
-        rootProject.name = "test-colors"
-        """
-          .trimIndent(),
-      )
+            rootProject.name = "test-colors"
+            """
+              .trimIndent(),
+          )
 
-    // Uses Android-style @Preview with backgroundColor parameter
-    // For CMP, we use a custom approach since the desktop @Preview doesn't have backgroundColor
-    File(projectDir, "build.gradle.kts")
-      .writeText(
-        """
-        @file:Suppress("DEPRECATION")
-        plugins {
-            kotlin("jvm") version "2.2.21"
-            kotlin("plugin.compose") version "2.2.21"
-            id("org.jetbrains.compose") version "1.10.3"
-            id("ee.schimke.composeai.preview")
-        }
-        dependencies {
-            implementation(compose.desktop.currentOs)
-            implementation(compose.material3)
-            implementation(compose.uiTooling)
-            implementation(compose.components.uiToolingPreview)
-        }
-        java {
-            toolchain { languageVersion.set(JavaLanguageVersion.of(17)) }
-        }
-        """
-          .trimIndent(),
-      )
+        // Uses Android-style @Preview with backgroundColor parameter
+        // For CMP, we use a custom approach since the desktop @Preview doesn't have backgroundColor
+        File(projectDir, "build.gradle.kts")
+          .writeText(
+            """
+            @file:Suppress("DEPRECATION")
+            plugins {
+                kotlin("jvm") version "2.2.21"
+                kotlin("plugin.compose") version "2.2.21"
+                id("org.jetbrains.compose") version "1.10.3"
+                id("ee.schimke.composeai.preview")
+            }
+            dependencies {
+                implementation(compose.desktop.currentOs)
+                implementation(compose.material3)
+                implementation(compose.uiTooling)
+                implementation(compose.components.uiToolingPreview)
+            }
+            java {
+                toolchain { languageVersion.set(JavaLanguageVersion.of(17)) }
+            }
+            """
+              .trimIndent(),
+          )
 
-    File(projectDir, "gradle.properties").writeText("org.gradle.configuration-cache=true\n")
+        File(projectDir, "gradle.properties").writeText("org.gradle.configuration-cache=true\n")
 
-    val srcDir = File(projectDir, "src/main/kotlin/test")
-    srcDir.mkdirs()
-    File(srcDir, "ColorPreviews.kt")
-      .writeText(
-        """
-        package test
+        val srcDir = File(projectDir, "src/main/kotlin/test")
+        srcDir.mkdirs()
+        File(srcDir, "ColorPreviews.kt")
+          .writeText(
+            """
+            package test
 
-        import androidx.compose.ui.tooling.preview.Preview
-        import androidx.compose.foundation.background
-        import androidx.compose.foundation.layout.Box
-        import androidx.compose.foundation.layout.size
-        import androidx.compose.runtime.Composable
-        import androidx.compose.ui.Modifier
-        import androidx.compose.ui.graphics.Color
-        import androidx.compose.ui.unit.dp
+            import androidx.compose.ui.tooling.preview.Preview
+            import androidx.compose.foundation.background
+            import androidx.compose.foundation.layout.Box
+            import androidx.compose.foundation.layout.size
+            import androidx.compose.runtime.Composable
+            import androidx.compose.ui.Modifier
+            import androidx.compose.ui.graphics.Color
+            import androidx.compose.ui.unit.dp
 
-        @Preview(
-            name = "Red",
-            showBackground = true,
-            backgroundColor = 0xFFFF0000,
-            widthDp = 50,
-            heightDp = 50,
-        )
-        @Composable
-        fun RedPreview() {
-            Box(modifier = Modifier.size(50.dp).background(Color.Red))
-        }
+            @Preview(
+                name = "Red",
+                showBackground = true,
+                backgroundColor = 0xFFFF0000,
+                widthDp = 50,
+                heightDp = 50,
+            )
+            @Composable
+            fun RedPreview() {
+                Box(modifier = Modifier.size(50.dp).background(Color.Red))
+            }
 
-        @Preview(
-            name = "Blue",
-            showBackground = true,
-            backgroundColor = 0xFF0000FF,
-            widthDp = 50,
-            heightDp = 50,
-        )
-        @Composable
-        fun BluePreview() {
-            Box(modifier = Modifier.size(50.dp).background(Color.Blue))
-        }
+            @Preview(
+                name = "Blue",
+                showBackground = true,
+                backgroundColor = 0xFF0000FF,
+                widthDp = 50,
+                heightDp = 50,
+            )
+            @Composable
+            fun BluePreview() {
+                Box(modifier = Modifier.size(50.dp).background(Color.Blue))
+            }
 
-        @Preview(
-            name = "Green",
-            showBackground = true,
-            backgroundColor = 0xFF00FF00,
-            widthDp = 50,
-            heightDp = 50,
-        )
-        @Composable
-        fun GreenPreview() {
-            Box(modifier = Modifier.size(50.dp).background(Color.Green))
-        }
-        """
-          .trimIndent(),
-      )
+            @Preview(
+                name = "Green",
+                showBackground = true,
+                backgroundColor = 0xFF00FF00,
+                widthDp = 50,
+                heightDp = 50,
+            )
+            @Composable
+            fun GreenPreview() {
+                Box(modifier = Modifier.size(50.dp).background(Color.Green))
+            }
+            """
+              .trimIndent(),
+          )
 
-    return projectDir
+        return projectDir
+      }
+    }
   }
+    .closeWith {
+      tempDir.close()
+    }
+    .asContextForEach {
+      test("discovered previews have correct backgroundColor params") {
+        val projectDir = createColorProject()
 
-  @Test
-  fun `discovered previews have correct backgroundColor params`() {
-    val projectDir = createColorProject()
+        GradleRunner.create()
+          .withProjectDir(projectDir)
+          .withArguments("composePreviewDiscover")
+          .withPluginClasspath()
+          .build()
 
-    GradleRunner.create()
-      .withProjectDir(projectDir)
-      .withArguments("composePreviewDiscover")
-      .withPluginClasspath()
-      .build()
+        val manifest =
+          json.decodeFromString<PreviewManifest>(
+            File(projectDir, "build/compose-previews/previews.json").readText(),
+          )
 
-    val manifest =
-      json.decodeFromString<PreviewManifest>(
-        File(projectDir, "build/compose-previews/previews.json").readText(),
-      )
+        assertThat(manifest.previews).hasSize(3)
 
-    assertThat(manifest.previews).hasSize(3)
-
-    val colorMap = manifest.previews.associate { it.params.name to it.params.backgroundColor }
-    assertThat(colorMap["Red"]).isEqualTo(0xFFFF0000)
-    assertThat(colorMap["Blue"]).isEqualTo(0xFF0000FF)
-    assertThat(colorMap["Green"]).isEqualTo(0xFF00FF00)
-  }
+        val colorMap = manifest.previews.associate { it.params.name to it.params.backgroundColor }
+        assertThat(colorMap["Red"]).isEqualTo(0xFFFF0000)
+        assertThat(colorMap["Blue"]).isEqualTo(0xFF0000FF)
+        assertThat(colorMap["Green"]).isEqualTo(0xFF00FF00)
+      }
+    }
 }

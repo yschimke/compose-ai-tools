@@ -1,11 +1,11 @@
 package ee.schimke.composeai.cli
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.previewdata.PreviewInfo
 import ee.schimke.composeai.previewdata.PreviewManifest
 import ee.schimke.composeai.previewdata.PreviewModule
 import ee.schimke.composeai.previewdata.PreviewParams
 import java.io.File
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
@@ -15,33 +15,11 @@ import kotlin.test.assertTrue
  * fan-out, while module selection and render narrowing run earlier against a manifest that only
  * knows the function (`Foo`, not `Foo_PARAM_1`).
  */
-class PreviewRowSelectorTest {
-
-  private fun module(path: String) =
-    PreviewModule(path, File("/tmp/compose-preview-test/${path.replace(':', '/')}"))
-
-  private fun preview(id: String, parameterized: Boolean = false) =
-    PreviewInfo(
-      id = id,
-      functionName = id.substringAfterLast('.'),
-      className = "com.example.PreviewsKt",
-      params =
-        PreviewParams(
-          kind = "COMPOSE",
-          previewParameterProviderClassName =
-            if (parameterized) "com.example.SwatchProvider" else null,
-        ),
-    )
-
-  private fun manifest(module: PreviewModule, vararg previews: PreviewInfo) =
-    module to
-      PreviewManifest(module = module.gradlePath, variant = "debug", previews = previews.toList())
+val PreviewRowSelectorTest by testSuite {
 
   // ---------- module selection: the bug from the issue ----------
-
   /** The reproduce case: `compose-preview serve --module :app --id Foo_PARAM_1`. */
-  @Test
-  fun `a row id keeps the module that owns its base preview`() {
+  test("a row id keeps the module that owns its base preview") {
     val app = module(":app")
 
     val selected =
@@ -56,8 +34,7 @@ class PreviewRowSelectorTest {
   }
 
   /** `--filter` and `--preview` naming the same row. */
-  @Test
-  fun `filter and preview accept a row id too`() {
+  test("filter and preview accept a row id too") {
     val app = module(":app")
     val manifests = listOf(manifest(app, preview("Foo", parameterized = true)))
 
@@ -83,8 +60,7 @@ class PreviewRowSelectorTest {
    * The row lane must not become "keep everything on a miss": a preview with no provider has no
    * rows, and the typo diagnostic depends on that.
    */
-  @Test
-  fun `a row-shaped selector still drops a module whose preview has no provider`() {
+  test("a row-shaped selector still drops a module whose preview has no provider") {
     val app = module(":app")
 
     val selected =
@@ -99,8 +75,7 @@ class PreviewRowSelectorTest {
   }
 
   /** And an unrelated module is still dropped — the narrowing is preserved where it's valid. */
-  @Test
-  fun `a row id does not keep modules that own no matching base`() {
+  test("a row id does not keep modules that own no matching base") {
     val app = module(":app")
     val wear = module(":wear")
 
@@ -120,8 +95,7 @@ class PreviewRowSelectorTest {
   }
 
   /** A declared preview whose id genuinely ends in `_1` matches under its own name. */
-  @Test
-  fun `a declared preview whose id ends in an underscore digit matches as itself`() {
+  test("a declared preview whose id ends in an underscore digit matches as itself") {
     val app = module(":app")
 
     val selected =
@@ -140,8 +114,7 @@ class PreviewRowSelectorTest {
    * resolve only to the real one, or `serve` aborts on two modules. A direct hit switches the row
    * lane off, as the daemon only consults `PreviewRowAddress.split` on an exact miss.
    */
-  @Test
-  fun `an exact hit anywhere wins over a hypothetical row of a parameterized preview`() {
+  test("an exact hit anywhere wins over a hypothetical row of a parameterized preview") {
     val app = module(":app")
     val wear = module(":wear")
 
@@ -164,8 +137,7 @@ class PreviewRowSelectorTest {
    * `--filter` is a case-insensitive substring of the final id, so these are all ordinary row
    * requests that `ServeCommand.matches(row.id)` accepts; module selection must agree.
    */
-  @Test
-  fun `filter keeps a parameterized preview for any row-shaped spelling`() {
+  test("filter keeps a parameterized preview for any row-shaped spelling") {
     val app = module(":app")
     val manifests = listOf(manifest(app, preview("Foo", parameterized = true)))
 
@@ -185,8 +157,7 @@ class PreviewRowSelectorTest {
    * names both a parameterized `Foo`'s `Foo_Crimson` and an ordinary `CrimsonButton`. Only `--id`
    * is single-target.
    */
-  @Test
-  fun `a direct filter hit does not suppress other modules' row owners`() {
+  test("a direct filter hit does not suppress other modules' row owners") {
     val app = module(":app")
     val ui = module(":ui")
 
@@ -206,8 +177,7 @@ class PreviewRowSelectorTest {
   }
 
   /** Same for the loose `--preview` form, which is a substring rule too. */
-  @Test
-  fun `a direct preview-ref hit does not suppress other modules' row owners`() {
+  test("a direct preview-ref hit does not suppress other modules' row owners") {
     val app = module(":app")
     val ui = module(":ui")
 
@@ -233,8 +203,7 @@ class PreviewRowSelectorTest {
    * [selectRequestedResults]). Extension commands only know declared ids, so they stay strict and
    * fail before rendering.
    */
-  @Test
-  fun `the row lane is off for commands that cannot expand rows`() {
+  test("the row lane is off for commands that cannot expand rows") {
     val app = module(":app")
     val manifests = listOf(manifest(app, preview("Foo", parameterized = true)))
 
@@ -263,8 +232,7 @@ class PreviewRowSelectorTest {
   }
 
   /** The same undecidability applies to `--preview`, whose loose form is also a substring rule. */
-  @Test
-  fun `preview ref keeps a parameterized preview for a row label`() {
+  test("preview ref keeps a parameterized preview for a row label") {
     val app = module(":app")
 
     assertEquals(
@@ -281,8 +249,7 @@ class PreviewRowSelectorTest {
   }
 
   /** The selectors intersect, so a row id on one must not cancel a normal match on another. */
-  @Test
-  fun `an intersecting id and filter both still apply`() {
+  test("an intersecting id and filter both still apply") {
     val app = module(":app")
     val manifests = listOf(manifest(app, preview("Foo", parameterized = true)))
 
@@ -304,13 +271,11 @@ class PreviewRowSelectorTest {
   }
 
   // ---------- render narrowing: keep #3730's optimisation for row requests ----------
-
   /**
    * Keeping the module isn't enough: the scope must select the base preview, or it falls back to
    * `FULL` and renders the whole module.
    */
-  @Test
-  fun `a row id narrows the gradle render to its base preview`() {
+  test("a row id narrows the gradle render to its base preview") {
     val app = module(":app")
 
     val scope =
@@ -331,8 +296,7 @@ class PreviewRowSelectorTest {
    * lane for `show` / `render`. Without the flag the module renders in full; without row-aware
    * output filtering the command prints "No previews matched." anyway.
    */
-  @Test
-  fun `show and render narrow a row id to its base preview`() {
+  test("show and render narrow a row id to its base preview") {
     val app = module(":app")
     val manifests = listOf(manifest(app, preview("Foo", parameterized = true), preview("Other")))
     val expected = listOf("-P${PreviewRenderScope.GRADLE_PROPERTY}=${PreviewRenderScope.ANCHOR}Foo")
@@ -353,3 +317,23 @@ class PreviewRowSelectorTest {
     }
   }
 }
+
+private fun module(path: String) =
+  PreviewModule(path, File("/tmp/compose-preview-test/${path.replace(':', '/')}"))
+
+private fun preview(id: String, parameterized: Boolean = false) =
+  PreviewInfo(
+    id = id,
+    functionName = id.substringAfterLast('.'),
+    className = "com.example.PreviewsKt",
+    params =
+      PreviewParams(
+        kind = "COMPOSE",
+        previewParameterProviderClassName =
+          if (parameterized) "com.example.SwatchProvider" else null,
+      ),
+  )
+
+private fun manifest(module: PreviewModule, vararg previews: PreviewInfo) =
+  module to
+    PreviewManifest(module = module.gradlePath, variant = "debug", previews = previews.toList())

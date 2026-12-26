@@ -1,18 +1,17 @@
 package ee.schimke.composeai.cli
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.discovery.Capture
 import ee.schimke.composeai.discovery.PreviewInfo
 import ee.schimke.composeai.discovery.PreviewManifest
 import java.nio.file.Files
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
-class BazelCaptureReuseTest {
-  @Test
-  fun `captures rendered from earlier artifacts are never reused`() {
+val BazelCaptureReuseTest by testSuite {
+  test("captures rendered from earlier artifacts are never reused") {
     val root = Files.createTempDirectory("bazel-capture-reuse").toFile()
     try {
       val app = root.resolve("app.jar").apply { writeText("first build") }

@@ -1,9 +1,8 @@
 package ee.schimke.composeai.cli
 
+import de.infix.testBalloon.framework.core.testSuite
 import java.io.File
 import java.nio.file.Files
-import kotlin.test.AfterTest
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -23,141 +22,150 @@ import org.gradle.testkit.runner.TaskOutcome
  *
  * Uses TestKit's default (wrapper) Gradle so the real validation fires.
  */
-class InitScriptExclusiveContentReproducerTest {
+val InitScriptExclusiveContentReproducerTest by testSuite {
+  testFixture {
+    object {
+      val tempDirs = mutableListOf<File>()
 
-  private val tempDirs = mutableListOf<File>()
+      fun tempDir(prefix: String = "compose-preview-confetti-"): File =
+        Files.createTempDirectory(prefix).toFile().also { tempDirs += it }
 
-  @AfterTest
-  fun cleanup() {
-    tempDirs.forEach { it.deleteRecursively() }
-  }
-
-  private fun tempDir(prefix: String = "compose-preview-confetti-"): File =
-    Files.createTempDirectory(prefix).toFile().also { tempDirs += it }
-
-  /**
-   * A minimal project mirroring Confetti's settings: `exclusiveContent` inside `pluginManagement {
-   * listOf(repositories, dependencyResolutionManagement.repositories).forEach { ... } }`. `:app`
-   * has a `plugins { }` block (so the buildscript classpath is evaluated) and no buildscript
-   * repositories of its own.
-   */
-  private fun createConfettiShapedProject(): File {
-    val root = tempDir()
-    File(root, "settings.gradle.kts")
-      .writeText(
-        """
-        pluginManagement {
-            listOf(repositories, dependencyResolutionManagement.repositories).forEach {
-                it.apply {
-                    google()
-                    mavenCentral()
-                    exclusiveContent {
-                        forRepository { it.maven("https://example.com/m2") }
-                        filter { includeVersionByRegex("com.example.snapshots", ".*", ".*SNAPSHOT.*") }
+      /**
+       * A minimal project mirroring Confetti's settings: `exclusiveContent` inside
+       * `pluginManagement { listOf(repositories,
+       * dependencyResolutionManagement.repositories).forEach { ... } }`. `:app` has a `plugins { }`
+       * block (so the buildscript classpath is evaluated) and no buildscript repositories of its
+       * own.
+       */
+      fun createConfettiShapedProject(): File {
+        val root = tempDir()
+        File(root, "settings.gradle.kts")
+          .writeText(
+            """
+            pluginManagement {
+                listOf(repositories, dependencyResolutionManagement.repositories).forEach {
+                    it.apply {
+                        google()
+                        mavenCentral()
+                        exclusiveContent {
+                            forRepository { it.maven("https://example.com/m2") }
+                            filter { includeVersionByRegex("com.example.snapshots", ".*", ".*SNAPSHOT.*") }
+                        }
                     }
                 }
             }
-        }
-        rootProject.name = "confetti-repro"
-        include(":app")
-        """
-          .trimIndent(),
-      )
-    File(root, "build.gradle.kts").writeText("// root build script — intentionally empty\n")
-    val app = File(root, "app").apply { mkdirs() }
-    File(app, "build.gradle.kts").writeText("""plugins { kotlin("jvm") version "2.2.21" }""")
-    return root
-  }
-
-  @Test
-  fun `init script configures cleanly against a Confetti-shaped project with no module buildscript repos`() {
-    // Neither adding repos nor injecting a raw coordinate may happen for a repo-less module (either
-    // crashes configuration). Here the coordinate isn't resolvable, so the detached resolution
-    // fails quietly and configuration completes; the resolvable case is the next test.
-    val project = createConfettiShapedProject()
-    val initScript = materializeInitScript(tempDir(), "0.11.9")
-
-    val result =
-      GradleRunner.create()
-        .withProjectDir(project)
-        .withArguments(":app:help", "--init-script", initScript.absolutePath, "--stacktrace")
-        .forwardOutput()
-        .build()
-
-    assertFalse(
-      result.output.contains("exclusive repository content"),
-      "init script tripped the exclusiveContent validation — the repositories sub-block of " +
-        "the buildscript injection isn't being suppressed; full output:\n${result.output}",
-    )
-    assertFalse(
-      result.output.contains("Cannot resolve external dependency"),
-      "init script tried to inject the classpath dep on a module without buildscript " +
-        "repositories — would crash the whole Tooling API query; full output:\n${result.output}",
-    )
-    assertEquals(
-      TaskOutcome.SUCCESS,
-      result.task(":app:help")?.outcome,
-      "expected :app:help to succeed against a Confetti-shaped project; got:\n${result.output}",
-    )
-    assertFalse(
-      result.output.contains("settings.gradle.kts declares exclusiveContent"),
-      "init script should not emit lifecycle logs nudging the user to apply the plugin; got:\n" +
-        result.output,
-    )
-  }
-
-  @Test
-  fun `init script still injects buildscript classpath when settings has no exclusiveContent`() {
-    // The guard must be narrow: without exclusiveContent the buildscript injection still happens.
-    // Plugin resolution may fail here, but the failure must not be the exclusiveContent validation.
-    val root = tempDir()
-    File(root, "settings.gradle.kts")
-      .writeText(
-        """
-        pluginManagement { repositories { gradlePluginPortal() } }
-        dependencyResolutionManagement { repositories { mavenCentral(); google() } }
-        rootProject.name = "no-exclusive-content"
-        """
-          .trimIndent(),
-      )
-    File(root, "build.gradle.kts").writeText("// intentionally empty\n")
-
-    val initScript = materializeInitScript(tempDir(), "0.11.9")
-
-    val runner =
-      GradleRunner.create()
-        .withProjectDir(root)
-        .withArguments("help", "--init-script", initScript.absolutePath)
-        .forwardOutput()
-
-    val output =
-      try {
-        runner.build().output
-      } catch (e: Exception) {
-        e.message.orEmpty()
+            rootProject.name = "confetti-repro"
+            include(":app")
+            """
+              .trimIndent(),
+          )
+        File(root, "build.gradle.kts").writeText("// root build script — intentionally empty\n")
+        val app = File(root, "app").apply { mkdirs() }
+        File(app, "build.gradle.kts").writeText("""plugins { kotlin("jvm") version "2.2.21" }""")
+        return root
       }
-    assertFalse(
-      output.contains("exclusive repository content"),
-      "exclusiveContent validation fired on a settings file that doesn't declare it — " +
-        "scanner false-positive would silently disable auto-inject for vanilla consumers; " +
-        "output:\n$output",
-    )
+    }
   }
+    .closeWith {
+      tempDirs.forEach { it.deleteRecursively() }
+    }
+    .asContextForEach {
+      test(
+        "init script configures cleanly against a Confetti-shaped project with no module buildscript repos",
+      ) {
+        // Neither adding repos nor injecting a raw coordinate may happen for a repo-less module
+        // (either
+        // crashes configuration). Here the coordinate isn't resolvable, so the detached resolution
+        // fails quietly and configuration completes; the resolvable case is the next test.
+        val project = createConfettiShapedProject()
+        val initScript = materializeInitScript(tempDir(), "0.11.9")
 
-  @Test
-  fun `init script applies the plugin via detached-config files() in the exclusiveContent shape`() {
-    // When the coordinate is resolvable, the files() path actually applies the plugin. Two stub
-    // plugins go to a local repo: `ee.schimke.composeai.preview` (prints a marker) and a fake
-    // `com.android.application` (the withPlugin host that triggers auto-inject).
-    val repo = tempDir("compose-preview-repro-repo-")
-    publishStubPlugins(repo, tempDir("compose-preview-repro-stubs-"))
+        val result =
+          GradleRunner.create()
+            .withProjectDir(project)
+            .withArguments(":app:help", "--init-script", initScript.absolutePath, "--stacktrace")
+            .forwardOutput()
+            .build()
 
-    val root = tempDir()
-    // exclusiveContent shared into pluginManagement and dependencyResolutionManagement, with the
-    // stub repo in both; `:app` declares no buildscript repositories.
-    File(root, "settings.gradle.kts")
-      .writeText(
-        """
+        assertFalse(
+          result.output.contains("exclusive repository content"),
+          "init script tripped the exclusiveContent validation — the repositories sub-block of " +
+            "the buildscript injection isn't being suppressed; full output:\n${result.output}",
+        )
+        assertFalse(
+          result.output.contains("Cannot resolve external dependency"),
+          "init script tried to inject the classpath dep on a module without buildscript " +
+            "repositories — would crash the whole Tooling API query; full output:\n${result.output}",
+        )
+        assertEquals(
+          TaskOutcome.SUCCESS,
+          result.task(":app:help")?.outcome,
+          "expected :app:help to succeed against a Confetti-shaped project; got:\n${result.output}",
+        )
+        assertFalse(
+          result.output.contains("settings.gradle.kts declares exclusiveContent"),
+          "init script should not emit lifecycle logs nudging the user to apply the plugin; got:\n" +
+            result.output,
+        )
+      }
+
+      test(
+        "init script still injects buildscript classpath when settings has no exclusiveContent",
+      ) {
+        // The guard must be narrow: without exclusiveContent the buildscript injection still
+        // happens.
+        // Plugin resolution may fail here, but the failure must not be the exclusiveContent
+        // validation.
+        val root = tempDir()
+        File(root, "settings.gradle.kts")
+          .writeText(
+            """
+            pluginManagement { repositories { gradlePluginPortal() } }
+            dependencyResolutionManagement { repositories { mavenCentral(); google() } }
+            rootProject.name = "no-exclusive-content"
+            """
+              .trimIndent(),
+          )
+        File(root, "build.gradle.kts").writeText("// intentionally empty\n")
+
+        val initScript = materializeInitScript(tempDir(), "0.11.9")
+
+        val runner =
+          GradleRunner.create()
+            .withProjectDir(root)
+            .withArguments("help", "--init-script", initScript.absolutePath)
+            .forwardOutput()
+
+        val output =
+          try {
+            runner.build().output
+          } catch (e: Exception) {
+            e.message.orEmpty()
+          }
+        assertFalse(
+          output.contains("exclusive repository content"),
+          "exclusiveContent validation fired on a settings file that doesn't declare it — " +
+            "scanner false-positive would silently disable auto-inject for vanilla consumers; " +
+            "output:\n$output",
+        )
+      }
+
+      test(
+        "init script applies the plugin via detached-config files() in the exclusiveContent shape",
+      ) {
+        // When the coordinate is resolvable, the files() path actually applies the plugin. Two stub
+        // plugins go to a local repo: `ee.schimke.composeai.preview` (prints a marker) and a fake
+        // `com.android.application` (the withPlugin host that triggers auto-inject).
+        val repo = tempDir("compose-preview-repro-repo-")
+        publishStubPlugins(repo, tempDir("compose-preview-repro-stubs-"))
+
+        val root = tempDir()
+        // exclusiveContent shared into pluginManagement and dependencyResolutionManagement, with
+        // the
+        // stub repo in both; `:app` declares no buildscript repositories.
+        File(root, "settings.gradle.kts")
+          .writeText(
+            """
         pluginManagement {
             repositories {
                 maven { url = uri("${repo.toURI()}") }
@@ -181,37 +189,38 @@ class InitScriptExclusiveContentReproducerTest {
         rootProject.name = "confetti-repro-apply"
         include(":app")
         """
-          .trimIndent(),
-      )
-    File(root, "build.gradle.kts").writeText("// root build script — intentionally empty\n")
-    val app = File(root, "app").apply { mkdirs() }
-    File(app, "build.gradle.kts")
-      .writeText("""plugins { id("com.android.application") version "1.0" }""")
+              .trimIndent(),
+          )
+        File(root, "build.gradle.kts").writeText("// root build script — intentionally empty\n")
+        val app = File(root, "app").apply { mkdirs() }
+        File(app, "build.gradle.kts")
+          .writeText("""plugins { id("com.android.application") version "1.0" }""")
 
-    val initScript = materializeInitScript(tempDir(), "1.0")
+        val initScript = materializeInitScript(tempDir(), "1.0")
 
-    val result =
-      GradleRunner.create()
-        .withProjectDir(root)
-        .withArguments(":app:help", "--init-script", initScript.absolutePath, "--stacktrace")
-        .forwardOutput()
-        .build()
+        val result =
+          GradleRunner.create()
+            .withProjectDir(root)
+            .withArguments(":app:help", "--init-script", initScript.absolutePath, "--stacktrace")
+            .forwardOutput()
+            .build()
 
-    assertFalse(
-      result.output.contains("exclusive repository content"),
-      "init script tripped the exclusiveContent validation; full output:\n${result.output}",
-    )
-    assertEquals(
-      TaskOutcome.SUCCESS,
-      result.task(":app:help")?.outcome,
-      "expected :app:help to succeed; got:\n${result.output}",
-    )
-    assertTrue(
-      result.output.contains("COMPOSE-PREVIEW-APPLIED to :app"),
-      "expected the compose-preview plugin to be auto-injected and applied to :app via the " +
-        "detached-config files() path; full output:\n${result.output}",
-    )
-  }
+        assertFalse(
+          result.output.contains("exclusive repository content"),
+          "init script tripped the exclusiveContent validation; full output:\n${result.output}",
+        )
+        assertEquals(
+          TaskOutcome.SUCCESS,
+          result.task(":app:help")?.outcome,
+          "expected :app:help to succeed; got:\n${result.output}",
+        )
+        assertTrue(
+          result.output.contains("COMPOSE-PREVIEW-APPLIED to :app"),
+          "expected the compose-preview plugin to be auto-injected and applied to :app via the " +
+            "detached-config files() path; full output:\n${result.output}",
+        )
+      }
+    }
 }
 
 /**

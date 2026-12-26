@@ -1,5 +1,6 @@
 package ee.schimke.composeai.cli.serve
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.daemon.protocol.DataFetchParams
 import ee.schimke.composeai.daemon.protocol.DataFetchResult
 import ee.schimke.composeai.daemon.protocol.PreviewOverrides
@@ -17,7 +18,6 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
-import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -33,29 +33,8 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
-class ServeRenderHostTest {
-
-  private val previewId = "com.example.Red"
-
-  private fun newRenderRoot(): File =
-    java.nio.file.Files.createTempDirectory("serve-host").toFile().also { it.deleteOnExit() }
-
-  private fun host(session: RenderSession): ServeRenderHost =
-    ServeRenderHost(
-      session = session,
-      previews =
-        listOf(
-          ServePreview(
-            previewId,
-            "Red",
-            dataProductKinds = setOf(ServeRenderHost.SCROLL_LONG_KIND),
-          ),
-        ),
-      renderTimeoutSeconds = 30,
-    )
-
-  @Test
-  fun `identical requests are served from cache after one render`() {
+val ServeRenderHostTest by testSuite {
+  test("identical requests are served from cache after one render") {
     val session = FakeRenderSession(newRenderRoot())
     host(session).use { h ->
       val first = h.render(previewId, PreviewOverrides(uiMode = UiMode.DARK))
@@ -67,8 +46,7 @@ class ServeRenderHostTest {
     }
   }
 
-  @Test
-  fun `a render naming a file outside the session's workspace is not served`() {
+  test("a render naming a file outside the session's workspace is not served") {
     // The daemon's own code decides what pngPath says. The host must answer with the daemon's
     // output, never with some other file of this process that the daemon named.
     val secret =
@@ -88,8 +66,7 @@ class ServeRenderHostTest {
     }
   }
 
-  @Test
-  fun `renderFailed completes the wait immediately instead of sleeping out the budget`() {
+  test("renderFailed completes the wait immediately instead of sleeping out the budget") {
     // `renderFailed` must complete the pending latch; otherwise a broken preview holds renderLock
     // for the whole render budget.
     lateinit var session: FakeRenderSession
@@ -120,8 +97,7 @@ class ServeRenderHostTest {
     }
   }
 
-  @Test
-  fun `a fatal linkage failure trips the breaker instead of being retried forever`() {
+  test("a fatal linkage failure trips the breaker instead of being retried forever") {
     // Issue #3448: an UnsatisfiedLinkError — a JVM linkage failure that cannot succeed on retry,
     // ever, for any input — was retried 3794 times in ~14 minutes. The daemon must be asked once.
     val linkage =
@@ -168,8 +144,7 @@ class ServeRenderHostTest {
     }
   }
 
-  @Test
-  fun `different overrides each render`() {
+  test("different overrides each render") {
     val session = FakeRenderSession(newRenderRoot())
     host(session).use { h ->
       h.render(previewId, PreviewOverrides(uiMode = UiMode.LIGHT))
@@ -178,8 +153,7 @@ class ServeRenderHostTest {
     }
   }
 
-  @Test
-  fun `a render backs off to Busy when the daemon lock is held, not blocking the render budget`() {
+  test("a render backs off to Busy when the daemon lock is held, not blocking the render budget") {
     // With a 30s budget, a render holding the lock must not block a concurrent render for the whole
     // budget (that pins shared HTTP slots); it backs off to Busy near the bounded wait.
     val firstHoldsLock = CountDownLatch(1)
@@ -226,8 +200,7 @@ class ServeRenderHostTest {
     }
   }
 
-  @Test
-  fun `gesturesRenderable follows the daemon's advertised gesture capability`() {
+  test("gesturesRenderable follows the daemon's advertised gesture capability") {
     // An Android-style backend advertises "gestures" ⇒ the viewer offers the hint control.
     host(FakeRenderSession(newRenderRoot(), supportedOverrides = listOf("gestures"))).use { h ->
       assertTrue(h.gesturesRenderable, "gestures in supportedOverrides ⇒ renderable")
@@ -238,8 +211,7 @@ class ServeRenderHostTest {
     }
   }
 
-  @Test
-  fun `hasSvgExport enables the daemon's figma-svg data products on open`() {
+  test("hasSvgExport enables the daemon's figma-svg data products on open") {
     // compose/figma-svg is registered inactive; the host must enable it on open and advertise SVG
     // export, or `.svg` renders fail `-32020 kind not advertised`.
     val session = FakeRenderSession(newRenderRoot())
@@ -260,8 +232,7 @@ class ServeRenderHostTest {
     }
   }
 
-  @Test
-  fun `full-page export is hidden for a preview without long-scroll metadata`() {
+  test("full-page export is hidden for a preview without long-scroll metadata") {
     val session = FakeRenderSession(newRenderRoot())
     ServeRenderHost(
         session = session,
@@ -274,8 +245,7 @@ class ServeRenderHostTest {
       }
   }
 
-  @Test
-  fun `hasSvgExport is false when the daemon lacks figma-svg`() {
+  test("hasSvgExport is false when the daemon lacks figma-svg") {
     // A backend without the figma-svg producer reports the ids as unknown; the host must then offer
     // no SVG export rather than dead-ending an override .svg in a 500.
     host(FakeRenderSession(newRenderRoot(), figmaSvgAvailable = false)).use { h ->
@@ -288,8 +258,7 @@ class ServeRenderHostTest {
     }
   }
 
-  @Test
-  fun `renderSvg short-circuits to NotFound when figma-svg is unavailable`() {
+  test("renderSvg short-circuits to NotFound when figma-svg is unavailable") {
     // Without the producer the SVG methods must not call fetchData (a `-32020` 500); they return
     // NotFound.
     val session = FakeRenderSession(newRenderRoot(), figmaSvgAvailable = false)
@@ -307,8 +276,7 @@ class ServeRenderHostTest {
     }
   }
 
-  @Test
-  fun `renderSvg returns the figma-svg for the given overrides`() {
+  test("renderSvg returns the figma-svg for the given overrides") {
     val session = FakeRenderSession(newRenderRoot())
     host(session).use { h ->
       val out = h.renderSvg(previewId, PreviewOverrides(uiMode = UiMode.DARK))
@@ -317,8 +285,7 @@ class ServeRenderHostTest {
     }
   }
 
-  @Test
-  fun `renderScrollSvg returns the full-page figma-svg-long export`() {
+  test("renderScrollSvg returns the full-page figma-svg-long export") {
     val session = FakeRenderSession(newRenderRoot())
     host(session).use { h ->
       val out = h.renderScrollSvg(previewId, PreviewOverrides())
@@ -334,8 +301,7 @@ class ServeRenderHostTest {
     }
   }
 
-  @Test
-  fun `renderScrollSvg serves identical requests from cache`() {
+  test("renderScrollSvg serves identical requests from cache") {
     val session = FakeRenderSession(newRenderRoot())
     host(session).use { h ->
       val a = h.renderScrollSvg(previewId, PreviewOverrides())
@@ -350,8 +316,9 @@ class ServeRenderHostTest {
     }
   }
 
-  @Test
-  fun `renderScrollSvg is override-aware — distinct overrides re-render and don't collide in cache`() {
+  test(
+    "renderScrollSvg is override-aware — distinct overrides re-render and don't collide in cache",
+  ) {
     val session = FakeRenderSession(newRenderRoot())
     host(session).use { h ->
       val dark = h.renderScrollSvg(previewId, PreviewOverrides(uiMode = UiMode.DARK))
@@ -377,16 +344,14 @@ class ServeRenderHostTest {
     }
   }
 
-  @Test
-  fun `renderScrollSvg 404s an unknown preview`() {
+  test("renderScrollSvg 404s an unknown preview") {
     val session = FakeRenderSession(newRenderRoot())
     host(session).use { h ->
       assertTrue(h.renderScrollSvg("no.such.Preview", PreviewOverrides()) is SvgOutcome.NotFound)
     }
   }
 
-  @Test
-  fun `renderScrollPng returns an override-aware full-page PNG and caches it`() {
+  test("renderScrollPng returns an override-aware full-page PNG and caches it") {
     val session = FakeRenderSession(newRenderRoot())
     host(session).use { h ->
       val dark = h.renderScrollPng(previewId, PreviewOverrides(uiMode = UiMode.DARK))
@@ -410,16 +375,14 @@ class ServeRenderHostTest {
     }
   }
 
-  @Test
-  fun `renderScrollPng 404s an unknown preview`() {
+  test("renderScrollPng 404s an unknown preview") {
     val session = FakeRenderSession(newRenderRoot())
     host(session).use { h ->
       assertEquals(RenderOutcome.NotFound, h.renderScrollPng("no.such.Preview", PreviewOverrides()))
     }
   }
 
-  @Test
-  fun `renderSvg serves identical requests from cache`() {
+  test("renderSvg serves identical requests from cache") {
     val session = FakeRenderSession(newRenderRoot())
     host(session).use { h ->
       val first = h.renderSvg(previewId, PreviewOverrides(uiMode = UiMode.DARK))
@@ -440,8 +403,7 @@ class ServeRenderHostTest {
     }
   }
 
-  @Test
-  fun `renderSvg is not stale when the png for those overrides is already cached`() {
+  test("renderSvg is not stale when the png for those overrides is already cached") {
     val session = FakeRenderSession(newRenderRoot())
     host(session).use { h ->
       // Cache the dark PNG, then render light — the shared per-preview SVG file is now light's.
@@ -454,8 +416,7 @@ class ServeRenderHostTest {
     }
   }
 
-  @Test
-  fun `renderSlots returns the declared dp-slot markers for the given overrides`() {
+  test("renderSlots returns the declared dp-slot markers for the given overrides") {
     val session = FakeRenderSession(newRenderRoot())
     host(session).use { h ->
       val out = h.renderSlots(previewId, PreviewOverrides(uiMode = UiMode.DARK))
@@ -472,8 +433,7 @@ class ServeRenderHostTest {
     }
   }
 
-  @Test
-  fun `renderSlots serves identical requests from cache`() {
+  test("renderSlots serves identical requests from cache") {
     val session = FakeRenderSession(newRenderRoot())
     host(session).use { h ->
       h.renderSlots(previewId, PreviewOverrides(uiMode = UiMode.DARK))
@@ -486,8 +446,7 @@ class ServeRenderHostTest {
     }
   }
 
-  @Test
-  fun `renderAnnotations projects the semantics tree into typography and theme layers`() {
+  test("renderAnnotations projects the semantics tree into typography and theme layers") {
     val session = FakeRenderSession(newRenderRoot())
     host(session).use { h ->
       val out = h.renderAnnotations(previewId, PreviewOverrides(uiMode = UiMode.DARK))
@@ -533,8 +492,7 @@ class ServeRenderHostTest {
     }
   }
 
-  @Test
-  fun `renderAnnotations joins Material typography consumers to semantics by node id`() {
+  test("renderAnnotations joins Material typography consumers to semantics by node id") {
     val theme =
       Json.parseToJsonElement(
         """
@@ -592,8 +550,7 @@ class ServeRenderHostTest {
     }
   }
 
-  @Test
-  fun `renderAnnotations serves identical requests from cache`() {
+  test("renderAnnotations serves identical requests from cache") {
     val session = FakeRenderSession(newRenderRoot())
     host(session).use { h ->
       h.renderAnnotations(previewId, PreviewOverrides(uiMode = UiMode.DARK))
@@ -606,8 +563,7 @@ class ServeRenderHostTest {
     }
   }
 
-  @Test
-  fun `renderA11y merges the hierarchy with ATF findings and touch targets`() {
+  test("renderA11y merges the hierarchy with ATF findings and touch targets") {
     val session =
       FakeRenderSession(
         newRenderRoot(),
@@ -640,8 +596,7 @@ class ServeRenderHostTest {
     }
   }
 
-  @Test
-  fun `renderA11y still draws the focus map when the backend has no ATF products`() {
+  test("renderA11y still draws the focus map when the backend has no ATF products") {
     // Desktop advertises no `a11y/touchTargets` and returns empty `a11y/atf`; the overlay must
     // still draw from the hierarchy.
     val session =
@@ -667,8 +622,7 @@ class ServeRenderHostTest {
     }
   }
 
-  @Test
-  fun `renderA11y enables the daemon's inactive a11y extension before fetching`() {
+  test("renderA11y enables the daemon's inactive a11y extension before fetching") {
     // Inspection products are registered inactive, so `renderA11y` must run the enable itself;
     // otherwise a per-preview daemon nobody else enabled fails every a11y fetch with `-32020`.
     lateinit var session: FakeRenderSession
@@ -704,8 +658,7 @@ class ServeRenderHostTest {
     }
   }
 
-  @Test
-  fun `renderA11y is NotFound rather than a 500 when the backend has no a11y extension`() {
+  test("renderA11y is NotFound rather than a 500 when the backend has no a11y extension") {
     // Like `renderSvg`: a backend reporting the extension unknown 404s instead of fetching into a
     // `-32020`.
     val session =
@@ -722,8 +675,7 @@ class ServeRenderHostTest {
     }
   }
 
-  @Test
-  fun `renderA11y reports a daemon that cannot be opened instead of throwing`() {
+  test("renderA11y reports a daemon that cannot be opened instead of throwing") {
     // The enable now opens the daemon in this lane, and that open throws through the lazy (so it
     // can be retried); it must surface as an outcome, not an exception, so the route logs and
     // answers 500.
@@ -753,31 +705,21 @@ class ServeRenderHostTest {
     assertEquals(2, opens.get(), "a failed open must not be remembered as the answer")
   }
 
-  @Test
-  fun `renderA11y is NotFound for an unknown preview`() {
+  test("renderA11y is NotFound for an unknown preview") {
     val session = FakeRenderSession(newRenderRoot())
     host(session).use { h ->
       assertTrue(h.renderA11y("nope", PreviewOverrides()) is A11yOutcome.NotFound)
     }
   }
 
-  private fun a11yFetch(kind: String, json: String) =
-    ee.schimke.composeai.daemon.protocol.DataFetchResult(
-      kind = kind,
-      schemaVersion = 1,
-      payload = Json.parseToJsonElement(json),
-    )
-
-  @Test
-  fun `renderSlots is NotFound for an unknown preview`() {
+  test("renderSlots is NotFound for an unknown preview") {
     val session = FakeRenderSession(newRenderRoot())
     host(session).use { h ->
       assertTrue(h.renderSlots("nope", PreviewOverrides()) is SlotsOutcome.NotFound)
     }
   }
 
-  @Test
-  fun `renderSvg inlines hybrid figma-raster crops as data URIs`() {
+  test("renderSvg inlines hybrid figma-raster crops as data URIs") {
     val session = FakeRenderSession(newRenderRoot(), hybridSvg = true)
     host(session).use { h ->
       val out = h.renderSvg(previewId, PreviewOverrides())
@@ -789,8 +731,7 @@ class ServeRenderHostTest {
     }
   }
 
-  @Test
-  fun `concurrent identical requests coalesce to a single render`() {
+  test("concurrent identical requests coalesce to a single render") {
     val session = FakeRenderSession(newRenderRoot())
     host(session).use { h ->
       val threads = 16
@@ -813,8 +754,7 @@ class ServeRenderHostTest {
     }
   }
 
-  @Test
-  fun `unknown preview id is NotFound without rendering`() {
+  test("unknown preview id is NotFound without rendering") {
     val session = FakeRenderSession(newRenderRoot())
     host(session).use { h ->
       assertEquals(RenderOutcome.NotFound, h.render("com.example.Missing", PreviewOverrides()))
@@ -822,8 +762,7 @@ class ServeRenderHostTest {
     }
   }
 
-  @Test
-  fun `a coalesced override render is retried until accepted, not failed`() {
+  test("a coalesced override render is retried until accepted, not failed") {
     // The daemon coalesce-rejects an override-bearing render whose previewId is already in flight,
     // expecting the client to resubmit. ServeRenderHost must retry rather than surface a 500.
     val session = FakeRenderSession(newRenderRoot(), coalescedOverrideRejections = 2)
@@ -835,8 +774,7 @@ class ServeRenderHostTest {
     }
   }
 
-  @Test
-  fun `a late renderFinished from a timed-out render does not corrupt the next render`() {
+  test("a late renderFinished from a timed-out render does not corrupt the next render") {
     // Render 1 times out (its renderFinished arrives late); render 2's stale event arrives before
     // its fresh one and must be drained, not cached under render 2's key.
     val session =
@@ -869,8 +807,7 @@ class ServeRenderHostTest {
       }
   }
 
-  @Test
-  fun `interrupting a bounded render quarantines its late daemon event`() {
+  test("interrupting a bounded render quarantines its late daemon event") {
     val firstSubmitted = CountDownLatch(1)
     val session =
       FakeRenderSession(
@@ -903,8 +840,7 @@ class ServeRenderHostTest {
       }
   }
 
-  @Test
-  fun `interrupt after terminal event does not quarantine the next render`() {
+  test("interrupt after terminal event does not quarantine the next render") {
     val session =
       FakeRenderSession(
         newRenderRoot(),
@@ -931,8 +867,7 @@ class ServeRenderHostTest {
       }
   }
 
-  @Test
-  fun `a rejected render surfaces as Failed`() {
+  test("a rejected render surfaces as Failed") {
     val session = FakeRenderSession(newRenderRoot(), rejectAll = true)
     host(session).use { h ->
       val outcome = h.render(previewId, PreviewOverrides())
@@ -940,3 +875,29 @@ class ServeRenderHostTest {
     }
   }
 }
+
+private val previewId = "com.example.Red"
+
+private fun newRenderRoot(): File =
+  java.nio.file.Files.createTempDirectory("serve-host").toFile().also { it.deleteOnExit() }
+
+private fun host(session: RenderSession): ServeRenderHost =
+  ServeRenderHost(
+    session = session,
+    previews =
+      listOf(
+        ServePreview(
+          previewId,
+          "Red",
+          dataProductKinds = setOf(ServeRenderHost.SCROLL_LONG_KIND),
+        ),
+      ),
+    renderTimeoutSeconds = 30,
+  )
+
+private fun a11yFetch(kind: String, json: String) =
+  ee.schimke.composeai.daemon.protocol.DataFetchResult(
+    kind = kind,
+    schemaVersion = 1,
+    payload = Json.parseToJsonElement(json),
+  )

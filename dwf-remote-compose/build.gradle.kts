@@ -44,8 +44,6 @@ dependencies {
   implementation(libs.jetbrains.compose.runtime)
   implementation(libs.kotlinx.coroutines.core)
 
-  testImplementation(kotlin("test"))
-  testImplementation(libs.junit)
   testImplementation(libs.truth)
   // The CMP player's support report is what the browser (CMP Wasm) lane refuses a document by; the
   // tests ask it directly whether a compiled face is playable there.

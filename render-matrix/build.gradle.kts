@@ -32,7 +32,6 @@ dependencies {
   api(libs.composeai.daemon.core)
   implementation(libs.kotlinx.serialization.json)
 
-  testImplementation(libs.junit)
   testImplementation(libs.truth)
 }
 

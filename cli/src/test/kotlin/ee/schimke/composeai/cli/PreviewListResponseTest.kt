@@ -1,5 +1,6 @@
 package ee.schimke.composeai.cli
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.previewdata.Capture
 import ee.schimke.composeai.previewdata.CaptureResult
 import ee.schimke.composeai.previewdata.PreviewDataProduct
@@ -9,20 +10,12 @@ import ee.schimke.composeai.previewdata.PreviewModule
 import ee.schimke.composeai.previewdata.PreviewResult
 import ee.schimke.composeai.previewdata.ScrollCapture
 import java.nio.file.Files
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlinx.serialization.json.Json
 
-class PreviewListResponseTest {
-  private val json = Json {
-    prettyPrint = false
-    encodeDefaults = true
-    ignoreUnknownKeys = true
-  }
-
-  @Test
-  fun `envelope pins schema and round-trips captures`() {
+val PreviewListResponseTest by testSuite {
+  test("envelope pins schema and round-trips captures") {
     val response =
       PreviewListResponse(
         previews =
@@ -72,8 +65,7 @@ class PreviewListResponseTest {
     )
   }
 
-  @Test
-  fun `default schema field pins to compose-preview-show v2`() {
+  test("default schema field pins to compose-preview-show v2") {
     // Bumped from v1 to v2 when `PreviewResult.a11yFindings` + `a11yAnnotatedPath` were
     // dropped from the wire format — agents that read either field break here, that's the
     // point. Findings + annotated path now live on `dataExtensions["a11y"]` (see
@@ -82,8 +74,7 @@ class PreviewListResponseTest {
     assertEquals("compose-preview-show/v2", response.schema)
   }
 
-  @Test
-  fun `brief response drops null and default fields`() {
+  test("brief response drops null and default fields") {
     // encodeDefaults=false on the brief encoder is the lever that makes
     // this work — verify it actually fires.
     val response =
@@ -110,8 +101,7 @@ class PreviewListResponseTest {
     assertTrue("\"scroll\"" !in brief)
   }
 
-  @Test
-  fun `manifest with old-shape renderOutput still parses via ignoreUnknownKeys`() {
+  test("manifest with old-shape renderOutput still parses via ignoreUnknownKeys") {
     // Pre-multi-capture manifests had `renderOutput` directly on
     // `PreviewInfo`. New CLI types don't carry that field; verify they
     // still parse without throwing (it's just dropped).
@@ -135,8 +125,7 @@ class PreviewListResponseTest {
     assertEquals(1, parsed.previews.single().captures.size)
   }
 
-  @Test
-  fun `scroll artifact data products surface as preview captures`() {
+  test("scroll artifact data products surface as preview captures") {
     val projectDir = Files.createTempDirectory("preview-result-test").toFile()
     // `@ScrollingPreview(modes = [LONG])` with nothing else now produces a manifest with NO
     // static capture and just the data product (issue #1524). The data product surfaces as
@@ -170,7 +159,10 @@ class PreviewListResponseTest {
           ),
       )
 
-    val result = ResultHarness().results(PreviewModule("app", projectDir), manifest).single()
+    val result =
+      PreviewListResponseResultHarness()
+        .results(PreviewModule("app", projectDir), manifest)
+        .single()
 
     assertEquals(long.canonicalFile.absolutePath, result.pngPath)
     assertEquals(1, result.captures.size)
@@ -178,8 +170,7 @@ class PreviewListResponseTest {
     assertEquals("LONG", result.captures.single().scroll?.mode)
   }
 
-  @Test
-  fun `missing scroll artifact data products keep static preview capture`() {
+  test("missing scroll artifact data products keep static preview capture") {
     val projectDir = Files.createTempDirectory("preview-result-test").toFile()
     val clean =
       projectDir.resolve("build/compose-previews/renders/LongPreview.png").also {
@@ -210,18 +201,27 @@ class PreviewListResponseTest {
           ),
       )
 
-    val result = ResultHarness().results(PreviewModule("app", projectDir), manifest).single()
+    val result =
+      PreviewListResponseResultHarness()
+        .results(PreviewModule("app", projectDir), manifest)
+        .single()
 
     assertEquals(clean.canonicalFile.absolutePath, result.pngPath)
     assertEquals(1, result.captures.size)
     assertEquals(clean.canonicalFile.absolutePath, result.captures.single().pngPath)
     assertEquals(null, result.captures.single().scroll)
   }
+}
 
-  private class ResultHarness : Command(emptyList()) {
-    override fun run() = Unit
+private val json = Json {
+  prettyPrint = false
+  encodeDefaults = true
+  ignoreUnknownKeys = true
+}
 
-    fun results(module: PreviewModule, manifest: PreviewManifest): List<PreviewResult> =
-      buildResults(listOf(module to manifest))
-  }
+private class PreviewListResponseResultHarness : Command(emptyList()) {
+  override fun run() = Unit
+
+  fun results(module: PreviewModule, manifest: PreviewManifest): List<PreviewResult> =
+    buildResults(listOf(module to manifest))
 }

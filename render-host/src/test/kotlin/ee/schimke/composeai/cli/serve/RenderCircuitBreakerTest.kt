@@ -1,6 +1,6 @@
 package ee.schimke.composeai.cli.serve
 
-import kotlin.test.Test
+import de.infix.testBalloon.framework.core.testSuite
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
@@ -8,14 +8,8 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /** Unit coverage for the fatal-vs-transient classifier and the two breaker trips (issue #3448). */
-class RenderCircuitBreakerTest {
-
-  private val linkage =
-    "render failed: UnsatisfiedLinkError: 'long " +
-      "org.jetbrains.skia.PathBuilderKt.PathBuilder_nMakeFromPath(long)'"
-
-  @Test
-  fun `linkage faults classify as fatal, ordinary render errors do not`() {
+val RenderCircuitBreakerTest by testSuite {
+  test("linkage faults classify as fatal, ordinary render errors do not") {
     assertEquals("UnsatisfiedLinkError", RenderFailureClassifier.fatalMarker(linkage))
     assertTrue(RenderFailureClassifier.isFatal("render failed: NoClassDefFoundError: androidx/Foo"))
     assertTrue(RenderFailureClassifier.isFatal("render failed: NoSuchMethodError: Bar.baz()"))
@@ -23,8 +17,7 @@ class RenderCircuitBreakerTest {
     assertFalse(RenderFailureClassifier.isFatal("timed out after 10s waiting for render"))
   }
 
-  @Test
-  fun `a fatal trip carries the diagnosis the caller supplies`() {
+  test("a fatal trip carries the diagnosis the caller supplies") {
     // The open breaker's reason IS the body of every refused render, so it is the only diagnosis
     // anyone outside the box sees — #4220 was reported from exactly that text, naming the missing
     // symbol and nothing that explains it.
@@ -43,8 +36,7 @@ class RenderCircuitBreakerTest {
     assertTrue(reason.contains("UnsatisfiedLinkError"), "the raw failure is still there: $reason")
   }
 
-  @Test
-  fun `a diagnosis that throws or declines costs the trip nothing`() {
+  test("a diagnosis that throws or declines costs the trip nothing") {
     val thrower = RenderCircuitBreaker(linkageDiagnosis = { error("boom") })
     thrower.recordFailure(linkage)
     assertTrue(assertNotNull(thrower.peekReason()).contains("UnsatisfiedLinkError"))
@@ -55,8 +47,7 @@ class RenderCircuitBreakerTest {
     assertTrue(assertNotNull(quiet.peekReason()).endsWith(linkage))
   }
 
-  @Test
-  fun `one fatal failure opens the breaker terminally`() {
+  test("one fatal failure opens the breaker terminally") {
     // The #3448 behaviour: 3794 retries of an UnsatisfiedLinkError in ~14 minutes. One is enough.
     var now = 0L
     val breaker = RenderCircuitBreaker(clock = { now })
@@ -78,8 +69,7 @@ class RenderCircuitBreakerTest {
     assertNotNull(breaker.blockedReason())
   }
 
-  @Test
-  fun `a sustained failure rate trips the breaker even for unclassified errors`() {
+  test("a sustained failure rate trips the breaker even for unclassified errors") {
     var now = 0L
     val breaker = RenderCircuitBreaker(clock = { now })
     // Below the sample floor nothing trips, however bad the rate looks.
@@ -94,8 +84,7 @@ class RenderCircuitBreakerTest {
     assertNotNull(breaker.peekReason())
   }
 
-  @Test
-  fun `a healthy run keeps the rate breaker closed`() {
+  test("a healthy run keeps the rate breaker closed") {
     val breaker = RenderCircuitBreaker(clock = { 0L })
     repeat(100) {
       breaker.recordOk()
@@ -104,8 +93,7 @@ class RenderCircuitBreakerTest {
     assertNull(breaker.peekReason(), "a 50% failure rate is not the sustained failure this catches")
   }
 
-  @Test
-  fun `a rate-tripped breaker probes after the cooldown and closes on success`() {
+  test("a rate-tripped breaker probes after the cooldown and closes on success") {
     var now = 0L
     val breaker = RenderCircuitBreaker(clock = { now })
     repeat(RenderCircuitBreaker.MIN_SAMPLES) { breaker.recordFailure("render produced no PNG") }
@@ -126,8 +114,7 @@ class RenderCircuitBreakerTest {
     assertNull(breaker.snapshot())
   }
 
-  @Test
-  fun `short-circuited renders are counted for status`() {
+  test("short-circuited renders are counted for status") {
     val breaker = RenderCircuitBreaker(clock = { 0L })
     breaker.recordFailure(linkage)
     repeat(5) { breaker.blockedReason() }
@@ -138,3 +125,7 @@ class RenderCircuitBreakerTest {
     assertEquals(5, assertNotNull(breaker.snapshot()).shortCircuitedRenders)
   }
 }
+
+private val linkage =
+  "render failed: UnsatisfiedLinkError: 'long " +
+    "org.jetbrains.skia.PathBuilderKt.PathBuilder_nMakeFromPath(long)'"

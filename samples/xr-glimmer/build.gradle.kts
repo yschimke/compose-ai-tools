@@ -48,7 +48,6 @@ dependencies {
   // `@FocusedPreview`, read by FQN at discovery; drives focus through `GlimmerXrMenuNavigation`.
   implementation(libs.composeai.preview.annotations)
 
-  testImplementation(libs.junit)
   testImplementation(libs.truth)
   // Contrast calibration reads the connector-owned environment resources; application code has no
   // dependency on the connector and therefore cannot accidentally ship preview scenery.

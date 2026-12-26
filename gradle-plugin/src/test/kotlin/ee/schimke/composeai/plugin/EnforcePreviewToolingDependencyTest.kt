@@ -1,10 +1,9 @@
 package ee.schimke.composeai.plugin
 
 import com.google.common.truth.Truth.assertThat
+import de.infix.testBalloon.framework.core.testSuite
+import ee.schimke.composeai.testsupport.TempFolder
 import org.gradle.testfixtures.ProjectBuilder
-import org.junit.Rule
-import org.junit.Test
-import org.junit.rules.TemporaryFolder
 
 /**
  * Pins the contract of `composePreview.enforcePreviewToolingDependency` — the explicit escape hatch
@@ -15,27 +14,32 @@ import org.junit.rules.TemporaryFolder
  * explicit `composePreview { enforcePreviewToolingDependency = … }` in the build script still wins
  * via `Property.set`.
  */
-class EnforcePreviewToolingDependencyTest {
-
-  @get:Rule val tmp = TemporaryFolder()
-
-  @Test
-  fun `default convention is true`() {
-    val project = ProjectBuilder.builder().withProjectDir(tmp.root).build()
-    project.plugins.apply(ComposePreviewPlugin::class.java)
-
-    val extension = project.extensions.getByType(PreviewExtension::class.java)
-    assertThat(extension.enforcePreviewToolingDependency.get()).isTrue()
+val EnforcePreviewToolingDependencyTest by testSuite {
+  testFixture {
+    object {
+      val tmp = TempFolder()
+    }
   }
+    .closeWith {
+      tmp.close()
+    }
+    .asContextForEach {
+      test("default convention is true") {
+        val project = ProjectBuilder.builder().withProjectDir(tmp.root).build()
+        project.plugins.apply(ComposePreviewPlugin::class.java)
 
-  @Test
-  fun `consumer DSL set wins over default`() {
-    val project = ProjectBuilder.builder().withProjectDir(tmp.root).build()
-    project.plugins.apply(ComposePreviewPlugin::class.java)
+        val extension = project.extensions.getByType(PreviewExtension::class.java)
+        assertThat(extension.enforcePreviewToolingDependency.get()).isTrue()
+      }
 
-    val extension = project.extensions.getByType(PreviewExtension::class.java)
-    extension.enforcePreviewToolingDependency.set(false)
+      test("consumer DSL set wins over default") {
+        val project = ProjectBuilder.builder().withProjectDir(tmp.root).build()
+        project.plugins.apply(ComposePreviewPlugin::class.java)
 
-    assertThat(extension.enforcePreviewToolingDependency.get()).isFalse()
-  }
+        val extension = project.extensions.getByType(PreviewExtension::class.java)
+        extension.enforcePreviewToolingDependency.set(false)
+
+        assertThat(extension.enforcePreviewToolingDependency.get()).isFalse()
+      }
+    }
 }

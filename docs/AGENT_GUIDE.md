@@ -112,8 +112,8 @@ The samples consume the plugin through `includeBuild("gradle-plugin")` in [setti
 
 Single test:
 ```
-./gradlew :gradle-plugin:preview-discovery:test --tests "ee.schimke.composeai.discovery.PreviewSizingTest"
-./gradlew :gradle-plugin:functionalTest --tests "ee.schimke.composeai.plugin.RenderFunctionalTest"
+./gradlew :gradle-plugin:preview-discovery:test --tests '*PreviewSizingTest*'
+./gradlew :gradle-plugin:functionalTest --tests '*RenderFunctionalTest*'
 ```
 
 CLI (install to `cli/build/install/compose-preview/bin/compose-preview`):

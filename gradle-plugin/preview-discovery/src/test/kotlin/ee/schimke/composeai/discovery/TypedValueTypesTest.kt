@@ -1,66 +1,22 @@
 package ee.schimke.composeai.discovery
 
 import com.google.common.truth.Truth.assertThat
+import de.infix.testBalloon.framework.core.testSuite
+import kotlin.test.assertFailsWith
 import kotlin.time.ExperimentalTime
 import kotlin.time.Instant
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
-import org.junit.Assert.assertThrows
-import org.junit.Test
 
 /**
  * The value types beyond text, numbers, lists and objects: `Long` and `Double`, text with a syntax
  * of its own (an [Instant], a hex key), null, sealed types, and callbacks that hand back arguments.
  */
 @OptIn(ExperimentalTime::class)
-class TypedValueTypesTest {
-  private fun json(text: String) = Json.parseToJsonElement(text).jsonObject
-
-  private fun parameter(
-    name: String,
-    type: String,
-    fqn: String,
-    nullable: Boolean = false,
-    default: Boolean = false,
-  ) =
-    TargetParameter.Builder(name, type)
-      .also {
-        it.typeFqn = fqn
-        it.nullable = nullable
-        it.hasDefault = default
-        if (fqn.startsWith("kotlin.Function")) it.lambdaReturnTypeFqn = "kotlin.Unit"
-      }
-      .build()
-
-  private fun record(vararg parameters: TargetParameter) =
-    ComponentRecord.Builder(
-        canonicalId = "app/com.example.StatusKt.Status",
-        symbol =
-          ComponentSymbol.Builder(
-              "com.example.StatusKt",
-              "com.example.Status",
-              "Status",
-              ComponentOrigin.PROJECT,
-            )
-            .build(),
-      )
-      .also {
-        it.signatureKnown = true
-        it.parameters = parameters.toList()
-        it.code =
-          ComponentCode.Builder()
-            .also { c ->
-              c.call = "Status()"
-              c.imports = listOf("com.example.Status")
-            }
-            .build()
-      }
-      .build()
-
-  @Test
-  fun `long and double store int and number wrappers and keep their range and precision`() {
+val TypedValueTypesTest by testSuite {
+  test("long and double store int and number wrappers and keep their range and precision") {
     val big = 9_007_199_254_740_991L
     assertThat(AdapterValueCodecs.Long.wrap(big)).isEqualTo(json("""{"type":"int","value":$big}"""))
     assertThat(AdapterValueCodecs.Long.unwrap(json("""{"type":"int","value":$big}""")))
@@ -70,23 +26,22 @@ class TypedValueTypesTest {
     assertThat(AdapterValueCodecs.Double.wrap(59.437))
       .isEqualTo(json("""{"type":"number","value":59.437}"""))
     assertThat(AdapterValueCodecs.Double.stateType).isEqualTo("number")
-    assertThrows(IllegalArgumentException::class.java) {
+    assertFailsWith<IllegalArgumentException> {
       AdapterValueCodecs.Long.unwrap(json("""{"type":"int","value":"1"}"""))
     }
     // Beyond JavaScript's safe integers, which a browser's JSON.parse would round.
-    assertThrows(IllegalArgumentException::class.java) {
+    assertFailsWith<IllegalArgumentException> {
       AdapterValueCodecs.Long.unwrap(json("""{"type":"int","value":9007199254740993}"""))
     }
-    assertThrows(IllegalArgumentException::class.java) {
+    assertFailsWith<IllegalArgumentException> {
       AdapterValueCodecs.Long.encode(9_007_199_254_740_992L)
     }
-    assertThrows(IllegalArgumentException::class.java) {
+    assertFailsWith<IllegalArgumentException> {
       AdapterValueCodecs.Double.encode(Double.NaN)
     }
   }
 
-  @Test
-  fun `an instant is ISO text with a date-time format and refuses what it cannot parse`() {
+  test("an instant is ISO text with a date-time format and refuses what it cannot parse") {
     val codec = AdapterValueCodecs.Instant
     val at = Instant.parse("2026-10-12T08:00:00Z")
     assertThat(codec.wrap(at))
@@ -94,14 +49,13 @@ class TypedValueTypesTest {
     assertThat(codec.unwrap(codec.wrap(at))).isEqualTo(at)
     assertThat(codec.shape()["format"]).isEqualTo(JsonPrimitive("date-time"))
     val failure =
-      assertThrows(IllegalArgumentException::class.java) {
+      assertFailsWith<IllegalArgumentException> {
         codec.unwrap(json("""{"type":"string","value":"yesterday"}"""))
       }
     assertThat(failure.message).contains("yesterday")
   }
 
-  @Test
-  fun `a nullable codec stores null as its own wrapper and publishes nullable`() {
+  test("a nullable codec stores null as its own wrapper and publishes nullable") {
     val codec = AdapterValueCodecs.nullable(AdapterValueCodecs.String)
     assertThat(codec.wrap(null)).isEqualTo(json("""{"type":"null"}"""))
     assertThat(codec.wrap("Ada")).isEqualTo(json("""{"type":"string","value":"Ada"}"""))
@@ -110,7 +64,7 @@ class TypedValueTypesTest {
     assertThat(codec.literalType).isEqualTo("string")
     assertThat(codec.stateType).isNull()
     assertThat(codec.shape()["nullable"]).isEqualTo(JsonPrimitive(true))
-    assertThrows(IllegalArgumentException::class.java) {
+    assertFailsWith<IllegalArgumentException> {
       codec.unwrap(json("""{"type":"null","value":null}"""))
     }
     // A nullable object keeps its recursive editor, and a field of it may be left null.
@@ -119,8 +73,7 @@ class TypedValueTypesTest {
     assertThat(profile.unwrap(json("""{"type":"null"}"""))).isNull()
   }
 
-  @Test
-  fun `a union stores its case and fields and refuses unknown cases and stray fields`() {
+  test("a union stores its case and fields and refuses unknown cases and stray fields") {
     val codec = statusCodec
     assertThat(codec.wrap(FixtureStatus.Idle)).isEqualTo(json("""{"type":"union","case":"idle"}"""))
     val failed = FixtureStatus.Failed("timeout", retries = 2)
@@ -150,7 +103,7 @@ class TypedValueTypesTest {
         """{"type":"object","fields":{}}""",
         """{"type":"union","case":"failed","fields":{"code":{"type":"int","value":1},"message":{"type":"string","value":"x"}}}""",
       )) {
-      assertThrows(bad, IllegalArgumentException::class.java) { codec.unwrap(json(bad)) }
+      assertFailsWith<IllegalArgumentException>(bad) { codec.unwrap(json(bad)) }
     }
     val editor = codec.editor!!
     assertThat(editor["control"]).isEqualTo(JsonPrimitive("union"))
@@ -163,8 +116,7 @@ class TypedValueTypesTest {
     assertThat(cases[1].getValue("fields").jsonArray).hasSize(2)
   }
 
-  @Test
-  fun `nullable parameters need a nullable codec and the other way round`() {
+  test("nullable parameters need a nullable codec and the other way round") {
     val nullableSeen = record(parameter("seen", "Instant?", "kotlin.time.Instant", nullable = true))
     val plainSeen = record(parameter("seen", "Instant", "kotlin.time.Instant"))
     class Nullable(record: ComponentRecord) :
@@ -182,8 +134,7 @@ class TypedValueTypesTest {
     assertThat(capability["format"]).isEqualTo(JsonPrimitive("date-time"))
   }
 
-  @Test
-  fun `callbacks with arguments are events of their arity, nullable or not`() {
+  test("callbacks with arguments are events of their arity, nullable or not") {
     val target =
       record(
         parameter("onPick", "(Contact) -> Unit", "kotlin.Function1"),
@@ -211,8 +162,7 @@ class TypedValueTypesTest {
       .containsExactly("acme/callbacks: onPick is not a (A) -> Unit callback")
   }
 
-  @Test
-  fun `an export writes each new type as Kotlin and leaves a null to the parameter's default`() {
+  test("an export writes each new type as Kotlin and leaves a null to the parameter's default") {
     val target =
       record(
         parameter("status", "Status", STATUS),
@@ -284,8 +234,7 @@ class TypedValueTypesTest {
       .containsAtLeast("kotlin.time.Instant", "ee.schimke.composeai.discovery.FixtureKey")
   }
 
-  @Test
-  fun `a null list element and an unknown case are refused with their path`() {
+  test("a null list element and an unknown case are refused with their path") {
     val target = record(parameter("names", "List<String?>", "kotlin.collections.List"))
     class Names(record: ComponentRecord) : TypedComponentAdapter<NamesProps>("acme/names", record) {
       val names =
@@ -307,8 +256,7 @@ class TypedValueTypesTest {
       .containsExactly("app/com.example.StatusKt.Status.names <- names[0]: cannot be null here")
   }
 
-  @Test
-  fun `a set is stored as a list, refuses repeats and exports setOf`() {
+  test("a set is stored as a list, refuses repeats and exports setOf") {
     val codec = AdapterValueCodecs.set(AdapterValueCodecs.String)
     val wrapped = codec.wrap(linkedSetOf("a", "b"))
     assertThat(wrapped)
@@ -320,7 +268,7 @@ class TypedValueTypesTest {
     assertThat(codec.unwrap(wrapped)).containsExactly("a", "b").inOrder()
     assertThat(codec.kotlinType).isEqualTo("kotlin.collections.Set")
     assertThat(codec.editor).isEqualTo(AdapterValueCodecs.list(AdapterValueCodecs.String).editor)
-    assertThrows(IllegalArgumentException::class.java) {
+    assertFailsWith<IllegalArgumentException> {
       codec.unwrap(
         json(
           """{"type":"list","values":[{"type":"string","value":"a"},{"type":"string","value":"a"}]}""",
@@ -329,21 +277,19 @@ class TypedValueTypesTest {
     }
   }
 
-  @Test
-  fun `an enum value decodes to the member and exports its qualified name`() {
+  test("an enum value decodes to the member and exports its qualified name") {
     val codec = AdapterValueCodecs.enumValue(LEVEL, FixtureLevel.entries)
     assertThat(codec.wrap(FixtureLevel.High))
       .isEqualTo(json("""{"type":"string","value":"High"}"""))
     assertThat(codec.unwrap(json("""{"type":"string","value":"Low"}""")))
       .isEqualTo(FixtureLevel.Low)
     assertThat(codec.allowedValues).containsExactly("Low", "High")
-    assertThrows(IllegalArgumentException::class.java) {
+    assertFailsWith<IllegalArgumentException> {
       codec.unwrap(json("""{"type":"string","value":"Medium"}"""))
     }
   }
 
-  @Test
-  fun `a set and an enum value are exported as setOf and the member`() {
+  test("a set and an enum value are exported as setOf and the member") {
     val target =
       record(
         parameter("tags", "Set<String>", "kotlin.collections.Set"),
@@ -393,34 +339,80 @@ class TypedValueTypesTest {
       .contains("a set holds each value once")
   }
 
-  @Test
-  fun `the codec interface's defaults are JVM default methods, as screen-model's are`() {
+  test("the codec interface's defaults are JVM default methods, as screen-model's are") {
     // An app codec compiled against screen-model's copy gets no bridge for these; this jar's copy
     // must carry the bodies too, or it fails with AbstractMethodError when it loads first.
     val defaults =
       AdapterValueCodec::class.java.methods.filter { it.isDefault }.map { it.name }.toSet()
     assertThat(defaults).containsAtLeast("shape", "wrap", "unwrap", "getLiteralType", "getFormat")
   }
+}
 
-  private fun generated(node: ExportProjection.Lowered.Node, record: ComponentRecord): String {
-    val result =
-      ScreenGenerator.generate(
-        ScreenDocument(
-          name = "Projected",
-          root = ScreenNode(node.record, arguments = node.arguments),
+@OptIn(ExperimentalTime::class)
+private fun json(text: String) = Json.parseToJsonElement(text).jsonObject
+
+@OptIn(ExperimentalTime::class)
+private fun parameter(
+  name: String,
+  type: String,
+  fqn: String,
+  nullable: Boolean = false,
+  default: Boolean = false,
+) =
+  TargetParameter.Builder(name, type)
+    .also {
+      it.typeFqn = fqn
+      it.nullable = nullable
+      it.hasDefault = default
+      if (fqn.startsWith("kotlin.Function")) it.lambdaReturnTypeFqn = "kotlin.Unit"
+    }
+    .build()
+
+@OptIn(ExperimentalTime::class)
+private fun record(vararg parameters: TargetParameter) =
+  ComponentRecord.Builder(
+      canonicalId = "app/com.example.StatusKt.Status",
+      symbol =
+        ComponentSymbol.Builder(
+            "com.example.StatusKt",
+            "com.example.Status",
+            "Status",
+            ComponentOrigin.PROJECT,
+          )
+          .build(),
+    )
+    .also {
+      it.signatureKnown = true
+      it.parameters = parameters.toList()
+      it.code =
+        ComponentCode.Builder()
+          .also { c ->
+            c.call = "Status()"
+            c.imports = listOf("com.example.Status")
+          }
+          .build()
+    }
+    .build()
+
+@OptIn(ExperimentalTime::class)
+private fun generated(node: ExportProjection.Lowered.Node, record: ComponentRecord): String {
+  val result =
+    ScreenGenerator.generate(
+      ScreenDocument(
+        name = "Projected",
+        root = ScreenNode(node.record, arguments = node.arguments),
+      ),
+      ComponentRecordFile.Builder("app", "debug", listOf(record)).build(),
+      expressionPackages =
+        setOf(
+          "kotlin.time",
+          "kotlin.collections",
+          "ee.schimke.composeai.discovery",
+          "com.example",
         ),
-        ComponentRecordFile.Builder("app", "debug", listOf(record)).build(),
-        expressionPackages =
-          setOf(
-            "kotlin.time",
-            "kotlin.collections",
-            "ee.schimke.composeai.discovery",
-            "com.example",
-          ),
-      )
-    assertThat(result).isInstanceOf(ScreenGenerator.Result.Emitted::class.java)
-    return (result as ScreenGenerator.Result.Emitted).source
-  }
+    )
+  assertThat(result).isInstanceOf(ScreenGenerator.Result.Emitted::class.java)
+  return (result as ScreenGenerator.Result.Emitted).source
 }
 
 private const val STATUS = "ee.schimke.composeai.discovery.FixtureStatus"

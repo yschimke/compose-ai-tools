@@ -46,7 +46,6 @@ dependencies {
   api(libs.kotlinx.serialization.json)
   implementation(libs.classgraph)
 
-  testImplementation(kotlin("test"))
   // Exercise synthesized playground manifests against the released desktop daemon.
   testImplementation(libs.composeai.daemon.desktop)
   testImplementation(libs.jetbrains.compose.foundation)

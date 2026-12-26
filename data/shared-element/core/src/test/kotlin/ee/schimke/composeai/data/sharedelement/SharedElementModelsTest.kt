@@ -1,17 +1,13 @@
 package ee.schimke.composeai.data.sharedelement
 
+import de.infix.testBalloon.framework.core.testSuite
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 import kotlinx.serialization.json.Json
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
-import org.junit.Test
 
-class SharedElementModelsTest {
-
-  private val json = Json { prettyPrint = false }
-
-  @Test
-  fun payloadRoundTripsThroughJson() {
+val SharedElementModelsTest by testSuite {
+  test("payload round trips through json") {
     val payload =
       SharedElementPayload(
         findings =
@@ -37,8 +33,7 @@ class SharedElementModelsTest {
     assertEquals(payload, decoded)
   }
 
-  @Test
-  fun derivedCountsAreNotSerialisedButAreComputedOnRead() {
+  test("derived counts are not serialised but are computed on read") {
     val payload =
       SharedElementPayload(
         findings =
@@ -61,8 +56,7 @@ class SharedElementModelsTest {
     assertFalse(encoded.contains("hasProblems"))
   }
 
-  @Test
-  fun wellFormedTransitionHasNoProblems() {
+  test("well formed transition has no problems") {
     val payload =
       SharedElementPayload(
         findings =
@@ -76,9 +70,10 @@ class SharedElementModelsTest {
     assertEquals(0, payload.unmatchedCount)
   }
 
-  @Test
-  fun emptyPayloadIsTheDefault() {
+  test("empty payload is the default") {
     assertEquals(emptyList<SharedElementFinding>(), SharedElementPayload().findings)
     assertFalse(SharedElementPayload().hasProblems)
   }
 }
+
+private val json = Json { prettyPrint = false }

@@ -1,6 +1,7 @@
 package ee.schimke.composeai.guidelines
 
 import com.google.common.truth.Truth.assertThat
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.guidelines.protocol.GuidelineRegionV1
 import ee.schimke.composeai.guidelines.protocol.GuidelineVerdictV1
 import java.awt.Color
@@ -8,36 +9,9 @@ import java.awt.Rectangle
 import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
 import javax.imageio.ImageIO
-import org.junit.Test
 
-class GuidelineAnnotatorTest {
-  private fun fail(
-    rule: String,
-    nodeIds: List<String> = emptyList(),
-    regions: List<GuidelineRegionV1> = emptyList(),
-  ) =
-    GuidelineVerdictV1.Builder(rule, GuidelineVerdictV1.FAIL)
-      .apply {
-        this.nodeIds = nodeIds
-        this.regions = regions
-      }
-      .build()
-
-  private fun region(x: Double, y: Double, w: Double, h: Double, subject: String? = null) =
-    GuidelineRegionV1.Builder(x, y, w, h).apply { subjectId = subject }.build()
-
-  private fun png(width: Int, height: Int, fill: Color): ByteArray {
-    val image = BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB)
-    image.createGraphics().apply {
-      color = fill
-      fillRect(0, 0, width, height)
-      dispose()
-    }
-    return ByteArrayOutputStream().also { ImageIO.write(image, "png", it) }.toByteArray()
-  }
-
-  @Test
-  fun `findings are numbered in the order given, skipping those with nothing to draw`() {
+val GuidelineAnnotatorTest by testSuite {
+  test("findings are numbered in the order given, skipping those with nothing to draw") {
     val nodes = listOf(PreviewNode("a", null, "", 10, 10, 30, 30))
     val marks =
       GuidelineAnnotator.marks(
@@ -61,8 +35,7 @@ class GuidelineAnnotatorTest {
     assertThat(marks[2].region).isTrue()
   }
 
-  @Test
-  fun `badges stay inside the picture and never overlap, even on one shared box`() {
+  test("badges stay inside the picture and never overlap, even on one shared box") {
     val box = Rectangle(0, 0, 40, 40)
     val marks = (1..6).map { GuidelineAnnotator.Mark(it, "r$it", box, region = true) }
     val size = 24
@@ -79,8 +52,7 @@ class GuidelineAnnotatorTest {
     }
   }
 
-  @Test
-  fun `a badge sits beside its box rather than on it when there is room`() {
+  test("a badge sits beside its box rather than on it when there is room") {
     val box = Rectangle(80, 80, 40, 40)
     val centre =
       GuidelineAnnotator.placeBadges(
@@ -94,8 +66,7 @@ class GuidelineAnnotatorTest {
       .isFalse()
   }
 
-  @Test
-  fun `nothing is painted over the content a region marks`() {
+  test("nothing is painted over the content a region marks") {
     val grey = Color(0x80, 0x80, 0x80)
     val out =
       GuidelineAnnotator.annotate(
@@ -115,8 +86,7 @@ class GuidelineAnnotatorTest {
     assertThat(edge.any { it.red < 0x30 && it.green < 0x30 && it.blue < 0x30 }).isTrue()
   }
 
-  @Test
-  fun `the overlay says it carries numbered badges`() {
+  test("the overlay says it carries numbered badges") {
     val out =
       GuidelineAnnotator.annotate(
         png(100, 100, Color.GRAY),
@@ -129,9 +99,33 @@ class GuidelineAnnotatorTest {
     assertThat(ImageIO.read(out.inputStream()).width).isEqualTo(100)
   }
 
-  @Test
-  fun `an unreadable picture is returned unchanged`() {
+  test("an unreadable picture is returned unchanged") {
     val junk = byteArrayOf(1, 2, 3)
     assertThat(GuidelineAnnotator.annotate(junk, emptyList(), listOf(fail("x")))).isEqualTo(junk)
   }
+}
+
+private fun fail(
+  rule: String,
+  nodeIds: List<String> = emptyList(),
+  regions: List<GuidelineRegionV1> = emptyList(),
+) =
+  GuidelineVerdictV1.Builder(rule, GuidelineVerdictV1.FAIL)
+    .apply {
+      this.nodeIds = nodeIds
+      this.regions = regions
+    }
+    .build()
+
+private fun region(x: Double, y: Double, w: Double, h: Double, subject: String? = null) =
+  GuidelineRegionV1.Builder(x, y, w, h).apply { subjectId = subject }.build()
+
+private fun png(width: Int, height: Int, fill: Color): ByteArray {
+  val image = BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB)
+  image.createGraphics().apply {
+    color = fill
+    fillRect(0, 0, width, height)
+    dispose()
+  }
+  return ByteArrayOutputStream().also { ImageIO.write(image, "png", it) }.toByteArray()
 }

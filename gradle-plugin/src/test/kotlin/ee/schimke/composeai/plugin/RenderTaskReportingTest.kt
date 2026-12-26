@@ -1,9 +1,9 @@
 package ee.schimke.composeai.plugin
 
 import com.google.common.truth.Truth.assertThat
+import de.infix.testBalloon.framework.core.testSuite
 import org.gradle.api.tasks.testing.Test as TestTask
 import org.gradle.testfixtures.ProjectBuilder
-import org.junit.Test
 
 /**
  * Pins [configureRenderTaskReporting], the guard against a render failing for reasons that have
@@ -21,27 +21,23 @@ import org.junit.Test
  * (`RobolectricRenderTest_Shard0`), which is always ASCII, so it is unaffected and CI test-result
  * collection depends on it.
  */
-class RenderTaskReportingTest {
-
-  private fun renderTask(): TestTask {
-    val project = ProjectBuilder.builder().build()
-    return project.tasks.create("render", TestTask::class.java).also {
-      configureRenderTaskReporting(it)
-    }
-  }
-
-  @Test
-  fun `html report is disabled so non-ascii preview names cannot fail report generation`() {
+val RenderTaskReportingTest by testSuite {
+  test("html report is disabled so non-ascii preview names cannot fail report generation") {
     assertThat(renderTask().reports.html.required.get()).isFalse()
   }
 
-  @Test
-  fun `junit xml report stays enabled for CI test-result collection`() {
+  test("junit xml report stays enabled for CI test-result collection") {
     assertThat(renderTask().reports.junitXml.required.get()).isTrue()
   }
 
-  @Test
-  fun `render jvm encoding is pinned to UTF-8 regardless of ambient locale`() {
+  test("render jvm encoding is pinned to UTF-8 regardless of ambient locale") {
     assertThat(renderTask().defaultCharacterEncoding).isEqualTo("UTF-8")
+  }
+}
+
+private fun renderTask(): TestTask {
+  val project = ProjectBuilder.builder().build()
+  return project.tasks.create("render", TestTask::class.java).also {
+    configureRenderTaskReporting(it)
   }
 }

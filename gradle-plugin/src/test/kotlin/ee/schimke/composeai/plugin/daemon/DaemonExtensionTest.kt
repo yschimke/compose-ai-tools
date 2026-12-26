@@ -1,19 +1,17 @@
 package ee.schimke.composeai.plugin.daemon
 
 import com.google.common.truth.Truth.assertThat
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.plugin.PreviewExtension
 import org.gradle.testfixtures.ProjectBuilder
-import org.junit.Test
 
 /**
  * Defaults guard for the `composePreview.daemon { … }` block. Locks in the stable daemon contract
  * from `docs/daemon/CONFIG.md` — any change to a default needs a corresponding doc update and a
  * deliberate test edit.
  */
-class DaemonExtensionTest {
-
-  @Test
-  fun `daemon extension exposes documented defaults`() {
+val DaemonExtensionTest by testSuite {
+  test("daemon extension exposes documented defaults") {
     val project = ProjectBuilder.builder().build()
     val daemon = project.objects.newInstance(DaemonExtension::class.java)
 
@@ -33,8 +31,7 @@ class DaemonExtensionTest {
     assertThat(daemon.backgroundSandboxBoot.get()).isTrue()
   }
 
-  @Test
-  fun `daemon block is reachable via top-level composePreview namespace`() {
+  test("daemon block is reachable via top-level composePreview namespace") {
     val project = ProjectBuilder.builder().build()
     val extension = project.extensions.create("composePreview", PreviewExtension::class.java)
 

@@ -1,23 +1,13 @@
 package ee.schimke.composeai.remotecompose.json
 
 import com.google.common.truth.Truth.assertThat
+import de.infix.testBalloon.framework.core.testSuite
+import kotlin.test.assertFailsWith
 import org.json.JSONArray
 import org.json.JSONObject
-import org.junit.Assert.assertThrows
-import org.junit.Test
 
-class MutableStringsProfileTest {
-  private fun declaration(name: String, value: Any = "Ready") =
-    JSONObject().put("type", "mutableString").put("name", name).put("value", value)
-
-  private fun source(vararg nodes: JSONObject) =
-    JSONObject()
-      .put("compilerProfile", RemoteComposeJson.STATE_PROFILE)
-      .put("header", JSONObject().put("width", 100).put("height", 100))
-      .put("root", JSONArray(nodes.toList() + JSONObject().put("type", "box")))
-
-  @Test
-  fun `equal initial strings own distinct IDs and cannot alias literals`() {
+val MutableStringsProfileTest by testSuite {
+  test("equal initial strings own distinct IDs and cannot alias literals") {
     val document =
       source(
         declaration("first"),
@@ -43,8 +33,7 @@ class MutableStringsProfileTest {
     assertThat(RemoteComposeJson.compile(document.toString())).isEqualTo(bytes)
   }
 
-  @Test
-  fun `a domain-qualified string state keeps its name on the wire`() {
+  test("a domain-qualified string state keeps its name on the wire") {
     val dump =
       RemoteComposeJson.dump(
         RemoteComposeJson.compile(
@@ -56,20 +45,18 @@ class MutableStringsProfileTest {
     assertThat(dump).contains("\"varName\":\"card.title\"")
   }
 
-  @Test
-  fun `declarations require the explicit state profile`() {
-    for (profile in listOf<String?>(null, RemoteComposeJson.INTEGER_EXPRESSIONS_PROFILE)) {
+  for (profile in listOf<String?>(null, RemoteComposeJson.INTEGER_EXPRESSIONS_PROFILE)) {
+    test("declarations require the explicit state profile: $profile") {
       val document = source(declaration("first"))
       if (profile == null) document.remove("compilerProfile")
       else document.put("compilerProfile", profile)
-      assertThrows(RemoteComposeJsonException::class.java) {
+      assertFailsWith<RemoteComposeJsonException> {
         RemoteComposeJson.compile(document.toString())
       }
     }
   }
 
-  @Test
-  fun `bad declarations and duplicate names are refused with a path`() {
+  test("bad declarations and duplicate names are refused with a path") {
     val invalid =
       listOf(
         arrayOf(declaration("first", JSONObject.NULL)),
@@ -83,7 +70,7 @@ class MutableStringsProfileTest {
       )
     for (nodes in invalid) {
       val error =
-        assertThrows(RemoteComposeJsonException::class.java) {
+        assertFailsWith<RemoteComposeJsonException> {
           RemoteComposeJson.compile(source(*nodes).toString())
         }
       assertThat(error).hasMessageThat().contains("mutableString")
@@ -91,3 +78,12 @@ class MutableStringsProfileTest {
     }
   }
 }
+
+private fun declaration(name: String, value: Any = "Ready") =
+  JSONObject().put("type", "mutableString").put("name", name).put("value", value)
+
+private fun source(vararg nodes: JSONObject) =
+  JSONObject()
+    .put("compilerProfile", RemoteComposeJson.STATE_PROFILE)
+    .put("header", JSONObject().put("width", 100).put("height", 100))
+    .put("root", JSONArray(nodes.toList() + JSONObject().put("type", "box")))

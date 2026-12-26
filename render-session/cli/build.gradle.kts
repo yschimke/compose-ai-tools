@@ -21,7 +21,6 @@ dependencies {
   implementation(project(":render-session-subprocess"))
   implementation(libs.kotlinx.serialization.json)
 
-  testImplementation(libs.junit)
   testImplementation(libs.truth)
 }
 

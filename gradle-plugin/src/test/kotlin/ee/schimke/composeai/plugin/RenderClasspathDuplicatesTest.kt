@@ -1,26 +1,12 @@
 package ee.schimke.composeai.plugin
 
 import com.google.common.truth.Truth.assertThat
+import de.infix.testBalloon.framework.core.testSuite
 import org.gradle.api.GradleException
 import org.gradle.testfixtures.ProjectBuilder
-import org.junit.Test
 
-class RenderClasspathDuplicatesTest {
-
-  private val cache = "/home/u/.gradle/caches/modules-2/files-2.1"
-  private val sha = "0123456789abcdef0123456789abcdef01234567"
-
-  private fun cached(group: String, name: String, version: String) =
-    "$cache/$group/$name/$version/$sha/$name-$version.jar"
-
-  /** Mirrors what `AndroidPreviewClasspath.buildArtifactCoordinates` hands the detector. */
-  private fun coordinates(vararg entries: Pair<String, String>) = entries.toMap()
-
-  private fun module(group: String, name: String, version: String): Pair<String, String> =
-    cached(group, name, version) to "$group:$name:$version"
-
-  @Test
-  fun `flags the bouncycastle split that broke a11y renders`() {
+val RenderClasspathDuplicatesTest by testSuite {
+  test("flags the bouncycastle split that broke a11y renders") {
     // homeassistant-remotecompose#495: Robolectric (via renderer-android) resolved bcprov 1.85 in
     // the renderer graph while the consumer's own mockserver test dep resolved 1.84 in the
     // unit-test graph. Both jars reached one classloader and BC's post-quantum
@@ -48,8 +34,7 @@ class RenderClasspathDuplicatesTest {
     assertThat(duplicates.single().winner.version).isEqualTo("1.85")
   }
 
-  @Test
-  fun `module-level check ignores a split family - each coordinate is at one version`() {
+  test("module-level check ignores a split family - each coordinate is at one version") {
     // Scope boundary, not a clean bill of health: bcprov 1.85 next to bcutil 1.84 is one version
     // per coordinate, so `find` correctly sees nothing. Catching it needs `findFamilySkew` (below)
     // — without that, this classpath passes `classpathDuplicates=fail` and still link-errors.
@@ -70,8 +55,7 @@ class RenderClasspathDuplicatesTest {
     assertThat(duplicates).isEmpty()
   }
 
-  @Test
-  fun `family check catches the bouncycastle split that the module check cannot`() {
+  test("family check catches the bouncycastle split that the module check cannot") {
     val skews =
       RenderClasspathDuplicates.findFamilySkew(
         listOf(
@@ -95,8 +79,7 @@ class RenderClasspathDuplicatesTest {
       .inOrder()
   }
 
-  @Test
-  fun `an aligned family is not reported`() {
+  test("an aligned family is not reported") {
     val skews =
       RenderClasspathDuplicates.findFamilySkew(
         listOf(
@@ -114,8 +97,7 @@ class RenderClasspathDuplicatesTest {
     assertThat(skews).isEmpty()
   }
 
-  @Test
-  fun `one coordinate at two versions is left to the module check, not double-reported`() {
+  test("one coordinate at two versions is left to the module check, not double-reported") {
     // `find` already names this; repeating it as a family skew would be noise, and noise is what
     // makes a warning ignorable.
     val skews =
@@ -133,8 +115,7 @@ class RenderClasspathDuplicatesTest {
     assertThat(skews).isEmpty()
   }
 
-  @Test
-  fun `BouncyCastle FIPS artifacts are not a family - they version independently`() {
+  test("BouncyCastle FIPS artifacts are not a family - they version independently") {
     // `org.bouncycastle` also publishes the FIPS line, whose versions advance on their own
     // schedule: `bc-fips:2.1.0` alongside `bcpkix-fips:2.1.9` is a correct classpath, and both
     // coordinates really do exist at those versions. Matching the whole group would report it as
@@ -156,8 +137,7 @@ class RenderClasspathDuplicatesTest {
     assertThat(skews).isEmpty()
   }
 
-  @Test
-  fun `FIPS jars alongside a real jdk18on skew do not pollute the report`() {
+  test("FIPS jars alongside a real jdk18on skew do not pollute the report") {
     val skews =
       RenderClasspathDuplicates.findFamilySkew(
         listOf(
@@ -177,8 +157,7 @@ class RenderClasspathDuplicatesTest {
       .inOrder()
   }
 
-  @Test
-  fun `the legacy jdk15to18 line still counts as the same train`() {
+  test("the legacy jdk15to18 line still counts as the same train") {
     val skews =
       RenderClasspathDuplicates.findFamilySkew(
         listOf(
@@ -194,8 +173,7 @@ class RenderClasspathDuplicatesTest {
     assertThat(skews.single().group).isEqualTo("org.bouncycastle")
   }
 
-  @Test
-  fun `hamcrest remediation pins down to 1_3 rather than aligning up`() {
+  test("hamcrest remediation pins down to 1_3 rather than aligning up") {
     // Aligning Hamcrest UP is the one thing that must not be suggested: `hamcrest-core:2.2` does
     // exist (as a shim), so a virtual platform resolves fine — straight onto 2.x, where Espresso's
     // 2-arg `AllOf.allOf` is gone. That's why remediation is per-family.
@@ -219,8 +197,7 @@ class RenderClasspathDuplicatesTest {
     assertThat(report).doesNotContain("virtual-platform")
   }
 
-  @Test
-  fun `a classpath with both faults reports both before failing`() {
+  test("a classpath with both faults reports both before failing") {
     // Throwing on the family skew alone would hide the duplicate until the reader fixed it and
     // re-ran — a full render's wall-clock to learn something already known on the first pass.
     val project = ProjectBuilder.builder().build()
@@ -253,8 +230,7 @@ class RenderClasspathDuplicatesTest {
     assertThat(thrown.message).contains("org.bouncycastle:bcprov-jdk18on")
   }
 
-  @Test
-  fun `a group outside the known-families table is not guessed at`() {
+  test("a group outside the known-families table is not guessed at") {
     // `com.example` might well be one release train, but the plugin has no way to know that, and
     // inventing families would produce exactly the false reports this detector avoids elsewhere.
     val skews =
@@ -272,8 +248,7 @@ class RenderClasspathDuplicatesTest {
     assertThat(skews).isEmpty()
   }
 
-  @Test
-  fun `family report names the coordinates and hands back a pasteable alignment rule`() {
+  test("family report names the coordinates and hands back a pasteable alignment rule") {
     val skews =
       RenderClasspathDuplicates.findFamilySkew(
         listOf(
@@ -299,8 +274,7 @@ class RenderClasspathDuplicatesTest {
     assertThat(report).contains("EVERY configuration")
   }
 
-  @Test
-  fun `check fails on a family skew in fail mode and warns by default`() {
+  test("check fails on a family skew in fail mode and warns by default") {
     val project = ProjectBuilder.builder().build()
     val task = project.tasks.register("probeFamily").get()
     val prov = project.file(cached("org.bouncycastle", "bcprov-jdk18on", "1.85"))
@@ -338,8 +312,7 @@ class RenderClasspathDuplicatesTest {
     assertThat(thrown!!.message).contains("one release train")
   }
 
-  @Test
-  fun `same artifact name under different groups is not a duplicate`() {
+  test("same artifact name under different groups is not a duplicate") {
     // `androidx.core:core`, `androidx.test:core` and this repo's own `:daemon:core` all land on
     // the render classpath as files called `core-<version>`. Grouping on the filename alone
     // reported them as one module at three versions — which is why the detector asks Gradle for
@@ -361,8 +334,7 @@ class RenderClasspathDuplicatesTest {
     assertThat(duplicates).isEmpty()
   }
 
-  @Test
-  fun `unversioned classpath entries are never flagged`() {
+  test("unversioned classpath entries are never flagged") {
     // R.jar, class dirs, the unit-test config dir and android.jar are legitimately unversioned and
     // appear on every render classpath. They're absent from the coordinate map, and flagging them
     // would make the warning useless.
@@ -380,8 +352,7 @@ class RenderClasspathDuplicatesTest {
     assertThat(duplicates).isEmpty()
   }
 
-  @Test
-  fun `AGP runtime-variant jar is not a second version`() {
+  test("AGP runtime-variant jar is not a second version") {
     // The render classpath deliberately pulls BOTH the `jar` and `android-classes` artifact views,
     // so every AAR shows up as `<name>-<version>/jars/classes.jar` AND
     // `<name>-<version>-runtime.jar`. Same module, same version — reporting the pair made the
@@ -401,8 +372,7 @@ class RenderClasspathDuplicatesTest {
     assertThat(duplicates).isEmpty()
   }
 
-  @Test
-  fun `an entry missing from the coordinate map joins an unambiguous module`() {
+  test("an entry missing from the coordinate map joins an unambiguous module") {
     // Backstop for a jar that reaches the classpath from a configuration the map doesn't cover.
     // Only one group owns the name `monitor`, so attribution is safe.
     val known = "/c/transforms/aa/transformed/monitor-1.8.0/jars/classes.jar"
@@ -418,8 +388,7 @@ class RenderClasspathDuplicatesTest {
     assertThat(duplicates.single().versions).containsExactly("1.8.0", "1.6.1").inOrder()
   }
 
-  @Test
-  fun `an unmapped entry whose name spans several groups is skipped`() {
+  test("an unmapped entry whose name spans several groups is skipped") {
     // Attributing it would be a coin flip, and a false duplicate trains people to ignore the
     // warning. Silently skipping is the cheaper failure.
     val androidxCore = "/c/transforms/aa/transformed/core-1.18.0/jars/classes.jar"
@@ -438,8 +407,7 @@ class RenderClasspathDuplicatesTest {
     assertThat(duplicates).isEmpty()
   }
 
-  @Test
-  fun `splits name from version at the first digit-led segment`() {
+  test("splits name from version at the first digit-led segment") {
     // The boundary rule has to survive artifact names that themselves contain dashes and
     // versions that contain several.
     assertThat(RenderClasspathDuplicates.splitNameVersion("bcprov-jdk18on-1.85"))
@@ -457,8 +425,7 @@ class RenderClasspathDuplicatesTest {
     assertThat(RenderClasspathDuplicates.splitNameVersion("classes")).isNull()
   }
 
-  @Test
-  fun `report names the module, every version, and the winning jar`() {
+  test("report names the module, every version, and the winning jar") {
     val duplicates =
       RenderClasspathDuplicates.find(
         listOf(
@@ -481,8 +448,7 @@ class RenderClasspathDuplicatesTest {
     assertThat(report).contains("composePreview.classpathDuplicates=fail")
   }
 
-  @Test
-  fun `check warns by default and fails only in fail mode`() {
+  test("check warns by default and fails only in fail mode") {
     val project = ProjectBuilder.builder().build()
     val task = project.tasks.register("probe").get()
     val files =
@@ -510,8 +476,7 @@ class RenderClasspathDuplicatesTest {
     assertThat(thrown!!.message).contains("org.bouncycastle:bcprov-jdk18on")
   }
 
-  @Test
-  fun `check is a no-op on a clean classpath even in fail mode`() {
+  test("check is a no-op on a clean classpath even in fail mode") {
     val project = ProjectBuilder.builder().build()
     val task = project.tasks.register("probeClean").get()
     val file = project.file(cached("androidx.test", "core", "1.6.1"))
@@ -524,3 +489,16 @@ class RenderClasspathDuplicatesTest {
     )
   }
 }
+
+private val cache = "/home/u/.gradle/caches/modules-2/files-2.1"
+
+private val sha = "0123456789abcdef0123456789abcdef01234567"
+
+private fun cached(group: String, name: String, version: String) =
+  "$cache/$group/$name/$version/$sha/$name-$version.jar"
+
+/** Mirrors what `AndroidPreviewClasspath.buildArtifactCoordinates` hands the detector. */
+private fun coordinates(vararg entries: Pair<String, String>) = entries.toMap()
+
+private fun module(group: String, name: String, version: String): Pair<String, String> =
+  cached(group, name, version) to "$group:$name:$version"

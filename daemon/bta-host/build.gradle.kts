@@ -33,8 +33,6 @@ dependencies {
   // fixtures.
   testRuntimeOnly(platform(libs.compose.bom.stable))
   testRuntimeOnly("androidx.compose.runtime:runtime")
-
-  testImplementation(libs.junit)
 }
 
 // `:daemon:bta-host-fixture` compiles the same fixture with Gradle's `compileKotlin`, giving

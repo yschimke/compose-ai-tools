@@ -1,8 +1,8 @@
 package ee.schimke.composeai.plugin
 
 import com.google.common.truth.Truth.assertThat
+import de.infix.testBalloon.framework.core.testSuite
 import org.gradle.testfixtures.ProjectBuilder
-import org.junit.Test
 
 /**
  * Contract for the configuration-only plugin (`ee.schimke.composeai.preview.config`): it must
@@ -10,10 +10,8 @@ import org.junit.Test
  * discovery tasks, no Gradle-version enforcement. That "config without runtime" shape is the whole
  * reason the plugin exists, so these assertions guard it.
  */
-class ComposePreviewConfigPluginTest {
-
-  @Test
-  fun `registers the composePreview extension`() {
+val ComposePreviewConfigPluginTest by testSuite {
+  test("registers the composePreview extension") {
     val project = ProjectBuilder.builder().build()
     project.pluginManager.apply("ee.schimke.composeai.preview.config")
 
@@ -26,16 +24,14 @@ class ComposePreviewConfigPluginTest {
     assertThat(extension.simulatorManagedDevice.get()).isTrue()
   }
 
-  @Test
-  fun `registers the applied marker task`() {
+  test("registers the applied marker task") {
     val project = ProjectBuilder.builder().build()
     project.pluginManager.apply("ee.schimke.composeai.preview.config")
 
     assertThat(project.tasks.findByName(ComposePreviewDsl.APPLIED_TASK_NAME)).isNotNull()
   }
 
-  @Test
-  fun `does not register render or discovery tasks`() {
+  test("does not register render or discovery tasks") {
     val project = ProjectBuilder.builder().build()
     project.pluginManager.apply("ee.schimke.composeai.preview.config")
 
@@ -46,8 +42,7 @@ class ComposePreviewConfigPluginTest {
     assertThat(project.tasks.findByName("composePreviewRenderAll")).isNull()
   }
 
-  @Test
-  fun `applying twice reuses the same extension instance`() {
+  test("applying twice reuses the same extension instance") {
     val project = ProjectBuilder.builder().build()
     project.pluginManager.apply("ee.schimke.composeai.preview.config")
     val first = project.extensions.getByName(ComposePreviewDsl.EXTENSION_NAME)

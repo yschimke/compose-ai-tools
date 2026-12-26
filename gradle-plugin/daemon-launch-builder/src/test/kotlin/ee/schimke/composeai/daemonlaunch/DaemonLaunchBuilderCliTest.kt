@@ -1,14 +1,12 @@
 package ee.schimke.composeai.daemonlaunch
 
 import com.google.common.truth.Truth.assertThat
+import de.infix.testBalloon.framework.core.testSuite
 import java.io.File
-import org.junit.Assert.assertThrows
-import org.junit.Test
+import kotlin.test.assertFailsWith
 
-class DaemonLaunchBuilderCliTest {
-
-  @Test
-  fun `parse fills every required field`() {
+val DaemonLaunchBuilderCliTest by testSuite {
+  test("parse fills every required field") {
     val parsed =
       DaemonLaunchBuilderCli.parse(
         arrayOf(
@@ -52,8 +50,7 @@ class DaemonLaunchBuilderCliTest {
     assertThat(parsed.outFile.path).isEqualTo("/abs/app/daemon-launch.json")
   }
 
-  @Test
-  fun `repeated --classpath concatenates`() {
+  test("repeated --classpath concatenates") {
     val parsed =
       DaemonLaunchBuilderCli.parse(
         baseArgs() + arrayOf("--classpath", "/a", "--classpath", "/b${File.pathSeparator}/c"),
@@ -61,8 +58,7 @@ class DaemonLaunchBuilderCliTest {
     assertThat(parsed.classpath).containsExactly("/a", "/b", "/c").inOrder()
   }
 
-  @Test
-  fun `source, resource and build file flags fill sourceWatch, and none leaves it null`() {
+  test("source, resource and build file flags fill sourceWatch, and none leaves it null") {
     assertThat(DaemonLaunchBuilderCli.parse(baseArgs()).sourceWatch).isNull()
 
     val parsed =
@@ -104,34 +100,30 @@ class DaemonLaunchBuilderCliTest {
     assertThat(DaemonLaunchBuilder.decode(encoded).sourceWatch).isEqualTo(parsed.sourceWatch)
   }
 
-  @Test
-  fun `--enabled false flips the descriptor enabled flag`() {
+  test("--enabled false flips the descriptor enabled flag") {
     val parsed = DaemonLaunchBuilderCli.parse(baseArgs() + arrayOf("--enabled", "false"))
     assertThat(parsed.enabled).isFalse()
   }
 
-  @Test
-  fun `--enabled rejects non-boolean values`() {
+  test("--enabled rejects non-boolean values") {
     val error =
-      assertThrows(DaemonLaunchBuilderCli.ArgError::class.java) {
+      assertFailsWith<DaemonLaunchBuilderCli.ArgError> {
         DaemonLaunchBuilderCli.parse(baseArgs() + arrayOf("--enabled", "yes"))
       }
     assertThat(error.message).contains("must be true|false")
   }
 
-  @Test
-  fun `--system-property without = errors`() {
+  test("--system-property without = errors") {
     val error =
-      assertThrows(DaemonLaunchBuilderCli.ArgError::class.java) {
+      assertFailsWith<DaemonLaunchBuilderCli.ArgError> {
         DaemonLaunchBuilderCli.parse(baseArgs() + arrayOf("--system-property", "no_equals_here"))
       }
     assertThat(error.message).contains("key=value")
   }
 
-  @Test
-  fun `missing --module-path errors`() {
+  test("missing --module-path errors") {
     val error =
-      assertThrows(DaemonLaunchBuilderCli.ArgError::class.java) {
+      assertFailsWith<DaemonLaunchBuilderCli.ArgError> {
         DaemonLaunchBuilderCli.parse(
           arrayOf(
             "--variant",
@@ -149,21 +141,21 @@ class DaemonLaunchBuilderCliTest {
       }
     assertThat(error.message).contains("--module-path is required")
   }
-
-  /** Minimal arg set that satisfies every required field but produces an empty inputs surface. */
-  private fun baseArgs(): Array<String> =
-    arrayOf(
-      "--module-path",
-      ":app",
-      "--variant",
-      "debug",
-      "--main-class",
-      "Main",
-      "--working-directory",
-      "/w",
-      "--manifest-path",
-      "/m",
-      "--out",
-      "/o",
-    )
 }
+
+/** Minimal arg set that satisfies every required field but produces an empty inputs surface. */
+private fun baseArgs(): Array<String> =
+  arrayOf(
+    "--module-path",
+    ":app",
+    "--variant",
+    "debug",
+    "--main-class",
+    "Main",
+    "--working-directory",
+    "/w",
+    "--manifest-path",
+    "/m",
+    "--out",
+    "/o",
+  )

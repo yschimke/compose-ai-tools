@@ -1,8 +1,8 @@
 package ee.schimke.composeai.cli
 
+import de.infix.testBalloon.framework.core.testSuite
 import java.io.File
 import java.nio.file.Files
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
@@ -13,51 +13,8 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
-class BazelBuildTest {
-  private fun eventSet(
-    id: String,
-    files: List<File> = emptyList(),
-    children: List<String> = emptyList(),
-  ): String = buildJsonObject {
-    put("id", buildJsonObject { put("namedSet", buildJsonObject { put("id", id) }) })
-    put(
-      "namedSetOfFiles",
-      buildJsonObject {
-        put("files", JsonArray(files.map { buildJsonObject { put("uri", it.toURI().toString()) } }))
-        put("fileSets", JsonArray(children.map { buildJsonObject { put("id", it) } }))
-      },
-    )
-  }
-    .toString()
-
-  private fun completed(
-    target: String,
-    set: String,
-    group: String = "compose_preview_metadata",
-  ): String = buildJsonObject {
-    put("id", buildJsonObject { put("targetCompleted", buildJsonObject { put("label", target) }) })
-    put(
-      "completed",
-      buildJsonObject {
-        put("success", true)
-        put(
-          "outputGroup",
-          JsonArray(
-            listOf(
-              buildJsonObject {
-                put("name", group)
-                put("fileSets", JsonArray(listOf(buildJsonObject { put("id", set) })))
-              },
-            ),
-          ),
-        )
-      },
-    )
-  }
-    .toString()
-
-  @Test
-  fun `selected target group resolves forward referenced nested sets and URI spaces`() {
+val BazelBuildTest by testSuite {
+  test("selected target group resolves forward referenced nested sets and URI spaces") {
     val root = Files.createTempDirectory("bazel event space ").toFile()
     try {
       val file = root.resolve("metadata space.json").apply { writeText("{}") }
@@ -81,8 +38,7 @@ class BazelBuildTest {
     }
   }
 
-  @Test
-  fun `ambiguous configured target and remote metadata fail rather than guessing`() {
+  test("ambiguous configured target and remote metadata fail rather than guessing") {
     val root = Files.createTempDirectory("bazel-events").toFile()
     try {
       val files = listOf("debug", "release").map { root.resolve(it).apply { writeText("{}") } }
@@ -163,8 +119,7 @@ class BazelBuildTest {
     }
   }
 
-  @Test
-  fun `artifact validation requires application runtime and materialized dependencies`() {
+  test("artifact validation requires application runtime and materialized dependencies") {
     val root = Files.createTempDirectory("bazel-artifacts").toFile()
     try {
       root.resolve("app.jar").writeText("")
@@ -202,8 +157,7 @@ class BazelBuildTest {
     }
   }
 
-  @Test
-  fun `configurable invocation requests runtime group and keeps flags as argv`() {
+  test("configurable invocation requests runtime group and keeps flags as argv") {
     val root = Files.createTempDirectory("bazel-driver").toFile()
     try {
       root.resolve("app.jar").writeText("")
@@ -265,8 +219,7 @@ class BazelBuildTest {
     }
   }
 
-  @Test
-  fun `target patterns expand through query, filtered to the aspect's rule kinds`() {
+  test("target patterns expand through query, filtered to the aspect's rule kinds") {
     val root = Files.createTempDirectory("bazel-patterns").toFile()
     try {
       val queries = mutableListOf<List<String>>()
@@ -352,8 +305,7 @@ class BazelBuildTest {
     }
   }
 
-  @Test
-  fun `an unconfigured selection splits JVM and Android targets, dropping what Android exports`() {
+  test("an unconfigured selection splits JVM and Android targets, dropping what Android exports") {
     val root = Files.createTempDirectory("bazel-split").toFile()
     try {
       val queries = mutableListOf<String>()
@@ -404,8 +356,7 @@ class BazelBuildTest {
     }
   }
 
-  @Test
-  fun `the Android aspect is rules_compose_preview's when the module declares it`() {
+  test("the Android aspect is rules_compose_preview's when the module declares it") {
     val root = Files.createTempDirectory("bazel-android-aspect").toFile()
     try {
       // No MODULE.bazel (a WORKSPACE-only project): no aspect it can load, so the selection stays
@@ -470,8 +421,7 @@ class BazelBuildTest {
     }
   }
 
-  @Test
-  fun `several targets build in one invocation and a candidate without metadata is skipped`() {
+  test("several targets build in one invocation and a candidate without metadata is skipped") {
     val root = Files.createTempDirectory("bazel-multi").toFile()
     try {
       root.resolve("ui.jar").writeText("")
@@ -525,17 +475,7 @@ class BazelBuildTest {
     }
   }
 
-  /** A jar holding one class file whose bytes are [classBytes]. */
-  private fun jar(file: File, classBytes: String): File = file.apply {
-    java.util.zip.ZipOutputStream(outputStream()).use { zip ->
-      zip.putNextEntry(java.util.zip.ZipEntry("com/example/Screen.class"))
-      zip.write(classBytes.toByteArray())
-      zip.closeEntry()
-    }
-  }
-
-  @Test
-  fun `a target whose own jars reference no Preview is dropped before its runtime is built`() {
+  test("a target whose own jars reference no Preview is dropped before its runtime is built") {
     val root = Files.createTempDirectory("bazel-project-group").toFile()
     try {
       jar(root.resolve("ui.jar"), "Landroidx/compose/ui/tooling/preview/Preview;")
@@ -602,8 +542,7 @@ class BazelBuildTest {
     }
   }
 
-  @Test
-  fun `an aspect without the project group, or the group switched off, keeps every target`() {
+  test("an aspect without the project group, or the group switched off, keeps every target") {
     val root = Files.createTempDirectory("bazel-project-group-absent").toFile()
     try {
       // Would be dropped if the group had reported it.
@@ -650,8 +589,7 @@ class BazelBuildTest {
     }
   }
 
-  @Test
-  fun `a jar is read for Preview by its class bytes, and kept when unreadable`() {
+  test("a jar is read for Preview by its class bytes, and kept when unreadable") {
     val root = Files.createTempDirectory("bazel-preview-jars").toFile()
     try {
       val preview = jar(root.resolve("a.jar"), "Lcom/google/android/horologist/WearPreviewDevices;")
@@ -665,8 +603,7 @@ class BazelBuildTest {
     }
   }
 
-  @Test
-  fun `query gets the Starlark language flags of buildArgs, and only those`() {
+  test("query gets the Starlark language flags of buildArgs, and only those") {
     assertEquals(
       listOf(
         "--nocheck_bzl_visibility",
@@ -698,8 +635,7 @@ class BazelBuildTest {
     )
   }
 
-  @Test
-  fun `every query runs with the build's language flags, or the configured queryArgs`() {
+  test("every query runs with the build's language flags, or the configured queryArgs") {
     val root = Files.createTempDirectory("bazel-query-args").toFile()
     try {
       root.resolve("app").mkdirs()
@@ -737,8 +673,7 @@ class BazelBuildTest {
     }
   }
 
-  @Test
-  fun `a forwarded flag query rejects is dropped and the query run again`() {
+  test("a forwarded flag query rejects is dropped and the query run again") {
     val root = Files.createTempDirectory("bazel-query-retry").toFile()
     try {
       val queries = mutableListOf<List<String>>()
@@ -769,8 +704,7 @@ class BazelBuildTest {
     }
   }
 
-  @Test
-  fun `outside any package the selection is everything below the directory`() {
+  test("outside any package the selection is everything below the directory") {
     val root = Files.createTempDirectory("bazel-nopkg").toFile()
     try {
       val apps = root.resolve("apps").apply { mkdirs() }
@@ -803,8 +737,7 @@ class BazelBuildTest {
     }
   }
 
-  @Test
-  fun `a selected set is one module on the union of its classpaths`() {
+  test("a selected set is one module on the union of its classpaths") {
     val root = Files.createTempDirectory("bazel-merge").toFile()
     try {
       fun jar(name: String) = root.resolve(name).apply { writeText("") }
@@ -846,8 +779,7 @@ class BazelBuildTest {
     }
   }
 
-  @Test
-  fun `target patterns are recognised the way bazel build reads them`() {
+  test("target patterns are recognised the way bazel build reads them") {
     listOf(
         "//...",
         "//app/...",
@@ -863,8 +795,7 @@ class BazelBuildTest {
     }
   }
 
-  @Test
-  fun `default config passes no tool-specific build flags`() {
+  test("default config passes no tool-specific build flags") {
     assertEquals(emptyList(), BazelBuildConfig().buildArgs)
     assertEquals(
       BazelBuildConfig(installAspect = false),
@@ -872,8 +803,7 @@ class BazelBuildTest {
     )
   }
 
-  @Test
-  fun `init is idempotent and protects internal provider adaptations`() {
+  test("init is idempotent and protects internal provider adaptations") {
     val root = Files.createTempDirectory("bazel-init").toFile()
     try {
       installBazelAspect(root, "//third_party/java:defs.bzl")
@@ -887,8 +817,7 @@ class BazelBuildTest {
     }
   }
 
-  @Test
-  fun `the JVM aspect package file is BUILD, and an earlier CLI's BUILD_bazel stays beside it`() {
+  test("the JVM aspect package file is BUILD, and an earlier CLI's BUILD_bazel stays beside it") {
     val root = Files.createTempDirectory("bazel-build-file").toFile()
     try {
       val dir = root.resolve(".compose-preview/bazel")
@@ -924,8 +853,7 @@ class BazelBuildTest {
     }
   }
 
-  @Test
-  fun `help values are valid and abbreviated labels match expanded events`() {
+  test("help values are valid and abbreviated labels match expanded events") {
     assertTrue(!bazelHelpRequested(listOf("render", "--filter", "help")))
     assertTrue(!bazelHelpRequested(listOf("list", "--config", "help")))
     assertTrue(bazelHelpRequested(listOf("help")))
@@ -949,8 +877,7 @@ class BazelBuildTest {
     }
   }
 
-  @Test
-  fun `workspace sources map back to checkout while generated sources retain execution root`() {
+  test("workspace sources map back to checkout while generated sources retain execution root") {
     val root = Files.createTempDirectory("bazel-source-roots").toFile()
     try {
       val workspace = root.resolve("checkout").apply { mkdirs() }
@@ -986,8 +913,7 @@ class BazelBuildTest {
     }
   }
 
-  @Test
-  fun `apparent external repositories are resolved before building and matching metadata`() {
+  test("apparent external repositories are resolved before building and matching metadata") {
     val root = Files.createTempDirectory("bazel-external-label").toFile()
     try {
       root.resolve("app.jar").writeText("")
@@ -1030,5 +956,56 @@ class BazelBuildTest {
     } finally {
       root.deleteRecursively()
     }
+  }
+}
+
+private fun eventSet(
+  id: String,
+  files: List<File> = emptyList(),
+  children: List<String> = emptyList(),
+): String = buildJsonObject {
+  put("id", buildJsonObject { put("namedSet", buildJsonObject { put("id", id) }) })
+  put(
+    "namedSetOfFiles",
+    buildJsonObject {
+      put("files", JsonArray(files.map { buildJsonObject { put("uri", it.toURI().toString()) } }))
+      put("fileSets", JsonArray(children.map { buildJsonObject { put("id", it) } }))
+    },
+  )
+}
+  .toString()
+
+private fun completed(
+  target: String,
+  set: String,
+  group: String = "compose_preview_metadata",
+): String = buildJsonObject {
+  put("id", buildJsonObject { put("targetCompleted", buildJsonObject { put("label", target) }) })
+  put(
+    "completed",
+    buildJsonObject {
+      put("success", true)
+      put(
+        "outputGroup",
+        JsonArray(
+          listOf(
+            buildJsonObject {
+              put("name", group)
+              put("fileSets", JsonArray(listOf(buildJsonObject { put("id", set) })))
+            },
+          ),
+        ),
+      )
+    },
+  )
+}
+  .toString()
+
+/** A jar holding one class file whose bytes are [classBytes]. */
+private fun jar(file: File, classBytes: String): File = file.apply {
+  java.util.zip.ZipOutputStream(outputStream()).use { zip ->
+    zip.putNextEntry(java.util.zip.ZipEntry("com/example/Screen.class"))
+    zip.write(classBytes.toByteArray())
+    zip.closeEntry()
   }
 }

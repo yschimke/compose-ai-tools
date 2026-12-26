@@ -1,10 +1,9 @@
 package ee.schimke.composeai.discovery
 
 import com.google.common.truth.Truth.assertThat
+import de.infix.testBalloon.framework.core.testSuite
+import ee.schimke.composeai.testsupport.TempFolder
 import java.io.File
-import org.junit.Rule
-import org.junit.Test
-import org.junit.rules.TemporaryFolder
 import org.objectweb.asm.ClassWriter
 import org.objectweb.asm.Opcodes
 
@@ -21,107 +20,117 @@ import org.objectweb.asm.Opcodes
  * the other discovery unit tests: the annotation's BINARY retention means it lands in
  * `RuntimeInvisibleAnnotations`, which is exactly what `visible = false` writes here.
  */
-class CmpPreviewAnnotationTest {
+val CmpPreviewAnnotationTest by testSuite {
+  testFixture {
+    object {
+      val tempDir = TempFolder()
 
-  @get:Rule val tempDir = TemporaryFolder()
+      fun discover(classDir: File, moduleName: String): PreviewDiscovery.Outcome =
+        PreviewDiscovery.discover(
+          PreviewDiscovery.Input(
+            classDirs = listOf(classDir),
+            dependencyJars = emptyList(),
+            sourceFiles = emptyList(),
+            moduleName = moduleName,
+            variantName = "debug",
+            projectDirectory = classDir,
+            failOnEmpty = false,
+          ),
+        )
 
-  @Test
-  fun `a CMP @Preview is discovered`() {
-    val classDir = tempDir.newFolder("classes")
-    writeAnnotationClass(classDir, "org/jetbrains/compose/ui/tooling/preview/Preview")
-    writePreviewMethodClass(
-      classDir,
-      internalName = "dev/johnoreilly/common/ui/BikeSharePreviewsKt",
-      methodName = "StationViewPreview",
-      annotationDescriptor = "Lorg/jetbrains/compose/ui/tooling/preview/Preview;",
-    )
+      /** A public static parameterless method carrying [annotationDescriptor]. */
+      fun writePreviewMethodClass(
+        outDir: File,
+        internalName: String,
+        methodName: String,
+        annotationDescriptor: String,
+      ) {
+        val cw = ClassWriter(0)
+        cw.visit(
+          Opcodes.V17,
+          Opcodes.ACC_PUBLIC or Opcodes.ACC_FINAL or Opcodes.ACC_SUPER,
+          internalName,
+          null,
+          "java/lang/Object",
+          null,
+        )
+        val mv =
+          cw.visitMethod(Opcodes.ACC_PUBLIC or Opcodes.ACC_STATIC, methodName, "()V", null, null)
+        // `visible = false` mirrors BINARY retention — both @Preview annotations declare it, so
+        // both
+        // land in RuntimeInvisibleAnnotations. ClassGraph reads visible and invisible alike.
+        mv.visitAnnotation(annotationDescriptor, false).visitEnd()
+        mv.visitCode()
+        mv.visitInsn(Opcodes.RETURN)
+        mv.visitMaxs(0, 0)
+        mv.visitEnd()
+        cw.visitEnd()
+        write(outDir, internalName, cw)
+      }
 
-    val outcome = discover(classDir, moduleName = ":common")
+      /** The annotation class itself, so `scanResult.getClassInfo(fqn)` resolves it. */
+      fun writeAnnotationClass(outDir: File, internalName: String) {
+        val cw = ClassWriter(0)
+        cw.visit(
+          Opcodes.V17,
+          Opcodes.ACC_PUBLIC or
+            Opcodes.ACC_INTERFACE or
+            Opcodes.ACC_ABSTRACT or
+            Opcodes.ACC_ANNOTATION,
+          internalName,
+          null,
+          "java/lang/Object",
+          arrayOf("java/lang/annotation/Annotation"),
+        )
+        cw.visitEnd()
+        write(outDir, internalName, cw)
+      }
 
-    assertThat(outcome).isInstanceOf(PreviewDiscovery.Outcome.Success::class.java)
-    val previews = (outcome as PreviewDiscovery.Outcome.Success).manifest.previews
-    assertThat(previews.map { it.functionName }).containsExactly("StationViewPreview")
+      fun write(outDir: File, internalName: String, cw: ClassWriter) {
+        val classFile = File(outDir, "$internalName.class")
+        classFile.parentFile.mkdirs()
+        classFile.writeBytes(cw.toByteArray())
+      }
+    }
   }
+    .closeWith {
+      tempDir.close()
+    }
+    .asContextForEach {
+      test("a CMP @Preview is discovered") {
+        val classDir = tempDir.newFolder("classes")
+        writeAnnotationClass(classDir, "org/jetbrains/compose/ui/tooling/preview/Preview")
+        writePreviewMethodClass(
+          classDir,
+          internalName = "dev/johnoreilly/common/ui/BikeSharePreviewsKt",
+          methodName = "StationViewPreview",
+          annotationDescriptor = "Lorg/jetbrains/compose/ui/tooling/preview/Preview;",
+        )
 
-  @Test
-  fun `the androidx @Preview still is`() {
-    // Control for the test above: the same fixture shape with the androidx annotation. If this
-    // one ever fails, the CMP result above says nothing about FQN recognition.
-    val classDir = tempDir.newFolder("classes")
-    writeAnnotationClass(classDir, "androidx/compose/ui/tooling/preview/Preview")
-    writePreviewMethodClass(
-      classDir,
-      internalName = "test/AndroidPreviewsKt",
-      methodName = "AndroidPreview",
-      annotationDescriptor = "Landroidx/compose/ui/tooling/preview/Preview;",
-    )
+        val outcome = discover(classDir, moduleName = ":common")
 
-    val outcome = discover(classDir, moduleName = ":app")
+        assertThat(outcome).isInstanceOf(PreviewDiscovery.Outcome.Success::class.java)
+        val previews = (outcome as PreviewDiscovery.Outcome.Success).manifest.previews
+        assertThat(previews.map { it.functionName }).containsExactly("StationViewPreview")
+      }
 
-    assertThat(outcome).isInstanceOf(PreviewDiscovery.Outcome.Success::class.java)
-    val previews = (outcome as PreviewDiscovery.Outcome.Success).manifest.previews
-    assertThat(previews.map { it.functionName }).containsExactly("AndroidPreview")
-  }
+      test("the androidx @Preview still is") {
+        // Control for the test above: the same fixture shape with the androidx annotation. If this
+        // one ever fails, the CMP result above says nothing about FQN recognition.
+        val classDir = tempDir.newFolder("classes")
+        writeAnnotationClass(classDir, "androidx/compose/ui/tooling/preview/Preview")
+        writePreviewMethodClass(
+          classDir,
+          internalName = "test/AndroidPreviewsKt",
+          methodName = "AndroidPreview",
+          annotationDescriptor = "Landroidx/compose/ui/tooling/preview/Preview;",
+        )
 
-  private fun discover(classDir: File, moduleName: String): PreviewDiscovery.Outcome =
-    PreviewDiscovery.discover(
-      PreviewDiscovery.Input(
-        classDirs = listOf(classDir),
-        dependencyJars = emptyList(),
-        sourceFiles = emptyList(),
-        moduleName = moduleName,
-        variantName = "debug",
-        projectDirectory = classDir,
-        failOnEmpty = false,
-      ),
-    )
+        val outcome = discover(classDir, moduleName = ":app")
 
-  /** A public static parameterless method carrying [annotationDescriptor]. */
-  private fun writePreviewMethodClass(
-    outDir: File,
-    internalName: String,
-    methodName: String,
-    annotationDescriptor: String,
-  ) {
-    val cw = ClassWriter(0)
-    cw.visit(
-      Opcodes.V17,
-      Opcodes.ACC_PUBLIC or Opcodes.ACC_FINAL or Opcodes.ACC_SUPER,
-      internalName,
-      null,
-      "java/lang/Object",
-      null,
-    )
-    val mv = cw.visitMethod(Opcodes.ACC_PUBLIC or Opcodes.ACC_STATIC, methodName, "()V", null, null)
-    // `visible = false` mirrors BINARY retention — both @Preview annotations declare it, so both
-    // land in RuntimeInvisibleAnnotations. ClassGraph reads visible and invisible alike.
-    mv.visitAnnotation(annotationDescriptor, false).visitEnd()
-    mv.visitCode()
-    mv.visitInsn(Opcodes.RETURN)
-    mv.visitMaxs(0, 0)
-    mv.visitEnd()
-    cw.visitEnd()
-    write(outDir, internalName, cw)
-  }
-
-  /** The annotation class itself, so `scanResult.getClassInfo(fqn)` resolves it. */
-  private fun writeAnnotationClass(outDir: File, internalName: String) {
-    val cw = ClassWriter(0)
-    cw.visit(
-      Opcodes.V17,
-      Opcodes.ACC_PUBLIC or Opcodes.ACC_INTERFACE or Opcodes.ACC_ABSTRACT or Opcodes.ACC_ANNOTATION,
-      internalName,
-      null,
-      "java/lang/Object",
-      arrayOf("java/lang/annotation/Annotation"),
-    )
-    cw.visitEnd()
-    write(outDir, internalName, cw)
-  }
-
-  private fun write(outDir: File, internalName: String, cw: ClassWriter) {
-    val classFile = File(outDir, "$internalName.class")
-    classFile.parentFile.mkdirs()
-    classFile.writeBytes(cw.toByteArray())
-  }
+        assertThat(outcome).isInstanceOf(PreviewDiscovery.Outcome.Success::class.java)
+        val previews = (outcome as PreviewDiscovery.Outcome.Success).manifest.previews
+        assertThat(previews.map { it.functionName }).containsExactly("AndroidPreview")
+      }
+    }
 }

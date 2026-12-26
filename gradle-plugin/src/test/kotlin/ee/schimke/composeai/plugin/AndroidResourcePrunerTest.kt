@@ -1,47 +1,18 @@
 package ee.schimke.composeai.plugin
 
 import com.google.common.truth.Truth.assertThat
+import de.infix.testBalloon.framework.core.testSuite
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.util.zip.CRC32
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
-import org.junit.Test
 
-class AndroidResourcePrunerTest {
-
-  private fun apk(vararg entries: Triple<String, ByteArray, Int>): ByteArray {
-    val out = ByteArrayOutputStream()
-    ZipOutputStream(out).use { zos ->
-      for ((name, data, method) in entries) {
-        val e = ZipEntry(name)
-        e.method = method
-        if (method == ZipEntry.STORED) {
-          e.size = data.size.toLong()
-          e.crc = CRC32().apply { update(data) }.value
-        }
-        zos.putNextEntry(e)
-        zos.write(data)
-        zos.closeEntry()
-      }
-    }
-    return out.toByteArray()
-  }
-
-  private fun entries(zip: ByteArray): Map<String, ByteArray> {
-    val map = LinkedHashMap<String, ByteArray>()
-    ZipInputStream(ByteArrayInputStream(zip)).use { zis ->
-      while (true) {
-        val e = zis.nextEntry ?: break
-        map[e.name] = zis.readBytes()
-      }
-    }
-    return map
-  }
-
-  @Test
-  fun `drops named aar file resources but keeps arsc, non-prunable types, and everything unnamed`() {
+val AndroidResourcePrunerTest by testSuite {
+  test(
+    "drops named aar file resources but keeps arsc, non-prunable types, and everything unnamed",
+  ) {
     val arsc = "ARSC-TABLE".toByteArray()
     val input =
       apk(
@@ -79,8 +50,7 @@ class AndroidResourcePrunerTest {
     assertThat(kept).containsKey("res/drawable/my_icon.xml")
   }
 
-  @Test
-  fun `animated-vector splits are dropped with their base name, not independently`() {
+  test("animated-vector splits are dropped with their base name, not independently") {
     val input =
       apk(
         Triple("res/drawable/\$my_anim__0.xml", "X".repeat(20).toByteArray(), ZipEntry.DEFLATED),
@@ -103,8 +73,7 @@ class AndroidResourcePrunerTest {
    * it meant "this build authors no resources" and deleted the lot, which is how an unreadable
    * blame file turned into `NotFoundException: File res/drawable/ic_play.xml` at render time.
    */
-  @Test
-  fun `empty ownership prunes nothing`() {
+  test("empty ownership prunes nothing") {
     val input =
       apk(
         Triple("resources.arsc", "T".toByteArray(), ZipEntry.STORED),
@@ -121,8 +90,7 @@ class AndroidResourcePrunerTest {
     assertThat(result.bytesSaved).isEqualTo(0L)
   }
 
-  @Test
-  fun `keeps AppCompat vector configuration probe even when named prunable`() {
+  test("keeps AppCompat vector configuration probe even when named prunable") {
     val input =
       apk(
         Triple("res/drawable/abc_vector_test.xml", "VECTOR".toByteArray(), ZipEntry.DEFLATED),
@@ -143,10 +111,38 @@ class AndroidResourcePrunerTest {
     assertThat(result.droppedEntries).isEqualTo(1)
   }
 
-  @Test
-  fun `resourceNameOf strips extension and normalises generated splits`() {
+  test("resourceNameOf strips extension and normalises generated splits") {
     assertThat(AndroidResourcePruner.resourceNameOf("ic_foo.xml")).isEqualTo("ic_foo")
     assertThat(AndroidResourcePruner.resourceNameOf("ic_foo.9.png")).isEqualTo("ic_foo")
     assertThat(AndroidResourcePruner.resourceNameOf("\$wear_anim__12.xml")).isEqualTo("wear_anim")
   }
+}
+
+private fun apk(vararg entries: Triple<String, ByteArray, Int>): ByteArray {
+  val out = ByteArrayOutputStream()
+  ZipOutputStream(out).use { zos ->
+    for ((name, data, method) in entries) {
+      val e = ZipEntry(name)
+      e.method = method
+      if (method == ZipEntry.STORED) {
+        e.size = data.size.toLong()
+        e.crc = CRC32().apply { update(data) }.value
+      }
+      zos.putNextEntry(e)
+      zos.write(data)
+      zos.closeEntry()
+    }
+  }
+  return out.toByteArray()
+}
+
+private fun entries(zip: ByteArray): Map<String, ByteArray> {
+  val map = LinkedHashMap<String, ByteArray>()
+  ZipInputStream(ByteArrayInputStream(zip)).use { zis ->
+    while (true) {
+      val e = zis.nextEntry ?: break
+      map[e.name] = zis.readBytes()
+    }
+  }
+  return map
 }

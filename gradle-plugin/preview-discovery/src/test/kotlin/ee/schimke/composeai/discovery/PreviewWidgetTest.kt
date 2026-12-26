@@ -1,12 +1,12 @@
 package ee.schimke.composeai.discovery
 
+import de.infix.testBalloon.framework.core.testSuite
 import io.github.classgraph.ClassGraph
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlinx.serialization.json.Json
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
-import org.junit.Test
 
 /**
  * Pins [PreviewDiscovery.widgetOf]: the `widget` a manifest entry carries, which is what a
@@ -15,66 +15,24 @@ import org.junit.Test
  * every one was judged as a component, and a catalog whose rules are all widget rules asked them
  * nothing.
  */
-class PreviewWidgetTest {
-  private fun preview(
-    kind: PreviewKind = PreviewKind.COMPOSE,
-    provider: String? = null,
-    captures: List<Capture> = listOf(Capture()),
-  ) =
-    PreviewInfo(
-      id = "p",
-      functionName = "p",
-      className = "com.example.WidgetsKt",
-      params =
-        PreviewParams(
-          widthDp = 216,
-          heightDp = 124,
-          kind = kind,
-          previewParameterProviderClassName = provider,
-        ),
-      captures = captures,
-    )
-
-  /** The calls [fixture]'s body renders through, read from its bytecode as discovery reads them. */
-  private fun callsOf(fixture: String): List<PreviewTargetInference.Invocation> =
-    ClassGraph()
-      .enableClasspath()
-      .enableClassInfo()
-      .enableMethodInfo()
-      .acceptPackages("ee.schimke.composeai.discovery", "ee.schimke.composeai.wear.preview")
-      .scan()
-      .use { scan ->
-        val classInfo = scan.getClassInfo("ee.schimke.composeai.discovery.WidgetFixturesKt")!!
-        val method = classInfo.methodInfo.first { it.name == fixture }
-        PreviewTargetInference.renderedCalls(
-          classInfo,
-          method,
-          scan,
-          projectClassFqns = setOf("ee.schimke.composeai.discovery.WidgetFixturesKt"),
-        )
-      }
-
-  @Test
-  fun `a preview drawing through the Wear widget entry point is a Wear widget`() {
+val PreviewWidgetTest by testSuite {
+  test("a preview drawing through the Wear widget entry point is a Wear widget") {
     val widget = PreviewDiscovery.widgetOf(preview(), lazyOf(callsOf("WearWidgetStickerFixture")))
     assertEquals(PreviewWidget(PreviewWidget.HOST_WEAR, PreviewWidget.PROFILE_WEAR_WIDGETS), widget)
   }
 
-  @Test
-  fun `a project wrapper around the entry point still makes it a Wear widget`() {
+  test("a project wrapper around the entry point still makes it a Wear widget") {
     val calls = callsOf("WrappedWearWidgetStickerFixture")
     assertTrue(PreviewTargetInference.drawsWearWidget(calls))
   }
 
-  @Test
-  fun `a component sticker of the same size is not a widget`() {
+  test("a component sticker of the same size is not a widget") {
     val calls = callsOf("ComponentStickerFixture")
     assertFalse(PreviewTargetInference.drawsWearWidget(calls))
     assertNull(PreviewDiscovery.widgetOf(preview(), lazyOf(calls)))
   }
 
-  @Test
-  fun `a glance-wear parameter provider makes a Wear widget without a walk`() {
+  test("a glance-wear parameter provider makes a Wear widget without a walk") {
     val widget =
       PreviewDiscovery.widgetOf(
         preview(provider = "androidx.glance.wear.tooling.preview.SquircleAllWidgetPreviewParams"),
@@ -83,8 +41,7 @@ class PreviewWidgetTest {
     assertEquals(PreviewWidget.HOST_WEAR, widget?.host)
   }
 
-  @Test
-  fun `a Glance app widget or a launcher capture is a launcher widget with no profile`() {
+  test("a Glance app widget or a launcher capture is a launcher widget with no profile") {
     val notNeeded = lazy<List<PreviewTargetInference.Invocation>> { error("not needed") }
     assertEquals(
       PreviewWidget(PreviewWidget.HOST_LAUNCHER),
@@ -99,8 +56,7 @@ class PreviewWidgetTest {
     )
   }
 
-  @Test
-  fun `a preview that is not composed is never walked`() {
+  test("a preview that is not composed is never walked") {
     assertNull(
       PreviewDiscovery.widgetOf(
         preview(kind = PreviewKind.TILE),
@@ -109,8 +65,7 @@ class PreviewWidgetTest {
     )
   }
 
-  @Test
-  fun `the manifest carries the widget, and omits it for everything else`() {
+  test("the manifest carries the widget, and omits it for everything else") {
     val json = Json { encodeDefaults = false }
     val widget =
       preview()
@@ -123,3 +78,41 @@ class PreviewWidgetTest {
     assertFalse(json.encodeToString(PreviewInfo.serializer(), preview()).contains("\"widget\""))
   }
 }
+
+private fun preview(
+  kind: PreviewKind = PreviewKind.COMPOSE,
+  provider: String? = null,
+  captures: List<Capture> = listOf(Capture()),
+) =
+  PreviewInfo(
+    id = "p",
+    functionName = "p",
+    className = "com.example.WidgetsKt",
+    params =
+      PreviewParams(
+        widthDp = 216,
+        heightDp = 124,
+        kind = kind,
+        previewParameterProviderClassName = provider,
+      ),
+    captures = captures,
+  )
+
+/** The calls [fixture]'s body renders through, read from its bytecode as discovery reads them. */
+private fun callsOf(fixture: String): List<PreviewTargetInference.Invocation> =
+  ClassGraph()
+    .enableClasspath()
+    .enableClassInfo()
+    .enableMethodInfo()
+    .acceptPackages("ee.schimke.composeai.discovery", "ee.schimke.composeai.wear.preview")
+    .scan()
+    .use { scan ->
+      val classInfo = scan.getClassInfo("ee.schimke.composeai.discovery.WidgetFixturesKt")!!
+      val method = classInfo.methodInfo.first { it.name == fixture }
+      PreviewTargetInference.renderedCalls(
+        classInfo,
+        method,
+        scan,
+        projectClassFqns = setOf("ee.schimke.composeai.discovery.WidgetFixturesKt"),
+      )
+    }

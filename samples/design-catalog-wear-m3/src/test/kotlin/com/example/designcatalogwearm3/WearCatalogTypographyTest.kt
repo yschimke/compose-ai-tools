@@ -2,7 +2,7 @@ package com.example.designcatalogwearm3
 
 import androidx.wear.compose.material3.Typography
 import com.google.common.truth.Truth.assertThat
-import org.junit.Test
+import de.infix.testBalloon.framework.core.testSuite
 
 /**
  * Pins that a selected theme / font actually reaches the Wear type scale.
@@ -19,10 +19,8 @@ import org.junit.Test
  * colour swatches, past the bottom of the fixed 400×800 canvas, so a theme's typeface is not in its
  * own published PNG at all. These assertions are the only place the wiring is checked.
  */
-class WearCatalogTypographyTest {
-
-  @Test
-  fun `KotlinConf pairs JetBrains Mono titles with Inter body`() {
+val WearCatalogTypographyTest by testSuite {
+  test("KotlinConf pairs JetBrains Mono titles with Inter body") {
     val typography = wearCatalogTypography("KotlinConf")
 
     assertThat(typography.displayLarge.fontFamily).isEqualTo(JetBrainsMono)
@@ -32,8 +30,7 @@ class WearCatalogTypographyTest {
     assertThat(typography.labelSmall.fontFamily).isEqualTo(Inter)
   }
 
-  @Test
-  fun `Google Sans Flex theme puts one face on the whole scale`() {
+  test("Google Sans Flex theme puts one face on the whole scale") {
     val typography = wearCatalogTypography("Google Sans Flex")
 
     assertThat(typography.titleLarge.fontFamily).isEqualTo(GoogleSansFlex)
@@ -41,19 +38,17 @@ class WearCatalogTypographyTest {
     assertThat(typography.labelSmall.fontFamily).isEqualTo(GoogleSansFlex)
   }
 
-  @Test
-  fun `every declared font name resolves to a distinct family`() {
+  test("every declared font name resolves to a distinct family") {
     val families = WEAR_FONT_NAMES.map { wearCatalogFont(it) }
 
     assertThat(families).containsNoDuplicates()
   }
 
-  @Test
-  fun `palette-only themes and the default font leave the stock scale untouched`() {
-    // Roboto Flex already IS the Wear default, reached as a device font carrying the expressive
-    // variable axes — re-pointing it at a same-named downloadable family would drop those axes and
-    // change the pixels of an un-themed render.
-    for (name in listOf("Roboto Flex", "M3", "Coral", "Teal")) {
+  // Roboto Flex already IS the Wear default, reached as a device font carrying the expressive
+  // variable axes — re-pointing it at a same-named downloadable family would drop those axes and
+  // change the pixels of an un-themed render.
+  for (name in listOf("Roboto Flex", "M3", "Coral", "Teal")) {
+    test("palette-only themes and the default font leave the stock scale untouched: $name") {
       assertThat(wearCatalogTypography(name)).isEqualTo(Typography())
     }
   }

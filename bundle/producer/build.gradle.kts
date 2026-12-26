@@ -12,8 +12,6 @@ dependencies {
     exclude(group = "ee.schimke.composeai", module = "daemon-client")
   }
   api("ee.schimke.composeai:preview-discovery")
-  testImplementation(libs.junit)
-  testImplementation(kotlin("test"))
 }
 
 application {

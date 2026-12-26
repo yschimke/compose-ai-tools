@@ -1,7 +1,7 @@
 package ee.schimke.composeai.cli
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.previewdata.PreviewManifest
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlinx.serialization.json.Json
 
@@ -12,12 +12,8 @@ import kotlinx.serialization.json.Json
  * callsite. These tests pin the pass-through plus the empty-manifest behaviour the strategy layer
  * relies on.
  */
-class PreviewManifestReportsViewTest {
-
-  private val json = Json { ignoreUnknownKeys = true }
-
-  @Test
-  fun `v2 manifest exposes dataExtensionReports via reportsView`() {
+val PreviewManifestReportsViewTest by testSuite {
+  test("v2 manifest exposes dataExtensionReports via reportsView") {
     val payload =
       """
       {
@@ -32,8 +28,7 @@ class PreviewManifestReportsViewTest {
     assertEquals(mapOf("a11y" to "accessibility.json"), manifest.reportsView)
   }
 
-  @Test
-  fun `manifest without dataExtensionReports returns empty reportsView`() {
+  test("manifest without dataExtensionReports returns empty reportsView") {
     val payload =
       """
       {"module": "sample", "variant": "debug", "previews": []}
@@ -43,8 +38,7 @@ class PreviewManifestReportsViewTest {
     assertEquals(emptyMap<String, String>(), manifest.reportsView)
   }
 
-  @Test
-  fun `unknown legacy fields are tolerated and ignored`() {
+  test("unknown legacy fields are tolerated and ignored") {
     // Regression guard: a manifest written by an older plugin that still emits the v1
     // `accessibilityReport` alias must still parse cleanly under `ignoreUnknownKeys = true`. The
     // value is dropped on the floor — older plugins paired with this CLI will silently miss
@@ -63,3 +57,5 @@ class PreviewManifestReportsViewTest {
     assertEquals(emptyMap<String, String>(), manifest.reportsView)
   }
 }
+
+private val json = Json { ignoreUnknownKeys = true }

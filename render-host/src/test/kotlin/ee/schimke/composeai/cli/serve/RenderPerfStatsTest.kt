@@ -1,16 +1,14 @@
 package ee.schimke.composeai.cli.serve
 
-import kotlin.test.Test
+import de.infix.testBalloon.framework.core.testSuite
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-class RenderPerfStatsTest {
-
-  @Test
-  fun emptyStatsSnapshotHasNoSamples() {
+val RenderPerfStatsTest by testSuite {
+  test("empty stats snapshot has no samples") {
     val snap = RenderPerfStats().snapshot()
     assertEquals(0, snap.renders)
     assertNull(snap.firstRenderMs)
@@ -19,8 +17,7 @@ class RenderPerfStatsTest {
     assertEquals(0, snap.windowSize)
   }
 
-  @Test
-  fun coldAndWarmRendersAreSeparated() {
+  test("cold and warm renders are separated") {
     val stats = RenderPerfStats()
     stats.recordOk(30_000, cold = true)
     stats.recordOk(2_000, cold = false)
@@ -51,8 +48,7 @@ class RenderPerfStatsTest {
     assertNotNull(snap.lastFailureAtEpochMillis)
   }
 
-  @Test
-  fun percentileWindowIsBoundedToMostRecentSamples() {
+  test("percentile window is bounded to most recent samples") {
     val stats = RenderPerfStats()
     // Overfill the ring: the first (slow) samples must age out of the percentile window while the
     // all-time max keeps them.
@@ -65,8 +61,7 @@ class RenderPerfStatsTest {
     assertEquals(60_000, snap.maxMs)
   }
 
-  @Test
-  fun recentFailuresAreBoundedAndNewestFirst() {
+  test("recent failures are bounded and newest first") {
     val stats = RenderPerfStats()
     repeat(RenderPerfStats.FAILURE_WINDOW_SIZE + 2) { index ->
       stats.recordFailed(index.toLong(), timeout = index % 2 == 0, reason = "failure $index")
@@ -78,8 +73,7 @@ class RenderPerfStatsTest {
     assertEquals("failure 2", failures.last().reason)
   }
 
-  @Test
-  fun successfulRenderClearsCurrentFailureButPreservesDiagnostics() {
+  test("successful render clears current failure but preserves diagnostics") {
     val stats = RenderPerfStats()
     stats.recordFailed(500, timeout = false, reason = "transient failure")
 
@@ -92,8 +86,7 @@ class RenderPerfStatsTest {
     assertEquals("transient failure", recovered.recentFailures.single().reason)
   }
 
-  @Test
-  fun aggregateSumsCountsAndReportsWorstFirstRender() {
+  test("aggregate sums counts and reports worst first render") {
     val a = RenderPerfStats().apply { recordOk(10_000, cold = true) }.snapshot()
     val b =
       RenderPerfStats()

@@ -44,7 +44,6 @@ dependencies {
   // `ComposePreviewAppliedTask` serializes the marker JSON.
   implementation(libs.kotlinx.serialization.json)
 
-  testImplementation(libs.junit)
   testImplementation(libs.truth)
   testImplementation(gradleTestKit())
 }

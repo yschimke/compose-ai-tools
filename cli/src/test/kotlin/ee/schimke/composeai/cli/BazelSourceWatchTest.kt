@@ -1,34 +1,14 @@
 package ee.schimke.composeai.cli
 
+import de.infix.testBalloon.framework.core.testSuite
 import java.io.File
 import java.nio.file.Files
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 /** #6193: a Bazel or Buck2 descriptor says where its target is built from. */
-class BazelSourceWatchTest {
-  private fun File.touch(text: String = ""): File = apply {
-    parentFile.mkdirs()
-    writeText(text)
-  }
-
-  private fun artifacts(
-    target: String,
-    sources: List<File>,
-    android: ResolvedAndroidArtifacts? = null,
-  ) =
-    ResolvedBazelArtifacts(
-      metadata = BazelArtifacts(target, "config", emptyList(), emptyList()),
-      projectJars = emptyList(),
-      runtimeJars = emptyList(),
-      sourceFiles = sources,
-      dataFiles = emptyList(),
-      android = android,
-    )
-
-  @Test
-  fun `workspace source dirs, the package's res and its build files are watched`() {
+val BazelSourceWatchTest by testSuite {
+  test("workspace source dirs, the package's res and its build files are watched") {
     val root = Files.createTempDirectory("bazel-source-watch").toFile()
     try {
       val screen = root.resolve("feature/ui/src/main/kotlin/ui/Screen.kt").touch()
@@ -63,8 +43,7 @@ class BazelSourceWatchTest {
     }
   }
 
-  @Test
-  fun `a target with nothing in the workspace publishes no watch`() {
+  test("a target with nothing in the workspace publishes no watch") {
     val root = Files.createTempDirectory("bazel-source-watch-none").toFile()
     try {
       val generated = root.resolve("bazel-out/bin/Gen.kt").touch()
@@ -74,8 +53,7 @@ class BazelSourceWatchTest {
     }
   }
 
-  @Test
-  fun `a label's package is read for Bazel and Buck2 alike`() {
+  test("a label's package is read for Bazel and Buck2 alike") {
     assertEquals("a/b", bazelLabelPackage("//a/b:c"))
     assertEquals("a/b", bazelLabelPackage("@//a/b:c"))
     assertEquals("a/b", bazelLabelPackage("root//a/b:c"))
@@ -84,8 +62,7 @@ class BazelSourceWatchTest {
   }
 
   /** #6194 review: a merged selection's label names no one package; its sources do. */
-  @Test
-  fun `a merged selection watches every package its sources come from`() {
+  test("a merged selection watches every package its sources come from") {
     val root = Files.createTempDirectory("bazel-source-watch-merged").toFile()
     try {
       val a = root.resolve("a/src/A.kt").touch()
@@ -107,8 +84,7 @@ class BazelSourceWatchTest {
   }
 
   /** A package at the workspace root would watch the output-tree symlinks, so its dirs are used. */
-  @Test
-  fun `a root package watches its sources' directories`() {
+  test("a root package watches its sources' directories") {
     val root = Files.createTempDirectory("bazel-source-watch-root").toFile()
     try {
       val app = root.resolve("src/App.kt").touch()
@@ -124,8 +100,7 @@ class BazelSourceWatchTest {
   }
 
   /** #6197 review: a wrapper that only re-exports another package's library keeps its own. */
-  @Test
-  fun `an export-only target keeps its own package`() {
+  test("an export-only target keeps its own package") {
     val root = Files.createTempDirectory("bazel-source-watch-wrapper").toFile()
     try {
       val lib = root.resolve("lib/Lib.kt").touch()
@@ -146,8 +121,7 @@ class BazelSourceWatchTest {
   }
 
   /** #6197 review: merged wrappers keep their own packages, which the selection label hides. */
-  @Test
-  fun `merged export-only targets keep each member's package`() {
+  test("merged export-only targets keep each member's package") {
     val root = Files.createTempDirectory("bazel-source-watch-merged-wrappers").toFile()
     try {
       val lib = root.resolve("lib/Lib.kt").touch()
@@ -165,3 +139,22 @@ class BazelSourceWatchTest {
     }
   }
 }
+
+private fun File.touch(text: String = ""): File = apply {
+  parentFile.mkdirs()
+  writeText(text)
+}
+
+private fun artifacts(
+  target: String,
+  sources: List<File>,
+  android: ResolvedAndroidArtifacts? = null,
+) =
+  ResolvedBazelArtifacts(
+    metadata = BazelArtifacts(target, "config", emptyList(), emptyList()),
+    projectJars = emptyList(),
+    runtimeJars = emptyList(),
+    sourceFiles = sources,
+    dataFiles = emptyList(),
+    android = android,
+  )

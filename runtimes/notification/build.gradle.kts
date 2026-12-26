@@ -40,7 +40,7 @@ dependencies {
   // `compose-bom-compat` we compile against so the test JVM resolves the exact symbols the main
   // source set was built with.
   testImplementation(libs.robolectric)
-  testImplementation(libs.junit)
+  testImplementation(libs.testballoon.integration.robolectric)
   testImplementation(platform(libs.compose.bom.compat))
   testImplementation(libs.compose.ui)
   testImplementation(libs.compose.foundation)

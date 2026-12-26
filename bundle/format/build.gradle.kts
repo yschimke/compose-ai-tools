@@ -30,9 +30,6 @@ dependencies {
   implementation(libs.composeai.daemon.client)
 
   implementation(libs.kotlinx.serialization.json)
-
-  testImplementation(libs.junit)
-  testImplementation(kotlin("test"))
 }
 
 composeAiMavenPublishing {

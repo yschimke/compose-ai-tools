@@ -1,13 +1,12 @@
 package ee.schimke.composeai.cli
 
-import kotlin.test.Test
+import de.infix.testBalloon.framework.core.testSuite
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-class ResourceCommandsTest {
-  @Test
-  fun `resource result is changed when any capture changed`() {
+val ResourceCommandsTest by testSuite {
+  test("resource result is changed when any capture changed") {
     val unchanged = ResourceCaptureResult(changed = false)
     val changed = ResourceCaptureResult(changed = true)
 
@@ -21,8 +20,7 @@ class ResourceCommandsTest {
     )
   }
 
-  @Test
-  fun `show-resources forwards --force as --rerun-tasks`() {
+  test("show-resources forwards --force as --rerun-tasks") {
     assertTrue(
       "--rerun-tasks" in
         ShowResourcesCommand(listOf("--force=refresh icons")).resourceRenderGradleArguments(),
@@ -32,15 +30,13 @@ class ResourceCommandsTest {
     )
   }
 
-  @Test
-  fun `show resources command accepts the resource-specific filter surface`() {
+  test("show resources command accepts the resource-specific filter surface") {
     ShowResourcesCommand(
       listOf("--json", "--changed-only", "--module", ":app", "--id", "drawable/icon"),
     )
   }
 
-  @Test
-  fun `a skipped capture is tagged apart from a failed one`() {
+  test("a skipped capture is tagged apart from a failed one") {
     // Resource-side counterpart of issue #5174's `optional` captures: `skipped` is a known
     // degradation the renderer reports, not a render failure, so the row shouldn't read like one.
     val skipped = ResourceCaptureResult(errorStatus = "skipped", error = "adaptive icon")

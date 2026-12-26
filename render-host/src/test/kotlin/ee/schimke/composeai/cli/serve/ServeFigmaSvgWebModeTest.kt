@@ -1,7 +1,7 @@
 package ee.schimke.composeai.cli.serve
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.bundle.downscaleRaster
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
@@ -14,18 +14,8 @@ import okio.Path.Companion.toPath
  * Fonts `@import`, so a browser viewing the `.svg` directly pulls the faces from Google. Pure
  * string transform — no served host needed.
  */
-class ServeFigmaSvgWebModeTest {
-
-  private fun face(family: String, weight: Int, italic: Boolean = false, b64: String = "AAAA") =
-    "@font-face{font-family:'$family';font-style:${if (italic) "italic" else "normal"};" +
-      "font-weight:$weight;src:url(data:font/woff2;base64,$b64)format('woff2');}"
-
-  private fun svg(vararg faces: String, body: String = "<text font-family=\"Roboto\">Hi</text>") =
-    "<svg xmlns=\"http://www.w3.org/2000/svg\"><defs><style>${faces.joinToString("")}" +
-      "</style></defs>$body</svg>"
-
-  @Test
-  fun `webModeSvg strips embedded faces and injects a Google Fonts import`() {
+val ServeFigmaSvgWebModeTest by testSuite {
+  test("webModeSvg strips embedded faces and injects a Google Fonts import") {
     val input = svg(face("Roboto", 400), face("Roboto", 500))
     val out = webModeSvg(input)
     // No base64 font bytes survive.
@@ -44,14 +34,12 @@ class ServeFigmaSvgWebModeTest {
     assertTrue(out.contains("font-family=\"Roboto\""))
   }
 
-  @Test
-  fun `webModeSvg leaves a vector-only svg untouched`() {
+  test("webModeSvg leaves a vector-only svg untouched") {
     val input = "<svg><text font-family=\"Roboto, sans-serif\">Hi</text></svg>"
     assertEquals(input, webModeSvg(input))
   }
 
-  @Test
-  fun `googleFontsImportUrl groups families, sorts and dedups weights`() {
+  test("googleFontsImportUrl groups families, sorts and dedups weights") {
     val url =
       googleFontsImportUrl(
         listOf(
@@ -68,8 +56,7 @@ class ServeFigmaSvgWebModeTest {
     )
   }
 
-  @Test
-  fun `googleFontsImportUrl uses the ital,wght axis when a family has any italic`() {
+  test("googleFontsImportUrl uses the ital,wght axis when a family has any italic") {
     val url =
       googleFontsImportUrl(
         listOf(WebFontFace("Inter", 400, italic = false), WebFontFace("Inter", 700, italic = true)),
@@ -80,8 +67,7 @@ class ServeFigmaSvgWebModeTest {
     )
   }
 
-  @Test
-  fun `googleFontsImportUrl rounds Compose intermediate weights`() {
+  test("googleFontsImportUrl rounds Compose intermediate weights") {
     val url =
       googleFontsImportUrl(
         listOf(
@@ -95,8 +81,7 @@ class ServeFigmaSvgWebModeTest {
     )
   }
 
-  @Test
-  fun `generic families are not sent to Google Fonts`() {
+  test("generic families are not sent to Google Fonts") {
     assertNull(googleFontsImportUrl(listOf(WebFontFace("sans-serif", 400, false))))
     // A mix keeps only the real family.
     val url =
@@ -106,8 +91,7 @@ class ServeFigmaSvgWebModeTest {
     assertEquals("https://fonts.googleapis.com/css2?family=Roboto+Mono:wght@500&display=swap", url)
   }
 
-  @Test
-  fun `linkFigmaRasters rewrites crop hrefs onto the base url`() {
+  test("linkFigmaRasters rewrites crop hrefs onto the base url") {
     val svg =
       "<svg><image href=\"ideal__default__dark__compact.figma-raster/232.png\" x=\"1\"/></svg>"
     val base =
@@ -122,8 +106,7 @@ class ServeFigmaSvgWebModeTest {
     )
   }
 
-  @Test
-  fun `linkFigmaRasters leaves traversing or absolute hrefs untouched`() {
+  test("linkFigmaRasters leaves traversing or absolute hrefs untouched") {
     val traversal = "<svg><image href=\"x.figma-raster/../../secret.png\"/></svg>"
     assertEquals(traversal, linkFigmaRasters(traversal, "https://example.com/figma"))
     val absolute = "<svg><image href=\"https://evil.example/x.figma-raster/n.png\"/></svg>"
@@ -132,8 +115,7 @@ class ServeFigmaSvgWebModeTest {
     assertEquals(vectorOnly, linkFigmaRasters(vectorOnly, "https://example.com/figma"))
   }
 
-  @Test
-  fun `downscaleRaster caps the longest edge and preserves aspect`() {
+  test("downscaleRaster caps the longest edge and preserves aspect") {
     val big = java.awt.image.BufferedImage(2048, 1024, java.awt.image.BufferedImage.TYPE_INT_ARGB)
     big.createGraphics().run {
       color = java.awt.Color(0x12, 0x34, 0x56)
@@ -151,8 +133,7 @@ class ServeFigmaSvgWebModeTest {
     assertTrue(bounded.size < png.size, "downscale must actually shrink the payload")
   }
 
-  @Test
-  fun `downscaleRaster leaves a small or undecodable png untouched`() {
+  test("downscaleRaster leaves a small or undecodable png untouched") {
     val small = java.awt.image.BufferedImage(64, 64, java.awt.image.BufferedImage.TYPE_INT_ARGB)
     val out = java.io.ByteArrayOutputStream()
     javax.imageio.ImageIO.write(small, "png", out)
@@ -163,8 +144,7 @@ class ServeFigmaSvgWebModeTest {
     assertTrue(junk.contentEquals(downscaleRaster(junk, 1024)), "undecodable → original bytes")
   }
 
-  @Test
-  fun `inlineFigmaRasters embeds a downscaled crop for an oversized raster`() {
+  test("inlineFigmaRasters embeds a downscaled crop for an oversized raster") {
     val dir = java.nio.file.Files.createTempDirectory("figma").toFile().also { it.deleteOnExit() }
     val rasterDir = java.io.File(dir, "figma-raster").apply { mkdirs() }
     val big = java.awt.image.BufferedImage(4096, 2048, java.awt.image.BufferedImage.TYPE_INT_ARGB)
@@ -183,11 +163,20 @@ class ServeFigmaSvgWebModeTest {
     assertEquals(512, decoded.height)
   }
 
-  @Test
-  fun `webModeSvg with only generic faces keeps the svg self-describing (no import, faces dropped)`() {
+  test(
+    "webModeSvg with only generic faces keeps the svg self-describing (no import, faces dropped)",
+  ) {
     // A `sans-serif` @font-face (Roboto stand-in) yields no Google URL, so the transform makes no
     // claim it can't back — it returns the input unchanged rather than emit a broken @import.
     val input = svg(face("sans-serif", 400))
     assertEquals(input, webModeSvg(input))
   }
 }
+
+private fun face(family: String, weight: Int, italic: Boolean = false, b64: String = "AAAA") =
+  "@font-face{font-family:'$family';font-style:${if (italic) "italic" else "normal"};" +
+    "font-weight:$weight;src:url(data:font/woff2;base64,$b64)format('woff2');}"
+
+private fun svg(vararg faces: String, body: String = "<text font-family=\"Roboto\">Hi</text>") =
+  "<svg xmlns=\"http://www.w3.org/2000/svg\"><defs><style>${faces.joinToString("")}" +
+    "</style></defs>$body</svg>"

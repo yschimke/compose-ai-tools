@@ -1,20 +1,11 @@
 package ee.schimke.composeai.plugin
 
 import com.google.common.truth.Truth.assertThat
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.discovery.*
-import org.junit.Test
 
-class ManifestReferenceExtractorTest {
-
-  private fun extract(xml: String, packageName: String? = null): List<ManifestReference> =
-    ManifestReferenceExtractor.extract(
-      input = xml.byteInputStream(),
-      source = "src/main/AndroidManifest.xml",
-      packageName = packageName,
-    )
-
-  @Test
-  fun `application icon and roundIcon both surface as references`() {
+val ManifestReferenceExtractorTest by testSuite {
+  test("application icon and roundIcon both surface as references") {
     val xml =
       """
       <manifest xmlns:android="http://schemas.android.com/apk/res/android"
@@ -33,8 +24,7 @@ class ManifestReferenceExtractorTest {
     assertThat(refs.map { it.componentName }).containsExactly(null, null)
   }
 
-  @Test
-  fun `activity icon override resolves relative names against package`() {
+  test("activity icon override resolves relative names against package") {
     val xml =
       """
       <manifest xmlns:android="http://schemas.android.com/apk/res/android"
@@ -55,8 +45,7 @@ class ManifestReferenceExtractorTest {
     assertThat(refs[0].resourceName).isEqualTo("ic_settings")
   }
 
-  @Test
-  fun `fully qualified activity name is preserved`() {
+  test("fully qualified activity name is preserved") {
     val xml =
       """
       <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.example.app">
@@ -69,8 +58,7 @@ class ManifestReferenceExtractorTest {
     assertThat(extract(xml).single().componentName).isEqualTo("com.other.pkg.Foo")
   }
 
-  @Test
-  fun `relative name without leading dot is also resolved`() {
+  test("relative name without leading dot is also resolved") {
     val xml =
       """
       <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.example.app">
@@ -83,8 +71,7 @@ class ManifestReferenceExtractorTest {
     assertThat(extract(xml).single().componentName).isEqualTo("com.example.app.MainActivity")
   }
 
-  @Test
-  fun `service receiver provider components are recognised`() {
+  test("service receiver provider components are recognised") {
     val xml =
       """
       <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.example.app">
@@ -109,8 +96,7 @@ class ManifestReferenceExtractorTest {
       )
   }
 
-  @Test
-  fun `activity-alias surfaces with its own icon`() {
+  test("activity-alias surfaces with its own icon") {
     val xml =
       """
       <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.example.app">
@@ -129,8 +115,7 @@ class ManifestReferenceExtractorTest {
     assertThat(refs[0].componentName).isEqualTo("com.example.app.MainAlias")
   }
 
-  @Test
-  fun `framework drawable references are skipped`() {
+  test("framework drawable references are skipped") {
     val xml =
       """
       <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.example.app">
@@ -141,8 +126,7 @@ class ManifestReferenceExtractorTest {
     assertThat(extract(xml)).isEmpty()
   }
 
-  @Test
-  fun `theme attribute references are skipped`() {
+  test("theme attribute references are skipped") {
     val xml =
       """
       <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.example.app">
@@ -155,8 +139,7 @@ class ManifestReferenceExtractorTest {
     assertThat(extract(xml)).isEmpty()
   }
 
-  @Test
-  fun `non-icon attributes are ignored even if they hold drawable refs`() {
+  test("non-icon attributes are ignored even if they hold drawable refs") {
     val xml =
       """
       <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.example.app">
@@ -169,8 +152,7 @@ class ManifestReferenceExtractorTest {
     assertThat(extract(xml)).isEmpty()
   }
 
-  @Test
-  fun `merged manifest without package falls back to caller-supplied package`() {
+  test("merged manifest without package falls back to caller-supplied package") {
     val xml =
       """
       <manifest xmlns:android="http://schemas.android.com/apk/res/android">
@@ -184,8 +166,7 @@ class ManifestReferenceExtractorTest {
     assertThat(refs.single().componentName).isEqualTo("com.example.merged.MainActivity")
   }
 
-  @Test
-  fun `parseResourceReference parses canonical forms and rejects others`() {
+  test("parseResourceReference parses canonical forms and rejects others") {
     assertThat(ManifestReferenceExtractor.parseResourceReference("@drawable/foo"))
       .isEqualTo("drawable" to "foo")
     assertThat(ManifestReferenceExtractor.parseResourceReference("@mipmap/ic_launcher"))
@@ -197,3 +178,10 @@ class ManifestReferenceExtractorTest {
     assertThat(ManifestReferenceExtractor.parseResourceReference("@drawable/")).isNull()
   }
 }
+
+private fun extract(xml: String, packageName: String? = null): List<ManifestReference> =
+  ManifestReferenceExtractor.extract(
+    input = xml.byteInputStream(),
+    source = "src/main/AndroidManifest.xml",
+    packageName = packageName,
+  )

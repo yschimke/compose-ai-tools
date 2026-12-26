@@ -1,7 +1,7 @@
 package ee.schimke.composeai.discovery
 
 import com.google.common.truth.Truth.assertThat
-import org.junit.Test
+import de.infix.testBalloon.framework.core.testSuite
 
 /**
  * Grammar of `@PermissionPreview(grants = [...])` (issue #3676).
@@ -15,20 +15,8 @@ import org.junit.Test
  * `DiscoveryFunctionalTest.composePreviewDiscover stamps @PermissionPreview grants onto every
  * capture`.
  */
-class PreviewDiscoveryPermissionGrantsTest {
-
-  private val owner = "com.example.CameraKt.CameraPermissionGrantedPreview"
-
-  private fun parse(
-    vararg entries: String,
-  ): Pair<Map<String, PermissionGrantCaptureState>, List<String>> {
-    val warnings = mutableListOf<String>()
-    val grants = PreviewDiscovery.parsePermissionGrants(entries.toList(), owner, warnings)
-    return grants to warnings
-  }
-
-  @Test
-  fun `parses a permission and grant state into the capture model`() {
+val PreviewDiscoveryPermissionGrantsTest by testSuite {
+  test("parses a permission and grant state into the capture model") {
     val (grants, warnings) = parse("android.permission.CAMERA=granted")
 
     assertThat(grants)
@@ -36,8 +24,7 @@ class PreviewDiscoveryPermissionGrantsTest {
     assertThat(warnings).isEmpty()
   }
 
-  @Test
-  fun `grant state is case-insensitive and both sides are trimmed`() {
+  test("grant state is case-insensitive and both sides are trimmed") {
     // The annotation is written by hand, so `GRANTED` and a stray space are ordinary author input,
     // not malformed entries — rejecting them would be pure friction.
     val (grants, warnings) =
@@ -53,8 +40,7 @@ class PreviewDiscoveryPermissionGrantsTest {
     assertThat(warnings).isEmpty()
   }
 
-  @Test
-  fun `iteration order follows declaration order`() {
+  test("iteration order follows declaration order") {
     val (grants, _) =
       parse(
         "android.permission.RECORD_AUDIO=denied",
@@ -71,8 +57,7 @@ class PreviewDiscoveryPermissionGrantsTest {
       .inOrder()
   }
 
-  @Test
-  fun `an entry with no separator is dropped with a warning naming it`() {
+  test("an entry with no separator is dropped with a warning naming it") {
     val (grants, warnings) = parse("android.permission.CAMERA")
 
     assertThat(grants).isEmpty()
@@ -82,8 +67,7 @@ class PreviewDiscoveryPermissionGrantsTest {
     assertThat(warnings.single()).contains(owner)
   }
 
-  @Test
-  fun `an unrecognised grant state is dropped with a warning`() {
+  test("an unrecognised grant state is dropped with a warning") {
     // `maybe` is the shape of the mistake worth catching: it looks like a state, so nothing else
     // in the pipeline would flag it, and the capture would silently fall back to denied.
     val (grants, warnings) = parse("android.permission.CAMERA=maybe")
@@ -92,16 +76,14 @@ class PreviewDiscoveryPermissionGrantsTest {
     assertThat(warnings.single()).contains("granted or denied")
   }
 
-  @Test
-  fun `a blank permission name is dropped with a warning`() {
+  test("a blank permission name is dropped with a warning") {
     val (grants, warnings) = parse("  =granted")
 
     assertThat(grants).isEmpty()
     assertThat(warnings).hasSize(1)
   }
 
-  @Test
-  fun `a malformed entry does not discard its well-formed siblings`() {
+  test("a malformed entry does not discard its well-formed siblings") {
     // Discovery's policy for an unusable annotation is "cost the thing it would have added, keep
     // going" — failing the whole annotation here would take a working grant down with a typo.
     val (grants, warnings) =
@@ -112,8 +94,7 @@ class PreviewDiscoveryPermissionGrantsTest {
     assertThat(warnings).hasSize(2)
   }
 
-  @Test
-  fun `only the first separator splits so a value-side equals is not a second boundary`() {
+  test("only the first separator splits so a value-side equals is not a second boundary") {
     // No Android permission constant contains `=`, but splitting on all of them would turn a
     // vendor permission that does into a wrong grant rather than a rejected one.
     val (grants, warnings) = parse("com.vendor.PERM=x=granted")
@@ -122,8 +103,7 @@ class PreviewDiscoveryPermissionGrantsTest {
     assertThat(warnings).hasSize(1)
   }
 
-  @Test
-  fun `a repeated permission keeps the first state and warns only when they disagree`() {
+  test("a repeated permission keeps the first state and warns only when they disagree") {
     val (agreeing, agreeingWarnings) =
       parse("android.permission.CAMERA=granted", "android.permission.CAMERA=granted")
     assertThat(agreeing)
@@ -137,11 +117,20 @@ class PreviewDiscoveryPermissionGrantsTest {
     assertThat(conflictingWarnings.single()).contains("conflicting states")
   }
 
-  @Test
-  fun `no entries yields an empty map and no warnings`() {
+  test("no entries yields an empty map and no warnings") {
     val (grants, warnings) = parse()
 
     assertThat(grants).isEmpty()
     assertThat(warnings).isEmpty()
   }
+}
+
+private val owner = "com.example.CameraKt.CameraPermissionGrantedPreview"
+
+private fun parse(
+  vararg entries: String,
+): Pair<Map<String, PermissionGrantCaptureState>, List<String>> {
+  val warnings = mutableListOf<String>()
+  val grants = PreviewDiscovery.parsePermissionGrants(entries.toList(), owner, warnings)
+  return grants to warnings
 }

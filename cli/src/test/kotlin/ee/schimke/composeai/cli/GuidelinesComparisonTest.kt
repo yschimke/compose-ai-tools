@@ -1,5 +1,6 @@
 package ee.schimke.composeai.cli
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.guidelines.JevRuleTrace
 import ee.schimke.composeai.guidelines.JevSubjectTrace
 import ee.schimke.composeai.guidelines.JevTriage
@@ -7,7 +8,6 @@ import ee.schimke.composeai.guidelines.PreviewGuidelineResult
 import ee.schimke.composeai.guidelines.protocol.GuidelineRecordV1
 import ee.schimke.composeai.guidelines.protocol.GuidelineVerdictV1
 import java.nio.file.Files
-import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -15,64 +15,8 @@ import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 
-class GuidelinesComparisonTest {
-  private fun result(
-    id: String,
-    verdicts: Map<String, Pair<String, Double>>,
-    unchecked: List<String> = emptyList(),
-    asked: List<String> = verdicts.keys.toList() + unchecked,
-  ) =
-    PreviewGuidelineResult(
-      previewId = id,
-      record =
-        GuidelineRecordV1.Builder(
-            revision = 0,
-            model = "m",
-            rulesVersion = 1,
-            asked = asked,
-            verdicts =
-              verdicts.map { (rule, v) ->
-                GuidelineVerdictV1.Builder(rule, v.first)
-                  .apply {
-                    subjectId = id
-                    confidence = v.second
-                  }
-                  .build()
-              },
-          )
-          .build(),
-      unchecked = unchecked,
-    )
-
-  private val jev =
-    listOf(
-      result(
-        "a",
-        mapOf(
-          "described" to (GuidelineVerdictV1.FAIL to 0.82),
-          "styles" to (GuidelineVerdictV1.PASS to 0.9),
-          "clipping" to (GuidelineVerdictV1.NEEDS_EVIDENCE to 0.0),
-        ),
-        unchecked = listOf("clipping"),
-        asked = listOf("described", "styles", "clipping"),
-      ),
-      result("only-jev", mapOf("styles" to (GuidelineVerdictV1.PASS to 0.9))),
-    )
-
-  private val vision =
-    listOf(
-      result(
-        "a",
-        mapOf(
-          "described" to (GuidelineVerdictV1.FAIL to 0.9),
-          "styles" to (GuidelineVerdictV1.FAIL to 0.7),
-          "clipping" to (GuidelineVerdictV1.PASS to 0.95),
-        ),
-      ),
-    )
-
-  @Test
-  fun `each preview and rule is set against the other run`() {
+val GuidelinesComparisonTest by testSuite {
+  test("each preview and rule is set against the other run") {
     val comparison = GuidelinesComparison.compare(jev, vision)
     val byRule = comparison.rows.associateBy { it.ruleId }
     assertEquals(GuidelinesComparison.Outcome.AGREE, byRule.getValue("described").outcome)
@@ -92,8 +36,7 @@ class GuidelinesComparisonTest {
     assertContains(text, "a styles: here pass (0.90), there fail (0.70)")
   }
 
-  @Test
-  fun `the jev trace adds facts, rounds, requests, cost and latency per rule`() {
+  test("the jev trace adds facts, rounds, requests, cost and latency per rule") {
     // The trace is written by the engine; here it arrives the way a report carries it.
     val traced = jev.map { result ->
       val json =
@@ -143,8 +86,7 @@ class GuidelinesComparisonTest {
     )
   }
 
-  @Test
-  fun `a narrowed run under another checker does not keep the other checker's results`() {
+  test("a narrowed run under another checker does not keep the other checker's results") {
     val dir = Files.createTempDirectory("guidelines-narrowed").toFile()
     try {
       writeGuidelinesReport(dir, ModuleGuidelines("m", "wear-m3", "m", vision), narrowed = false)
@@ -175,8 +117,7 @@ class GuidelinesComparisonTest {
     }
   }
 
-  @Test
-  fun `a report is read as one module or as the list --json prints, and the checker is kept`() {
+  test("a report is read as one module or as the list --json prints, and the checker is kept") {
     val dir = Files.createTempDirectory("guidelines-compare").toFile()
     try {
       val one = dir.resolve("one.json")
@@ -206,3 +147,58 @@ class GuidelinesComparisonTest {
     }
   }
 }
+
+private val jev =
+  listOf(
+    result(
+      "a",
+      mapOf(
+        "described" to (GuidelineVerdictV1.FAIL to 0.82),
+        "styles" to (GuidelineVerdictV1.PASS to 0.9),
+        "clipping" to (GuidelineVerdictV1.NEEDS_EVIDENCE to 0.0),
+      ),
+      unchecked = listOf("clipping"),
+      asked = listOf("described", "styles", "clipping"),
+    ),
+    result("only-jev", mapOf("styles" to (GuidelineVerdictV1.PASS to 0.9))),
+  )
+
+private val vision =
+  listOf(
+    result(
+      "a",
+      mapOf(
+        "described" to (GuidelineVerdictV1.FAIL to 0.9),
+        "styles" to (GuidelineVerdictV1.FAIL to 0.7),
+        "clipping" to (GuidelineVerdictV1.PASS to 0.95),
+      ),
+    ),
+  )
+
+private fun result(
+  id: String,
+  verdicts: Map<String, Pair<String, Double>>,
+  unchecked: List<String> = emptyList(),
+  asked: List<String> = verdicts.keys.toList() + unchecked,
+) =
+  PreviewGuidelineResult(
+    previewId = id,
+    record =
+      GuidelineRecordV1.Builder(
+          revision = 0,
+          model = "m",
+          rulesVersion = 1,
+          asked = asked,
+          verdicts =
+            verdicts.map { (rule, v) ->
+              GuidelineVerdictV1.Builder(rule, v.first)
+                .apply {
+                  subjectId = id
+                  confidence = v.second
+                }
+                .build()
+            },
+        )
+        .build(),
+    unchecked = unchecked,
+  )

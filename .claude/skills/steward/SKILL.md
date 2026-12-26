@@ -36,7 +36,7 @@ checks that catch the most here, in order:
    term from a wrapped expression is enough to make it fit on one line, which is
    precisely what it will rewrite.
 2. **The narrowest test task that exercises the change** — the specific
-   `:module:test`, or `./gradlew :gradle-plugin:test --tests "…"`. `./gradlew check`
+   `:module:test`, or `./gradlew :gradle-plugin:test --tests '*FooTest*'`. `./gradlew check`
    is the full plugin + functional + CLI suite and is a post-push confirmation, not
    a gate on pushing.
 3. **A new or changed module must apply `composeai.base-conventions`** in its

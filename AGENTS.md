@@ -108,6 +108,25 @@ only** — release-please reads that. The
 `perf:` on a PR that changes only internal paths (CI, release scripts, tests, docs): use `ci:`,
 `build:`, `test:`, `docs:` or `chore:` there, since a release would ship nothing.
 
+### Write tests with TestBalloon
+
+`val FooTest by testSuite { test("what it does") { … } }`. `composeai.base-conventions` sets it up,
+with the shared pieces in [`gradle/test-support`](gradle/test-support). JUnit 4 stays only in
+`:samples:android-instrumented`, the sample for `AndroidJUnitRunner`.
+
+- Loop around `test`, not inside one, so each case is a test with its own name.
+- What a test changes goes in a fixture, new for each test:
+  `testFixture { object { … } }.closeWith { … }.asContextForEach { … }`. A file-level value is set up
+  while tests are discovered, where a failure stops the whole module.
+- JVM tests run concurrently and in real time. A suite that changes something the JVM shares
+  (`System.err`, a system property, a controller object) takes
+  `compartment = { TestCompartment.Sequential }`.
+- A test that can't run here must say so: `testConfig = onlyIf(…)`, or `skipUnless(…) { reason }` where
+  only the test can find out. Returning early reports a pass.
+- Robolectric tests are a `RobolectricTestSuiteContent` class, registered from the module's
+  `RobolectricSuites.kt`. Compose rules go in a `JUnit4RulesContext` fixture.
+- Filters need a trailing wildcard: `--tests '*FooTest*'`. Gradle's `exclude` is ignored.
+
 <!-- invariant: format-before-commit -->
 ### Run the formatter before committing
 

@@ -1,10 +1,10 @@
 package ee.schimke.composeai.cli.serve
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.bundle.BundleReader
 import ee.schimke.composeai.daemon.protocol.DaemonLaunchDescriptor
 import java.io.File
 import java.nio.file.Files
-import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -16,19 +16,8 @@ import kotlinx.serialization.json.Json
  * serve promotes the bindings ahead of its sidecar, so unpaired they link against an older
  * `libskiko`.
  */
-class SkikoNativePairingTest {
-
-  private fun maven(artifact: String, version: String, group: String = "org.jetbrains.skiko") =
-    BundleReader.ClasspathEntry.Maven(
-      group = group,
-      artifact = artifact,
-      version = version,
-      type = "jar",
-      sha256 = null,
-    )
-
-  @Test
-  fun `host runtime artifact covers every target skiko publishes`() {
+val SkikoNativePairingTest by testSuite {
+  test("host runtime artifact covers every target skiko publishes") {
     assertEquals("linux-x64", SkikoNativePairing.hostRuntimeArtifact("Linux", "amd64")?.suffix())
     assertEquals(
       "linux-arm64",
@@ -54,14 +43,11 @@ class SkikoNativePairingTest {
     assertNull(SkikoNativePairing.hostRuntimeArtifact("Linux", "riscv64"))
   }
 
-  private fun String.suffix() = removePrefix("skiko-awt-runtime-")
-
   /**
    * `skiko-awt:0.148.2` with no runtime artifact, since natives reach a Gradle classpath via
    * `strictly` constraints rather than recorded coordinates.
    */
-  @Test
-  fun `bindings recorded without their native synthesize the host runtime coordinate`() {
+  test("bindings recorded without their native synthesize the host runtime coordinate") {
     val coords =
       listOf(
         maven("material3-desktop", "1.12.0-alpha02", group = "org.jetbrains.compose.material3"),
@@ -79,8 +65,7 @@ class SkikoNativePairingTest {
     assertNull(repair?.sha256)
   }
 
-  @Test
-  fun `a bundle that already carries the host native is left alone`() {
+  test("a bundle that already carries the host native is left alone") {
     val coords =
       listOf(maven("skiko-awt", "0.148.2"), maven("skiko-awt-runtime-linux-x64", "0.148.2"))
 
@@ -91,8 +76,7 @@ class SkikoNativePairingTest {
    * A native for the wrong platform (packed on mac, served on Linux) is the same skew and must be
    * repaired.
    */
-  @Test
-  fun `a native for another platform does not count as paired`() {
+  test("a native for another platform does not count as paired") {
     val coords =
       listOf(maven("skiko-awt", "0.148.2"), maven("skiko-awt-runtime-macos-arm64", "0.148.2"))
 
@@ -105,8 +89,7 @@ class SkikoNativePairingTest {
   /**
    * A stale native at a different version is exactly the split — repair to the bindings' version.
    */
-  @Test
-  fun `a host native at a different version is repaired to the bindings version`() {
+  test("a host native at a different version is repaired to the bindings version") {
     val coords =
       listOf(maven("skiko-awt", "0.148.2"), maven("skiko-awt-runtime-linux-x64", "0.144.6"))
 
@@ -116,8 +99,7 @@ class SkikoNativePairingTest {
     )
   }
 
-  @Test
-  fun `a bundle with no skiko at all is untouched`() {
+  test("a bundle with no skiko at all is untouched") {
     val coords =
       listOf(
         maven("robolectric", "4.16", group = "org.robolectric"),
@@ -131,8 +113,7 @@ class SkikoNativePairingTest {
    * The backstop reads the pair that will actually load, decided by classpath order (both halves
    * are classloader lookups).
    */
-  @Test
-  fun `classpath skew names the pair that will actually load`() {
+  test("classpath skew names the pair that will actually load") {
     val skewed =
       listOf(
         "/cache/org.jetbrains.skiko/skiko-awt/0.148.2/skiko-awt-0.148.2.jar",
@@ -147,8 +128,7 @@ class SkikoNativePairingTest {
     assertContains(warning, "libskiko 0.144.6")
   }
 
-  @Test
-  fun `a repaired classpath reports no skew`() {
+  test("a repaired classpath reports no skew") {
     val repaired =
       listOf(
         "/cache/org.jetbrains.skiko/skiko-awt/0.148.2/skiko-awt-0.148.2.jar",
@@ -161,8 +141,7 @@ class SkikoNativePairingTest {
     assertNull(SkikoNativePairing.classpathSkew(repaired))
   }
 
-  @Test
-  fun `a fatal Skia link error is answered with the skew its daemon classpath carries`() {
+  test("a fatal Skia link error is answered with the skew its daemon classpath carries") {
     val descriptor =
       writeDescriptor(
         listOf(
@@ -184,8 +163,7 @@ class SkikoNativePairingTest {
     assertContains(diagnosis, "libskiko 0.144.6")
   }
 
-  @Test
-  fun `a link error with nothing to add says nothing`() {
+  test("a link error with nothing to add says nothing") {
     val coherent =
       writeDescriptor(
         listOf("/cache/skiko-awt-0.148.2.jar", "/cache/skiko-awt-runtime-linux-x64-0.148.2.jar"),
@@ -214,33 +192,8 @@ class SkikoNativePairingTest {
     )
   }
 
-  private fun writeDescriptor(classpath: List<String>): File {
-    val dir = Files.createTempDirectory("skiko-linkage-diagnosis").toFile()
-    val file = File(dir, "daemon-launch.json")
-    file.writeText(
-      Json.encodeToString(
-        DaemonLaunchDescriptor.serializer(),
-        DaemonLaunchDescriptor.Builder(
-            schemaVersion = 2,
-            modulePath = ":catalog",
-            variant = "desktop",
-            enabled = true,
-            mainClass = "ee.schimke.composeai.daemon.DaemonMain",
-            classpath = classpath,
-            jvmArgs = emptyList(),
-            systemProperties = emptyMap(),
-            workingDirectory = dir.absolutePath,
-            manifestPath = File(dir, "previews.json").absolutePath,
-          )
-          .build(),
-      ),
-    )
-    return file
-  }
-
   /** Nothing to compare is not a skew — an Android (Robolectric) daemon carries no Skiko at all. */
-  @Test
-  fun `a classpath missing one half reports nothing`() {
+  test("a classpath missing one half reports nothing") {
     assertNull(
       SkikoNativePairing.classpathSkew(
         listOf("/opt/serve/lib-daemon-android/robolectric-4.16.jar"),
@@ -251,4 +204,39 @@ class SkikoNativePairingTest {
       "bindings with no native on the classpath at all is a different failure, diagnosed elsewhere",
     )
   }
+}
+
+private fun maven(artifact: String, version: String, group: String = "org.jetbrains.skiko") =
+  BundleReader.ClasspathEntry.Maven(
+    group = group,
+    artifact = artifact,
+    version = version,
+    type = "jar",
+    sha256 = null,
+  )
+
+private fun String.suffix() = removePrefix("skiko-awt-runtime-")
+
+private fun writeDescriptor(classpath: List<String>): File {
+  val dir = Files.createTempDirectory("skiko-linkage-diagnosis").toFile()
+  val file = File(dir, "daemon-launch.json")
+  file.writeText(
+    Json.encodeToString(
+      DaemonLaunchDescriptor.serializer(),
+      DaemonLaunchDescriptor.Builder(
+          schemaVersion = 2,
+          modulePath = ":catalog",
+          variant = "desktop",
+          enabled = true,
+          mainClass = "ee.schimke.composeai.daemon.DaemonMain",
+          classpath = classpath,
+          jvmArgs = emptyList(),
+          systemProperties = emptyMap(),
+          workingDirectory = dir.absolutePath,
+          manifestPath = File(dir, "previews.json").absolutePath,
+        )
+        .build(),
+    ),
+  )
+  return file
 }

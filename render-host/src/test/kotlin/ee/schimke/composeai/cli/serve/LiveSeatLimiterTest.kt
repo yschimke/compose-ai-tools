@@ -1,6 +1,6 @@
 package ee.schimke.composeai.cli.serve
 
-import kotlin.test.Test
+import de.infix.testBalloon.framework.core.testSuite
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
@@ -12,13 +12,12 @@ import kotlin.test.assertTrue
  * Android daemon cost more of the box than a cheap desktop CMP one, replacing the flat seat count
  * that let one heavy catalog starve the rest.
  */
-class LiveSeatLimiterTest {
+val LiveSeatLimiterTest by testSuite {
+
   // Several cases below pass `perPreviewReserve = 0` deliberately. They pin the GENERAL lane's
   // arithmetic against the whole budget, which is what they were written to describe; the slice
   // carved out of that budget by default is covered by LiveSeatLimiterPerPreviewReserveTest.
-
-  @Test
-  fun `refusals are counted so seat pressure is visible after the fact`() {
+  test("refusals are counted so seat pressure is visible after the fact") {
     val limiter = LiveSeatLimiter(totalPermits = 2)
     assertEquals(0L, limiter.refusalCount())
 
@@ -35,8 +34,7 @@ class LiveSeatLimiterTest {
     assertEquals(2L, limiter.refusalCount())
   }
 
-  @Test
-  fun `an attempt for an unknown session is refused without counting`() {
+  test("an attempt for an unknown session is refused without counting") {
     val limiter = LiveSeatLimiter(totalPermits = 1)
     val held = assertNotNull(limiter.acquire(1))
 
@@ -56,15 +54,13 @@ class LiveSeatLimiterTest {
     held.close()
   }
 
-  @Test
-  fun `an unbounded limiter never refuses and so never counts`() {
+  test("an unbounded limiter never refuses and so never counts") {
     val limiter = LiveSeatLimiter(totalPermits = 0)
     repeat(5) { assertNotNull(limiter.acquire(2)) }
     assertEquals(0L, limiter.refusalCount())
   }
 
-  @Test
-  fun `zero budget is unbounded — every acquire is a free ticket`() {
+  test("zero budget is unbounded — every acquire is a free ticket") {
     val limiter = LiveSeatLimiter(0)
     assertTrue(limiter.unbounded)
     // Even an absurd weight succeeds and holds no permits.
@@ -75,8 +71,7 @@ class LiveSeatLimiterTest {
     ticket.close()
   }
 
-  @Test
-  fun `a static (zero-weight) session takes no permit`() {
+  test("a static (zero-weight) session takes no permit") {
     val limiter = LiveSeatLimiter(2)
     val ticket = limiter.acquire(0)
     assertNotNull(ticket)
@@ -85,8 +80,7 @@ class LiveSeatLimiterTest {
     assertEquals(2, limiter.availablePermits())
   }
 
-  @Test
-  fun `desktop-weight sessions fill the budget then the next is refused`() {
+  test("desktop-weight sessions fill the budget then the next is refused") {
     val limiter = LiveSeatLimiter(2, perPreviewReserve = 0)
     val a = assertNotNull(limiter.acquire(1))
     assertNotNull(limiter.acquire(1))
@@ -100,8 +94,7 @@ class LiveSeatLimiterTest {
     assertNotNull(c)
   }
 
-  @Test
-  fun `an Android session costs its heavier weight and blocks a concurrent desktop one`() {
+  test("an Android session costs its heavier weight and blocks a concurrent desktop one") {
     val limiter = LiveSeatLimiter(2, perPreviewReserve = 0)
     // Weight 2 (Android) consumes the whole budget of 2.
     val android = assertNotNull(limiter.acquire(ServeBundleDaemon.ANDROID_LIVE_SEAT_WEIGHT))
@@ -115,8 +108,7 @@ class LiveSeatLimiterTest {
     assertNotNull(limiter.acquire(1))
   }
 
-  @Test
-  fun `a weight heavier than the whole budget is coerced so it can still run alone`() {
+  test("a weight heavier than the whole budget is coerced so it can still run alone") {
     // Budget 1, Android weight 2: without coercion the Android catalog would be permanently refused
     // (its weight exceeds the ceiling). Coerce to the budget so it runs solo instead of
     // deadlocking.
@@ -130,8 +122,7 @@ class LiveSeatLimiterTest {
     assertEquals(1, limiter.availablePermits())
   }
 
-  @Test
-  fun `releasing a ticket is idempotent — a double close returns permits only once`() {
+  test("releasing a ticket is idempotent — a double close returns permits only once") {
     val limiter = LiveSeatLimiter(2, perPreviewReserve = 0)
     val a = assertNotNull(limiter.acquire(1))
     a.close()
@@ -143,8 +134,7 @@ class LiveSeatLimiterTest {
     assertNull(limiter.acquire(1))
   }
 
-  @Test
-  fun `a bounded limiter reports itself bounded`() {
+  test("a bounded limiter reports itself bounded") {
     assertFalse(LiveSeatLimiter(2).unbounded)
     assertTrue(LiveSeatLimiter(0).unbounded)
     assertTrue(LiveSeatLimiter(-3).unbounded)

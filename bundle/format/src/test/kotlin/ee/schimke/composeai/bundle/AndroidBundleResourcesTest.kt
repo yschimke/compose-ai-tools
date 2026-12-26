@@ -1,11 +1,11 @@
 package ee.schimke.composeai.bundle
 
+import de.infix.testBalloon.framework.core.testSuite
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.nio.file.Files
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -17,22 +17,8 @@ import kotlin.test.assertTrue
  * `Resources$NotFoundException`. Pure file/zip logic, so it runs on any `:cli:test` (no Android
  * render toolchain needed).
  */
-class AndroidBundleResourcesTest {
-
-  private fun zipOf(entries: Map<String, ByteArray>): ByteArray {
-    val out = ByteArrayOutputStream()
-    ZipOutputStream(out).use { zos ->
-      for ((name, bytes) in entries) {
-        zos.putNextEntry(ZipEntry(name))
-        zos.write(bytes)
-        zos.closeEntry()
-      }
-    }
-    return out.toByteArray()
-  }
-
-  @Test
-  fun `extract pulls the resource apk, manifest and r-classes from an android bundle`() {
+val AndroidBundleResourcesTest by testSuite {
+  test("extract pulls the resource apk, manifest and r-classes from an android bundle") {
     val dir = Files.createTempDirectory("abr-extract").toFile()
     val zip =
       zipOf(
@@ -52,8 +38,7 @@ class AndroidBundleResourcesTest {
     assertEquals("RJAR", res.rClassesJar?.readText())
   }
 
-  @Test
-  fun `extract returns null when the bundle carries no android payload`() {
+  test("extract returns null when the bundle carries no android payload") {
     val dir = Files.createTempDirectory("abr-none").toFile()
     val zip =
       zipOf(mapOf("classes/app.jar" to byteArrayOf(1), "previews.json" to "{}".toByteArray()))
@@ -61,8 +46,7 @@ class AndroidBundleResourcesTest {
     assertNull(AndroidBundleResources.extract(zip, File(dir, "android")))
   }
 
-  @Test
-  fun `extract needs both apk and manifest — apk alone is not enough`() {
+  test("extract needs both apk and manifest — apk alone is not enough") {
     val dir = Files.createTempDirectory("abr-partial").toFile()
     val zip = zipOf(mapOf("android/resources.ap_" to "APK".toByteArray()))
 
@@ -75,8 +59,7 @@ class AndroidBundleResourcesTest {
     )
   }
 
-  @Test
-  fun `writeTestConfig emits the Robolectric properties AGP would, incl the custom package`() {
+  test("writeTestConfig emits the Robolectric properties AGP would, incl the custom package") {
     val dir = Files.createTempDirectory("abr-cfg").toFile()
     val apk = File(dir, "resources.ap_").apply { writeText("x") }
     val manifest = File(dir, "AndroidManifest.xml").apply { writeText("y") }
@@ -90,8 +73,7 @@ class AndroidBundleResourcesTest {
     assertTrue(props.contains("android_custom_package=com.example.app"), props)
   }
 
-  @Test
-  fun `writeTestConfig omits the custom package when none was recorded`() {
+  test("writeTestConfig omits the custom package when none was recorded") {
     val dir = Files.createTempDirectory("abr-cfg-nopkg").toFile()
     val apk = File(dir, "resources.ap_").apply { writeText("x") }
     val manifest = File(dir, "AndroidManifest.xml").apply { writeText("y") }
@@ -102,8 +84,7 @@ class AndroidBundleResourcesTest {
     assertTrue(!props.contains("android_custom_package"), props)
   }
 
-  @Test
-  fun `daemonClasspath returns the test-config dir plus r-classes jar for an android bundle`() {
+  test("daemonClasspath returns the test-config dir plus r-classes jar for an android bundle") {
     val dir = Files.createTempDirectory("abr-cp").toFile()
     val zip =
       zipOf(
@@ -125,20 +106,14 @@ class AndroidBundleResourcesTest {
     assertEquals("RJAR", cp[1].readText())
   }
 
-  @Test
-  fun `daemonClasspath is empty for a bundle with no android payload`() {
+  test("daemonClasspath is empty for a bundle with no android payload") {
     val dir = Files.createTempDirectory("abr-cp-none").toFile()
     val zip = zipOf(mapOf("classes/app.jar" to byteArrayOf(1)))
 
     assertTrue(AndroidBundleResources.daemonClasspath(zip, dir, null).isEmpty())
   }
 
-  // --- <application android:name> sanitization (fix for the custom-Application boot crash) ---
-
-  private val androidNs = "xmlns:android=\"http://schemas.android.com/apk/res/android\""
-
-  @Test
-  fun `stripApplicationName removes a custom application name`() {
+  test("stripApplicationName removes a custom application name") {
     val xml =
       """<manifest $androidNs package="ee.schimke.meshcore.app">
            <application android:name=".MeshcoreApp" android:theme="@style/T"/>
@@ -149,8 +124,7 @@ class AndroidBundleResourcesTest {
     assertTrue(out.contains("@style/T"), out)
   }
 
-  @Test
-  fun `stripApplicationName returns null when there is no application name to strip`() {
+  test("stripApplicationName returns null when there is no application name to strip") {
     val xml =
       """<manifest $androidNs package="com.example">
            <application android:theme="@style/T"/>
@@ -158,33 +132,11 @@ class AndroidBundleResourcesTest {
     assertNull(AndroidBundleResources.stripApplicationName(xml))
   }
 
-  @Test
-  fun `stripApplicationName returns null for an unparseable manifest`() {
+  test("stripApplicationName returns null for an unparseable manifest") {
     assertNull(AndroidBundleResources.stripApplicationName("<manifest><application"))
   }
 
-  private fun bundleWithApplicationManifest(): ByteArray {
-    val manifest =
-      """<manifest $androidNs package="ee.schimke.meshcore.app">
-           <application android:name="ee.schimke.meshcore.app.MeshcoreApp"/>
-         </manifest>"""
-    return zipOf(
-      mapOf(
-        "android/resources.ap_" to "APK".toByteArray(),
-        "android/AndroidManifest.xml" to manifest.toByteArray(),
-      ),
-    )
-  }
-
-  private fun manifestHandedToRobolectric(configRoot: File): String {
-    val props = File(configRoot, "com/android/tools/test_config.properties").readText()
-    val manifestPath =
-      props.lineSequence().first { it.startsWith("android_merged_manifest=") }.substringAfter('=')
-    return File(manifestPath).readText()
-  }
-
-  @Test
-  fun `daemonClasspath points test-config at a manifest with no custom application name`() {
+  test("daemonClasspath points test-config at a manifest with no custom application name") {
     val dir = Files.createTempDirectory("abr-sanitize").toFile()
 
     val cp =
@@ -200,8 +152,7 @@ class AndroidBundleResourcesTest {
     )
   }
 
-  @Test
-  fun `daemonClasspath keeps the consumer application name when the daemon opts in`() {
+  test("daemonClasspath keeps the consumer application name when the daemon opts in") {
     val dir = Files.createTempDirectory("abr-optin").toFile()
 
     // useConsumerApplication=true mirrors composeai.daemon.useConsumerApplication — the daemon will
@@ -220,14 +171,9 @@ class AndroidBundleResourcesTest {
     )
   }
 
-  // --- daemon-package robolectric.properties (the load-bearing Application pin for Robolectric
-  // 4.16) ---
-
-  private fun daemonRobolectricProperties(configRoot: File): File =
-    File(configRoot, "ee/schimke/composeai/daemon/robolectric.properties")
-
-  @Test
-  fun `daemonClasspath pins android app Application via the daemon-package robolectric properties`() {
+  test(
+    "daemonClasspath pins android app Application via the daemon-package robolectric properties",
+  ) {
     val dir = Files.createTempDirectory("abr-roboprops").toFile()
 
     val cp =
@@ -245,8 +191,7 @@ class AndroidBundleResourcesTest {
     assertTrue(props.readText().contains("application=android.app.Application"), props.readText())
   }
 
-  @Test
-  fun `daemonClasspath omits the Application pin when the daemon opts in`() {
+  test("daemonClasspath omits the Application pin when the daemon opts in") {
     val dir = Files.createTempDirectory("abr-roboprops-optin").toFile()
 
     val cp =
@@ -263,3 +208,45 @@ class AndroidBundleResourcesTest {
     assertTrue(!props.readText().contains("application="), props.readText())
   }
 }
+
+// --- <application android:name> sanitization (fix for the custom-Application boot crash) ---
+
+private val androidNs = "xmlns:android=\"http://schemas.android.com/apk/res/android\""
+
+private fun zipOf(entries: Map<String, ByteArray>): ByteArray {
+  val out = ByteArrayOutputStream()
+  ZipOutputStream(out).use { zos ->
+    for ((name, bytes) in entries) {
+      zos.putNextEntry(ZipEntry(name))
+      zos.write(bytes)
+      zos.closeEntry()
+    }
+  }
+  return out.toByteArray()
+}
+
+private fun bundleWithApplicationManifest(): ByteArray {
+  val manifest =
+    """<manifest $androidNs package="ee.schimke.meshcore.app">
+           <application android:name="ee.schimke.meshcore.app.MeshcoreApp"/>
+         </manifest>"""
+  return zipOf(
+    mapOf(
+      "android/resources.ap_" to "APK".toByteArray(),
+      "android/AndroidManifest.xml" to manifest.toByteArray(),
+    ),
+  )
+}
+
+private fun manifestHandedToRobolectric(configRoot: File): String {
+  val props = File(configRoot, "com/android/tools/test_config.properties").readText()
+  val manifestPath =
+    props.lineSequence().first { it.startsWith("android_merged_manifest=") }.substringAfter('=')
+  return File(manifestPath).readText()
+}
+
+// --- daemon-package robolectric.properties (the load-bearing Application pin for Robolectric
+// 4.16) ---
+
+private fun daemonRobolectricProperties(configRoot: File): File =
+  File(configRoot, "ee/schimke/composeai/daemon/robolectric.properties")

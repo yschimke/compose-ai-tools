@@ -1,27 +1,17 @@
 package ee.schimke.composeai.bundle
 
+import de.infix.testBalloon.framework.core.testSuite
 import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
 import java.util.Base64
 import javax.imageio.ImageIO
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /** Unit coverage for [WebEmbed] — the bundle → web-embed ("js bundle") generator. */
-class WebEmbedTest {
-
-  private fun png(w: Int, h: Int): ByteArray {
-    val img = BufferedImage(w, h, BufferedImage.TYPE_INT_RGB)
-    img.setRGB(0, 0, 0x336699)
-    val baos = ByteArrayOutputStream()
-    ImageIO.write(img, "png", baos)
-    return baos.toByteArray()
-  }
-
-  @Test
-  fun `inline mode bakes one self-contained script and a demo page`() {
+val WebEmbedTest by testSuite {
+  test("inline mode bakes one self-contained script and a demo page") {
     val out =
       WebEmbed.generate(
         title = "My Previews",
@@ -55,8 +45,7 @@ class WebEmbedTest {
     assertTrue("My Previews" in index)
   }
 
-  @Test
-  fun `external mode writes png files and references them by url`() {
+  test("external mode writes png files and references them by url") {
     val bytes = png(10, 20)
     val out =
       WebEmbed.generate(
@@ -76,8 +65,7 @@ class WebEmbedTest {
     assertFalse("data:image/png" in script)
   }
 
-  @Test
-  fun `titles and labels are html-escaped against injection`() {
+  test("titles and labels are html-escaped against injection") {
     val out =
       WebEmbed.generate(
         title = "<img onerror=alert(1)>",
@@ -90,8 +78,7 @@ class WebEmbedTest {
     assertTrue("&lt;img onerror=alert(1)&gt;" in index)
   }
 
-  @Test
-  fun `closing script sequences in data are defused`() {
+  test("closing script sequences in data are defused") {
     // A label containing </script> must not be able to close an inline <script> block if the
     // generated JS is ever pasted inline rather than referenced as an external file.
     val out =
@@ -104,8 +91,7 @@ class WebEmbedTest {
     assertFalse("</script>" in script)
   }
 
-  @Test
-  fun `external image urls are percent-encoded while files keep the raw id`() {
+  test("external image urls are percent-encoded while files keep the raw id") {
     val bytes = png(2, 2)
     val id = "Foo_#dark and?more"
     val out =
@@ -125,15 +111,13 @@ class WebEmbedTest {
     assertFalse("\"src\":\"previews/Foo_#dark" in script)
   }
 
-  @Test
-  fun `url encoding leaves unreserved characters untouched`() {
+  test("url encoding leaves unreserved characters untouched") {
     assertEquals("Abc-_.~09", WebEmbed.urlEncodeSegment("Abc-_.~09"))
     assertEquals("a%20b", WebEmbed.urlEncodeSegment("a b"))
     assertEquals("%23%2F%3F", WebEmbed.urlEncodeSegment("#/?"))
   }
 
-  @Test
-  fun `two embeds get distinct keys and register into a shared registry`() {
+  test("two embeds get distinct keys and register into a shared registry") {
     val a = WebEmbed.generate("A", ":app-a", listOf(WebEmbed.Preview("x", "X", png(2, 2))))
     val b = WebEmbed.generate("B", ":app-b", listOf(WebEmbed.Preview("y", "Y", png(2, 2))))
 
@@ -155,19 +139,25 @@ class WebEmbedTest {
     assertTrue("<compose-preview-gallery embed=\"$keyA\">" in indexA)
   }
 
-  @Test
-  fun `png dimensions read the IHDR width and height`() {
+  test("png dimensions read the IHDR width and height") {
     assertEquals(13 to 27, WebEmbed.pngDimensions(png(13, 27)))
     // Non-PNG bytes fall back to "unknown" rather than throwing.
     assertEquals(0 to 0, WebEmbed.pngDimensions(byteArrayOf(1, 2, 3)))
   }
 
-  @Test
-  fun `data uri round-trips the original png bytes`() {
+  test("data uri round-trips the original png bytes") {
     val bytes = png(3, 5)
     val out = WebEmbed.generate("t", ":m", listOf(WebEmbed.Preview("x", "X", bytes)))
     val script = out.files.getValue(WebEmbed.SCRIPT_NAME).toString(Charsets.UTF_8)
     val b64 = Base64.getEncoder().encodeToString(bytes)
     assertTrue("data:image/png;base64,$b64" in script)
   }
+}
+
+private fun png(w: Int, h: Int): ByteArray {
+  val img = BufferedImage(w, h, BufferedImage.TYPE_INT_RGB)
+  img.setRGB(0, 0, 0x336699)
+  val baos = ByteArrayOutputStream()
+  ImageIO.write(img, "png", baos)
+  return baos.toByteArray()
 }

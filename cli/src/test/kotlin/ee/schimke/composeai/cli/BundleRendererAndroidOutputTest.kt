@@ -1,10 +1,10 @@
 package ee.schimke.composeai.cli
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.previewdata.Capture
 import ee.schimke.composeai.previewdata.PreviewInfo
 import java.io.File
 import kotlin.io.path.createTempDirectory
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -15,32 +15,20 @@ import kotlin.test.assertTrue
  * writes — not a name derived from the preview id. Getting this wrong silently marks successful
  * renders as failures (Codex review on #1651).
  */
-class BundleRendererAndroidOutputTest {
-
-  private fun preview(id: String, renderOutput: String): PreviewInfo =
-    PreviewInfo(
-      id = id,
-      functionName = "CardPreview",
-      className = "com.example.FooKt",
-      captures = listOf(Capture(renderOutput = renderOutput)),
-    )
-
-  @Test
-  fun `leaf is the basename of the capture renderOutput`() {
+val BundleRendererAndroidOutputTest by testSuite {
+  test("leaf is the basename of the capture renderOutput") {
     // Discovery normalizes `com.example.FooKt.CardPreview` to a `renders/CardPreview.png` leaf.
     val p = preview("com.example.FooKt.CardPreview", "renders/CardPreview.png")
     assertEquals("CardPreview.png", BundleRenderer.androidOutputLeaf(p))
   }
 
-  @Test
-  fun `empty renderOutput falls back to the raw id dot png`() {
+  test("empty renderOutput falls back to the raw id dot png") {
     // Matches RobolectricRenderTest.outputFileFor's `${preview.id}.png` fallback (raw id).
     val p = preview("MyPreview", "")
     assertEquals("MyPreview.png", BundleRenderer.androidOutputLeaf(p))
   }
 
-  @Test
-  fun `no captures falls back to the raw id dot png`() {
+  test("no captures falls back to the raw id dot png") {
     val p =
       PreviewInfo(
         id = "Lonely",
@@ -51,8 +39,7 @@ class BundleRendererAndroidOutputTest {
     assertEquals("Lonely.png", BundleRenderer.androidOutputLeaf(p))
   }
 
-  @Test
-  fun `filterPreviewsJson drops IR-backed previews and preserves other fields`() {
+  test("filterPreviewsJson drops IR-backed previews and preserves other fields") {
     val raw =
       """
       {"module":":app","previews":[
@@ -70,20 +57,14 @@ class BundleRendererAndroidOutputTest {
     assertTrue(filtered.contains("\":app\""))
   }
 
-  @Test
-  fun `filterPreviewsJson with an empty drop set keeps every preview`() {
+  test("filterPreviewsJson with an empty drop set keeps every preview") {
     val raw = """{"module":":app","previews":[{"id":"a.Foo"},{"id":"a.Bar"}]}"""
     val filtered = BundleRenderer.filterPreviewsJson(raw, drop = emptySet())
     assertTrue(filtered.contains("a.Foo"))
     assertTrue(filtered.contains("a.Bar"))
   }
 
-  private fun writePng(dir: File, leaf: String) {
-    dir.resolve(leaf).writeBytes(byteArrayOf(1, 2, 3))
-  }
-
-  @Test
-  fun `exit 0 with all PNGs present marks every preview succeeded`() {
+  test("exit 0 with all PNGs present marks every preview succeeded") {
     val dir = createTempDirectory("android-reconcile").toFile()
     val previews =
       listOf(preview("a.FooKt.One", "renders/One.png"), preview("a.FooKt.Two", "renders/Two.png"))
@@ -97,8 +78,7 @@ class BundleRendererAndroidOutputTest {
     assertTrue(failed.isEmpty())
   }
 
-  @Test
-  fun `non-zero exit keeps partial success for previews that produced a PNG`() {
+  test("non-zero exit keeps partial success for previews that produced a PNG") {
     val dir = createTempDirectory("android-reconcile").toFile()
     val previews =
       listOf(preview("a.FooKt.One", "renders/One.png"), preview("a.FooKt.Two", "renders/Two.png"))
@@ -112,8 +92,7 @@ class BundleRendererAndroidOutputTest {
     assertEquals(listOf("a.FooKt.Two"), failed.map { it.id })
   }
 
-  @Test
-  fun `timeout fails every preview even when PNGs are present on disk`() {
+  test("timeout fails every preview even when PNGs are present on disk") {
     val dir = createTempDirectory("android-reconcile").toFile()
     val previews =
       listOf(preview("a.FooKt.One", "renders/One.png"), preview("a.FooKt.Two", "renders/Two.png"))
@@ -130,8 +109,7 @@ class BundleRendererAndroidOutputTest {
     assertTrue(failed.all { it.exitCode == 124 })
   }
 
-  @Test
-  fun `a failure summary leads with the causes above the stack tail`() {
+  test("a failure summary leads with the causes above the stack tail") {
     val output =
       listOf(
         "Render failed: null",
@@ -152,8 +130,19 @@ class BundleRendererAndroidOutputTest {
     assertEquals(14, lines.size)
   }
 
-  @Test
-  fun `a short failure is reported whole`() {
+  test("a short failure is reported whole") {
     assertEquals("one\ntwo", BundleRenderer.renderOutputSummary("one\ntwo", tailLines = 10))
   }
+}
+
+private fun preview(id: String, renderOutput: String): PreviewInfo =
+  PreviewInfo(
+    id = id,
+    functionName = "CardPreview",
+    className = "com.example.FooKt",
+    captures = listOf(Capture(renderOutput = renderOutput)),
+  )
+
+private fun writePng(dir: File, leaf: String) {
+  dir.resolve(leaf).writeBytes(byteArrayOf(1, 2, 3))
 }

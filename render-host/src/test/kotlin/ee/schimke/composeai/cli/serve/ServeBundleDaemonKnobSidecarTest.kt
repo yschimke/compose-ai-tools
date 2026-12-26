@@ -1,5 +1,6 @@
 package ee.schimke.composeai.cli.serve
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.daemon.protocol.PreviewOverrideValue
 import ee.schimke.composeai.daemon.protocol.RemoteNamedValue
 import ee.schimke.composeai.data.overrides.PreviewOverrideDeclaration
@@ -13,7 +14,6 @@ import java.io.ByteArrayOutputStream
 import java.nio.file.Files
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlinx.serialization.json.Json
@@ -27,12 +27,8 @@ import kotlinx.serialization.json.Json
  * `remoteComposeKnobs` (from `previews/<id>.remotecompose.json`) and the plain-Compose `overrides`
  * (from `previews/<id>.overrides.json`), while a preview with no sidecar carries neither.
  */
-class ServeBundleDaemonKnobSidecarTest {
-
-  private val json = Json { encodeDefaults = true }
-
-  @Test
-  fun `readPreviews folds both the remotecompose and overrides sidecars onto each preview`() {
+val ServeBundleDaemonKnobSidecarTest by testSuite {
+  test("readPreviews folds both the remotecompose and overrides sidecars onto each preview") {
     val dir = Files.createTempDirectory("serve-knob-sidecar").toFile()
     val previewsDir = java.io.File(dir, "previews").apply { mkdirs() }
 
@@ -119,16 +115,18 @@ class ServeBundleDaemonKnobSidecarTest {
       "extractKnobSidecars must refuse a `..` path traversal",
     )
   }
+}
 
-  private fun zipOf(vararg entries: Pair<String, String>): ByteArray {
-    val bos = ByteArrayOutputStream()
-    ZipOutputStream(bos).use { zos ->
-      for ((name, body) in entries) {
-        zos.putNextEntry(ZipEntry(name))
-        zos.write(body.toByteArray())
-        zos.closeEntry()
-      }
+private val json = Json { encodeDefaults = true }
+
+private fun zipOf(vararg entries: Pair<String, String>): ByteArray {
+  val bos = ByteArrayOutputStream()
+  ZipOutputStream(bos).use { zos ->
+    for ((name, body) in entries) {
+      zos.putNextEntry(ZipEntry(name))
+      zos.write(body.toByteArray())
+      zos.closeEntry()
     }
-    return bos.toByteArray()
   }
+  return bos.toByteArray()
 }

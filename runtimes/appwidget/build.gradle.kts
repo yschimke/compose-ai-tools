@@ -40,8 +40,8 @@ dependencies {
   // — both real Android types, so the unit tests run under Robolectric to get a working
   // application context. `RuntimeEnvironment.getApplication()` is enough; no full sandbox
   // setup needed.
-  testImplementation(libs.junit)
   testImplementation(libs.robolectric)
+  testImplementation(libs.testballoon.integration.robolectric)
 }
 
 android { testOptions { unitTests { isIncludeAndroidResources = true } } }

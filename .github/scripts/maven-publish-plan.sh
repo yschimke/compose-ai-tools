@@ -308,7 +308,9 @@ VERIFICATION_ONLY = {
 SIBLING_GROUP = "ee.schimke.composeai"
 
 SHARED = re.compile(r"^(build-logic/|gradle/|gradlew|settings\.gradle\.kts$|build\.gradle\.kts$)")
-NOT_SHARED = re.compile(r"^build-logic/src/(test|testFixtures|functionalTest|integrationTest)/")
+# `gradle/test-support` holds sources that are compiled into test source sets only.
+NOT_SHARED = re.compile(
+    r"^(build-logic/src/(test|testFixtures|functionalTest|integrationTest)|gradle/test-support)/")
 # What runs the build rather than what is built. See "BUILD-ONLY CHANGES" in the header.
 BUILD_ONLY = re.compile(r"^(gradle/wrapper/|gradlew(\.bat)?$|build-logic/settings\.gradle\.kts$)")
 # One entry in the list of modules.
@@ -389,7 +391,10 @@ def segments(text, path):
     """The code lines of `text` that can reach an artifact, with each test-only region as one tuple.
 
     No comments and no TEST_ONLY_LINE. When any region is in doubt, none is one: its lines count.
+    `plugins { x }` reads as if it were on three lines, so adding a marked plugin to it is no change.
     """
+    text = re.sub(r"(?m)^plugins \{ (\S.*) \}$", r"plugins {\n\1\n}", text)
+
     def code(lines):
         return [l for l in code_lines("\n".join(lines)) if not TEST_ONLY_LINE.match(l)]
 

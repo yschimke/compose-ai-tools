@@ -1,7 +1,7 @@
 package ee.schimke.composeai.buildlogic
 
+import de.infix.testBalloon.framework.core.testSuite
 import java.io.File
-import kotlin.test.Test
 import kotlin.test.assertEquals
 
 /**
@@ -10,12 +10,18 @@ import kotlin.test.assertEquals
  * published modules match the BOM's hand-written list. Either drifting would silently drop a
  * coordinate from the BOM.
  */
-class PublishedArtifactIdTest {
+val PublishedArtifactIdTest by testSuite {
+testFixture {
+object {
+  val repoRoot: File = findRepoRoot()
 
-  private val repoRoot: File = findRepoRoot()
-
-  @Test
-  fun `every published main-build module's artifact id is its project path flattened`() {
+  fun findRepoRoot(): File =
+    generateSequence(File(System.getProperty("user.dir")).absoluteFile) { it.parentFile }
+      .first { it.resolve("settings.gradle.kts").isFile && it.resolve("gradle-plugin").isDirectory }
+}
+}
+.asContextForEach {
+test("every published main-build module's artifact id is its project path flattened") {
     val settings = repoRoot.resolve("settings.gradle.kts").readText()
     val includes = Regex("""include\("(:[^"]+)"\)""").findAll(settings).map { it.groupValues[1] }
     val overrides =
@@ -41,8 +47,7 @@ class PublishedArtifactIdTest {
     assertEquals(emptyList(), mismatches, "artifact id no longer follows the project path")
   }
 
-  @Test
-  fun `the included build publishes exactly the four coordinates the BOM lists`() {
+test("the included build publishes exactly the four coordinates the BOM lists") {
     // Kept in step with `bom/build.gradle.kts`'s `includedBuildArtifactIds`.
     val expected =
       listOf(
@@ -72,8 +77,7 @@ class PublishedArtifactIdTest {
     )
   }
 
-  @Test
-  fun `the path convention cannot name the included build's coordinates`() {
+test("the path convention cannot name the included build's coordinates") {
     // `publishedVersion()` returns the tag for an included build instead of looking it up:
     // included-build paths flatten to ids in neither the publish set nor the manifest (the root
     // becomes ""). Safe because the publish plan selects all four of its coordinates or none.
@@ -92,8 +96,5 @@ class PublishedArtifactIdTest {
       "if this ever matches the project path, re-read the comment above before simplifying",
     )
   }
-
-  private fun findRepoRoot(): File =
-    generateSequence(File(System.getProperty("user.dir")).absoluteFile) { it.parentFile }
-      .first { it.resolve("settings.gradle.kts").isFile && it.resolve("gradle-plugin").isDirectory }
+}
 }

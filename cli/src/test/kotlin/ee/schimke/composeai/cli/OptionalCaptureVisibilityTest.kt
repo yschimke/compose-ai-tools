@@ -1,9 +1,9 @@
 package ee.schimke.composeai.cli
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.previewdata.CaptureResult
 import ee.schimke.composeai.previewdata.PreviewParams
 import ee.schimke.composeai.previewdata.PreviewResult
-import kotlin.test.Test
 import kotlin.test.assertEquals
 
 /**
@@ -14,33 +14,13 @@ import kotlin.test.assertEquals
  *
  * These tests pin both halves: the tag says which misses are expected, and the buckets partition.
  */
-class OptionalCaptureVisibilityTest {
-
-  private fun result(
-    id: String,
-    kind: String = "COMPOSE",
-    captures: List<CaptureResult>,
-  ): PreviewResult =
-    PreviewResult(
-      id = id,
-      module = "samples:demo",
-      functionName = id.substringAfterLast('.'),
-      className = id.substringBeforeLast('.'),
-      params = PreviewParams(kind = kind),
-      captures = captures,
-      pngPath = captures.firstOrNull()?.pngPath,
-      sha256 = captures.firstOrNull()?.sha256,
-      changed = captures.firstOrNull()?.changed,
-    )
-
-  @Test
-  fun `a required miss keeps the bare no-PNG tag`() {
+val OptionalCaptureVisibilityTest by testSuite {
+  test("a required miss keeps the bare no-PNG tag") {
     val r = result("p.Broken", captures = listOf(CaptureResult(pngPath = null)))
     assertEquals(" [no PNG]", previewStatusTag(r))
   }
 
-  @Test
-  fun `an optional miss is tagged as optional`() {
+  test("an optional miss is tagged as optional") {
     // The non-launcher activity previews of issue #5174: discovery marks them best-effort because
     // a real screen may need intent extras it can't guess.
     val r =
@@ -51,8 +31,7 @@ class OptionalCaptureVisibilityTest {
     assertEquals(NO_PNG_OPTIONAL_TAG, previewStatusTag(r))
   }
 
-  @Test
-  fun `a required miss beside an optional one still reads as a failure`() {
+  test("a required miss beside an optional one still reads as a failure") {
     val r =
       result(
         "p.Mixed",
@@ -62,14 +41,12 @@ class OptionalCaptureVisibilityTest {
     assertEquals(" [no PNG]", previewStatusTag(r))
   }
 
-  @Test
-  fun `a kind that never emits a PNG says so`() {
+  test("a kind that never emits a PNG says so") {
     val r = result("p.Spatial", kind = "XR_SUBSPACE", captures = listOf(CaptureResult()))
     assertEquals(NO_PNG_BY_DESIGN_TAG, previewStatusTag(r))
   }
 
-  @Test
-  fun `rendered previews keep their changed and empty tags`() {
+  test("rendered previews keep their changed and empty tags") {
     val rendered = CaptureResult(pngPath = "/r/a.png", sha256 = "a", changed = false)
     assertEquals("", previewStatusTag(result("p.Same", captures = listOf(rendered))))
     assertEquals(
@@ -78,8 +55,7 @@ class OptionalCaptureVisibilityTest {
     )
   }
 
-  @Test
-  fun `a bare no-PNG tag appears on the gate's rows and only those`() {
+  test("a bare no-PNG tag appears on the gate's rows and only those") {
     // The invariant the two channels used to break: a bare `[no PNG]` — at the preview level or on
     // one of the capture lines under it — marks exactly the rows the "produced no PNG for N of M
     // preview(s)" summary enumerates. A partially-rendered fan-out is why the capture lines count:
@@ -110,8 +86,7 @@ class OptionalCaptureVisibilityTest {
     )
   }
 
-  @Test
-  fun `capture tags distinguish an optional row from a failed one`() {
+  test("capture tags distinguish an optional row from a failed one") {
     assertEquals(
       " [no PNG]",
       captureStatusTag(CaptureResult(advanceTimeMillis = 0, pngPath = null), "COMPOSE"),
@@ -134,8 +109,7 @@ class OptionalCaptureVisibilityTest {
     )
   }
 
-  @Test
-  fun `counts partition total`() {
+  test("counts partition total") {
     // The reported run in miniature: one changed, one unchanged, one required miss, one optional
     // miss. `0 + 33 + 1 != 37` was the bug; here `1 + 1 + 1 + 1 == 4`.
     val results =
@@ -159,8 +133,7 @@ class OptionalCaptureVisibilityTest {
     assertEquals(counts.total, counts.changed + counts.unchanged + counts.missing + counts.skipped)
   }
 
-  @Test
-  fun `every classifiable shape lands in exactly one bucket`() {
+  test("every classifiable shape lands in exactly one bucket") {
     val shapes =
       listOf(
         result("p.Changed", captures = listOf(CaptureResult(pngPath = "/r/c.png", changed = true))),
@@ -190,3 +163,20 @@ class OptionalCaptureVisibilityTest {
     )
   }
 }
+
+private fun result(
+  id: String,
+  kind: String = "COMPOSE",
+  captures: List<CaptureResult>,
+): PreviewResult =
+  PreviewResult(
+    id = id,
+    module = "samples:demo",
+    functionName = id.substringAfterLast('.'),
+    className = id.substringBeforeLast('.'),
+    params = PreviewParams(kind = kind),
+    captures = captures,
+    pngPath = captures.firstOrNull()?.pngPath,
+    sha256 = captures.firstOrNull()?.sha256,
+    changed = captures.firstOrNull()?.changed,
+  )

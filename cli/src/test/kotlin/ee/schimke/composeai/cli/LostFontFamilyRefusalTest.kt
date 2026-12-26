@@ -1,6 +1,6 @@
 package ee.schimke.composeai.cli
 
-import kotlin.test.Test
+import de.infix.testBalloon.framework.core.testSuite
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -14,16 +14,13 @@ import kotlin.test.assertTrue
  * live catalog days later. The sidecar now travels with the sticker, and its presence refuses the
  * pack.
  */
-class LostFontFamilyRefusalTest {
-
-  @Test
-  fun `a healthy pack is not refused`() {
+val LostFontFamilyRefusalTest by testSuite {
+  test("a healthy pack is not refused") {
     // No sidecar means no degraded preview — the export writes one only when it degrades.
     assertNull(lostFontFamilyRefusal(emptyList(), allowed = false, bundlePath = "b.png"))
   }
 
-  @Test
-  fun `a degraded pack is refused and names every preview and the sidecar`() {
+  test("a degraded pack is refused and names every preview and the sidecar") {
     val message =
       lostFontFamilyRefusal(
         listOf("AppCard_ideal", "Chip_default"),
@@ -42,8 +39,7 @@ class LostFontFamilyRefusalTest {
     assertTrue(message.contains("--allow-lost-font-families"), message)
   }
 
-  @Test
-  fun `the override publishes the boxes deliberately`() {
+  test("the override publishes the boxes deliberately") {
     // Same posture as the render's own -Dcomposeai.fonts.failOnFallback: refusing is the default,
     // and shipping the degraded artefact stays possible but has to be asked for.
     assertNull(lostFontFamilyRefusal(listOf("AppCard_ideal"), allowed = true, bundlePath = "b.png"))

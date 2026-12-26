@@ -1,5 +1,6 @@
 package ee.schimke.composeai.bundle.producer
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.bundle.BundleReader
 import ee.schimke.composeai.discovery.Capture
 import ee.schimke.composeai.discovery.PreviewInfo
@@ -9,7 +10,6 @@ import java.nio.file.Files
 import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
-import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -22,29 +22,8 @@ import kotlinx.serialization.json.jsonObject
  * The producer's half of an Android `compose_preview` target: a schema-2 artifacts file's `android`
  * block becomes a `backend="android"` bundle, and baking finds the Android renderer's captures.
  */
-class AndroidArtifactsTest {
-  private fun jar(file: File, vararg entries: Pair<String, String>): File = file.apply {
-    parentFile.mkdirs()
-    ZipOutputStream(outputStream()).use { zip ->
-      entries.forEach { (name, value) ->
-        zip.putNextEntry(ZipEntry(name))
-        zip.write(value.toByteArray())
-        zip.closeEntry()
-      }
-    }
-  }
-
-  private fun artifacts(android: String?): kotlinx.serialization.json.JsonObject =
-    Json.parseToJsonElement(
-        """{"schemaVersion":2,"target":"//app:ui","configuration":"bazel-out/k8-fastbuild/bin",
-          |"projectJars":[],"runtimeJars":[],"sourceFiles":[],"dataFiles":[]
-          |${android?.let { ""","android":$it""" } ?: ""}}"""
-          .trimMargin(),
-      )
-      .jsonObject
-
-  @Test
-  fun `the android block names the linked resources`() {
+val AndroidArtifactsTest by testSuite {
+  test("the android block names the linked resources") {
     val root = Files.createTempDirectory("android-artifacts").toFile()
     try {
       val apk = root.resolve("resources.ap_").apply { writeText("apk") }
@@ -67,13 +46,11 @@ class AndroidArtifactsTest {
     }
   }
 
-  @Test
-  fun `schema 1 artifacts have no android resources`() {
+  test("schema 1 artifacts have no android resources") {
     assertNull(androidResources(artifacts(null)))
   }
 
-  @Test
-  fun `an unmaterialized resource apk is refused`() {
+  test("an unmaterialized resource apk is refused") {
     val error =
       assertFailsWith<IllegalArgumentException> {
         androidResources(
@@ -89,8 +66,7 @@ class AndroidArtifactsTest {
     assertTrue("android.resourceApk" in error.message.orEmpty(), error.message)
   }
 
-  @Test
-  fun `an unknown schema is refused`() {
+  test("an unknown schema is refused") {
     val root = Files.createTempDirectory("android-artifacts").toFile()
     try {
       val file = root.resolve("artifacts.json").apply { writeText("""{"schemaVersion":3}""") }
@@ -106,8 +82,7 @@ class AndroidArtifactsTest {
     }
   }
 
-  @Test
-  fun `the android block must be present exactly for schema 2`() {
+  test("the android block must be present exactly for schema 2") {
     val root = Files.createTempDirectory("android-artifacts").toFile()
     try {
       for ((metadata, expected) in
@@ -132,8 +107,7 @@ class AndroidArtifactsTest {
     }
   }
 
-  @Test
-  fun `a null android block on schema 1 counts as absent`() {
+  test("a null android block on schema 1 counts as absent") {
     val root = Files.createTempDirectory("android-artifacts").toFile()
     try {
       val file =
@@ -150,8 +124,7 @@ class AndroidArtifactsTest {
     }
   }
 
-  @Test
-  fun `an android bundle carries the resources and bakes the renderer's capture names`() {
+  test("an android bundle carries the resources and bakes the renderer's capture names") {
     val root = Files.createTempDirectory("android-bundle").toFile()
     try {
       val app = jar(root.resolve("app.jar"), "com/example/ui/GreetingKt.class" to "compiled")
@@ -213,8 +186,7 @@ class AndroidArtifactsTest {
     }
   }
 
-  @Test
-  fun `aar pins in a rules_jvm_external lockfile are known coordinates`() {
+  test("aar pins in a rules_jvm_external lockfile are known coordinates") {
     val root = Files.createTempDirectory("aar-pins").toFile()
     try {
       val lock =
@@ -244,8 +216,7 @@ class AndroidArtifactsTest {
     }
   }
 
-  @Test
-  fun `an android bundle references aar_import jars by coordinate`() {
+  test("an android bundle references aar_import jars by coordinate") {
     val root = Files.createTempDirectory("aar-bundle").toFile()
     try {
       val app = jar(root.resolve("app.jar"), "com/example/ui/GreetingKt.class" to "compiled")
@@ -316,8 +287,7 @@ class AndroidArtifactsTest {
     }
   }
 
-  @Test
-  fun `render output leaves ignore unsafe names`() {
+  test("render output leaves ignore unsafe names") {
     val json =
       """
       |{"previews":[
@@ -330,3 +300,23 @@ class AndroidArtifactsTest {
     assertEquals(emptyMap(), renderOutputLeaves(null))
   }
 }
+
+private fun jar(file: File, vararg entries: Pair<String, String>): File = file.apply {
+  parentFile.mkdirs()
+  ZipOutputStream(outputStream()).use { zip ->
+    entries.forEach { (name, value) ->
+      zip.putNextEntry(ZipEntry(name))
+      zip.write(value.toByteArray())
+      zip.closeEntry()
+    }
+  }
+}
+
+private fun artifacts(android: String?): kotlinx.serialization.json.JsonObject =
+  Json.parseToJsonElement(
+      """{"schemaVersion":2,"target":"//app:ui","configuration":"bazel-out/k8-fastbuild/bin",
+          |"projectJars":[],"runtimeJars":[],"sourceFiles":[],"dataFiles":[]
+          |${android?.let { ""","android":$it""" } ?: ""}}"""
+        .trimMargin(),
+    )
+    .jsonObject

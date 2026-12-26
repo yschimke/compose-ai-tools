@@ -1,19 +1,14 @@
 package ee.schimke.composeai.rcjvm
 
 import com.google.common.truth.Truth.assertThat
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.rcplayer.runtime.RcNamedValue
 import java.io.ByteArrayInputStream
 import java.util.Base64
 import javax.imageio.ImageIO
-import org.junit.Test
 
-class RcJvmRenderTest {
-  private fun resource(name: String): ByteArray =
-    checkNotNull(javaClass.getResourceAsStream("/$name")) { "missing test resource $name" }
-      .use { it.readBytes() }
-
-  @Test
-  fun rendersAPngAtTheRequestedPixelSize() {
+val RcJvmRenderTest by testSuite {
+  test("renders a png at the requested pixel size") {
     val png = renderRemoteDocumentToPng(resource("textbutton.rc"), 454, 200, density = 2f)
     val image = ImageIO.read(ByteArrayInputStream(png))
     assertThat(image.width).isEqualTo(454)
@@ -21,15 +16,13 @@ class RcJvmRenderTest {
     assertThat(inkFraction(png)).isGreaterThan(0.02)
   }
 
-  @Test
-  fun aStepperDrawsItsContainerAndItsRail() {
+  test("a stepper draws its container and its rail") {
     // The remote-m3 stepper is the document the cmp-jvm column used to draw as nothing.
     val png = renderRemoteDocumentToPng(resource("stepper.rc"), 384, 384, density = 2f)
     assertThat(inkFraction(png)).isGreaterThan(0.01)
   }
 
-  @Test
-  fun aDensityRelativeDocumentDrawsAtTheRenderDensity() {
+  test("a density relative document draws at the render density") {
     // The remote-m3 page indicator sizes its dots and rail from the player's `DENSITY` system
     // variable. rc-players before 2.0.4 resolved it against 1.0 on the frame a one-shot render
     // captures, so this lane drew the rail at half the width the AndroidX embedded player draws
@@ -42,8 +35,7 @@ class RcJvmRenderTest {
     assertThat(atTwo).isIn(com.google.common.collect.Range.closed(2 * atOne - 2, 2 * atOne + 2))
   }
 
-  @Test
-  fun bothColorThemesRender() {
+  test("both color themes render") {
     // `textbutton.rc` has no `ColorTheme` branch, so the two frames may legitimately be equal; what
     // this pins is that the axis reaches the player without failing either render.
     val doc = resource("textbutton.rc")
@@ -53,15 +45,13 @@ class RcJvmRenderTest {
     }
   }
 
-  @Test
-  fun exportsALayeredSvgWithItsRasterLayersInlined() {
+  test("exports a layered svg with its raster layers inlined") {
     val svg = String(renderRemoteDocumentToSvg(resource("textbutton.rc"), 454, 200), Charsets.UTF_8)
     assertThat(svg).startsWith("<svg")
     assertThat(svg).doesNotContain("figma-raster/")
   }
 
-  @Test
-  fun seedTextParsesEveryKindAndSkipsWhatItCannotRead() {
+  test("seed text parses every kind and skips what it cannot read") {
     fun b64(s: String) = Base64.getEncoder().encodeToString(s.toByteArray())
     val seeds =
       parseSeedText(
@@ -89,36 +79,40 @@ class RcJvmRenderTest {
         RcNamedValue.Color(-16776961),
       )
   }
+}
 
-  /** Width in pixels of the drawn (non-transparent) content. */
-  private fun inkWidth(png: ByteArray): Int {
-    val image = ImageIO.read(ByteArrayInputStream(png))
-    var minX = image.width
-    var maxX = -1
-    for (y in 0 until image.height) {
-      for (x in 0 until image.width) {
-        if ((image.getRGB(x, y) ushr 24) > 13) {
-          if (x < minX) minX = x
-          if (x > maxX) maxX = x
-        }
+private fun resource(name: String): ByteArray =
+  checkNotNull(object {}.javaClass.getResourceAsStream("/$name")) { "missing test resource $name" }
+    .use { it.readBytes() }
+
+/** Width in pixels of the drawn (non-transparent) content. */
+private fun inkWidth(png: ByteArray): Int {
+  val image = ImageIO.read(ByteArrayInputStream(png))
+  var minX = image.width
+  var maxX = -1
+  for (y in 0 until image.height) {
+    for (x in 0 until image.width) {
+      if ((image.getRGB(x, y) ushr 24) > 13) {
+        if (x < minX) minX = x
+        if (x > maxX) maxX = x
       }
     }
-    return if (maxX < minX) 0 else maxX - minX + 1
   }
+  return if (maxX < minX) 0 else maxX - minX + 1
+}
 
-  /** Fraction of pixels that differ from an opaque-white background by a visible amount. */
-  private fun inkFraction(png: ByteArray): Double {
-    val image = ImageIO.read(ByteArrayInputStream(png))
-    var ink = 0
-    for (y in 0 until image.height) for (x in 0 until image.width) {
-      val argb = image.getRGB(x, y)
-      val a = argb ushr 24
-      if (a == 0) continue
-      val r = argb shr 16 and 0xff
-      val g = argb shr 8 and 0xff
-      val b = argb and 0xff
-      if (maxOf(255 - r, 255 - g, 255 - b) > 16) ink++
-    }
-    return ink.toDouble() / (image.width * image.height)
+/** Fraction of pixels that differ from an opaque-white background by a visible amount. */
+private fun inkFraction(png: ByteArray): Double {
+  val image = ImageIO.read(ByteArrayInputStream(png))
+  var ink = 0
+  for (y in 0 until image.height) for (x in 0 until image.width) {
+    val argb = image.getRGB(x, y)
+    val a = argb ushr 24
+    if (a == 0) continue
+    val r = argb shr 16 and 0xff
+    val g = argb shr 8 and 0xff
+    val b = argb and 0xff
+    if (maxOf(255 - r, 255 - g, 255 - b) > 16) ink++
   }
+  return ink.toDouble() / (image.width * image.height)
 }

@@ -1,6 +1,17 @@
-plugins { `kotlin-dsl` }
+plugins {
+  `kotlin-dsl`
+  // test-only: begin
+  alias(libs.plugins.testballoon)
+  // test-only: end
+}
 
 kotlin { jvmToolchain(17) }
+
+// test-only: begin
+kotlin.target.compilations.named("test") {
+  defaultSourceSet.kotlin.srcDir("../gradle/test-support/common")
+}
+// test-only: end
 
 dependencies {
   implementation("com.android.tools.build:gradle:${libs.versions.agp.get()}")
@@ -16,7 +27,16 @@ dependencies {
   implementation(
     "com.ncorti.ktfmt.gradle:com.ncorti.ktfmt.gradle.gradle.plugin:${libs.versions.ktfmt.get()}"
   )
-  testImplementation(kotlin("test-junit5"))
+  // test-only: begin
+  // Applied by `ComposeAiJUnitConventionsPlugin`.
+  implementation(
+    "de.infix.testBalloon:testBalloon-gradle-plugin:${libs.versions.testballoon.get()}"
+  )
+  // test-only: end
+  testImplementation(platform(libs.junit.bom))
+  testImplementation(libs.testballoon.framework.core)
+  testImplementation(libs.kotlin.test)
+  testRuntimeOnly(libs.junit.platform.launcher)
 }
 
 tasks.test { useJUnitPlatform() }

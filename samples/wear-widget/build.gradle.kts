@@ -89,6 +89,5 @@ dependencies {
   implementation(libs.composeai.data.render.core)
   debugImplementation(libs.compose.ui.tooling.prerelease)
 
-  testImplementation(libs.junit)
   testImplementation(libs.truth)
 }

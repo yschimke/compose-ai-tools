@@ -1,11 +1,11 @@
 package ee.schimke.composeai.cli.serve
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.previewdata.PreviewManifest
 import java.nio.file.Files
 import java.util.jar.JarEntry
 import java.util.jar.JarOutputStream
 import javax.tools.ToolProvider
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlinx.serialization.json.Json
@@ -20,10 +20,8 @@ import okio.Path.Companion.toPath
  * compiled several must see all of them listed — otherwise the extras are compiled and then
  * unreachable, which is exactly the single-preview limit this manifest used to impose.
  */
-class PlaygroundPreviewsTest {
-
-  @Test
-  fun `compiled preview dimensions survive manifest synthesis without executing the snippet`() {
+val PlaygroundPreviewsTest by testSuite {
+  test("compiled preview dimensions survive manifest synthesis without executing the snippet") {
     val directory = Files.createTempDirectory("playground-preview-dimensions").toFile()
     try {
       val annotation =
@@ -135,8 +133,7 @@ class PlaygroundPreviewsTest {
     }
   }
 
-  @Test
-  fun `phone and tablet metadata survives a jar with external annotation definitions`() {
+  test("phone and tablet metadata survives a jar with external annotation definitions") {
     val directory = Files.createTempDirectory("playground-jar-dimensions").toFile()
     try {
       val annotation =
@@ -203,8 +200,9 @@ class PlaygroundPreviewsTest {
     }
   }
 
-  @Test
-  fun `desktop stills settle but explicit timeline annotations and Android keep their capture policy`() {
+  test(
+    "desktop stills settle but explicit timeline annotations and Android keep their capture policy",
+  ) {
     val directory = Files.createTempDirectory("playground-capture-policy").toFile()
     try {
       val sources =
@@ -327,27 +325,7 @@ class PlaygroundPreviewsTest {
     }
   }
 
-  private val json = Json { ignoreUnknownKeys = true }
-
-  private fun snippet(previewIds: List<String>) =
-    PlaygroundTokenStore.PlaygroundSnippet(
-      mode = PlaygroundMode.CMP,
-      workDir = "/w/snippet".toPath(),
-      classesDir = "/w/snippet/classes".toPath(),
-      classpath = listOf("/w/snippet/classes".toPath()),
-      moduleName = "playground-cmp",
-      previewId = previewIds.first(),
-      previewIds = previewIds,
-    )
-
-  private fun decode(previewIds: List<String>): PreviewManifest =
-    json.decodeFromString(
-      PreviewManifest.serializer(),
-      PlaygroundPreviews.previewManifestJson(snippet(previewIds)),
-    )
-
-  @Test
-  fun `every declared preview is listed, in declaration order`() {
+  test("every declared preview is listed, in declaration order") {
     val manifest =
       decode(
         listOf(
@@ -368,15 +346,13 @@ class PlaygroundPreviewsTest {
     assertEquals("playground-cmp", manifest.module)
   }
 
-  @Test
-  fun `an id is split back into its class and function`() {
+  test("an id is split back into its class and function") {
     val entry = decode(listOf("com.example.SnippetKt.Alpha")).previews.single()
     assertEquals("com.example.SnippetKt", entry.className)
     assertEquals("Alpha", entry.functionName)
   }
 
-  @Test
-  fun `a snippet that names only one preview still yields exactly one entry`() {
+  test("a snippet that names only one preview still yields exactly one entry") {
     // The default `previewIds = listOf(previewId)` keeps every pre-existing single-preview caller
     // producing the manifest it always did.
     val manifest =
@@ -396,3 +372,22 @@ class PlaygroundPreviewsTest {
     assertEquals(listOf("com.example.SnippetKt.Only"), manifest.previews.map { it.id })
   }
 }
+
+private val json = Json { ignoreUnknownKeys = true }
+
+private fun snippet(previewIds: List<String>) =
+  PlaygroundTokenStore.PlaygroundSnippet(
+    mode = PlaygroundMode.CMP,
+    workDir = "/w/snippet".toPath(),
+    classesDir = "/w/snippet/classes".toPath(),
+    classpath = listOf("/w/snippet/classes".toPath()),
+    moduleName = "playground-cmp",
+    previewId = previewIds.first(),
+    previewIds = previewIds,
+  )
+
+private fun decode(previewIds: List<String>): PreviewManifest =
+  json.decodeFromString(
+    PreviewManifest.serializer(),
+    PlaygroundPreviews.previewManifestJson(snippet(previewIds)),
+  )
