@@ -72,6 +72,21 @@ class MavenBuildCompareTest(unittest.TestCase):
     def test_a_version_the_mirror_does_not_have_yet(self):
         self.assertIsNone(self.differences({".jar": b"x"}, {}))
 
+    def test_a_changed_target_of_a_multiplatform_module(self):
+        metadata = json.dumps({"variants": [{"available-at": {"module": f"lib-{t}"}} for t in ("jvm", "jvm", "js", "new")]}).encode()
+        built = {("lib", ".module"): metadata, ("lib-jvm", ".jar"): b"new", ("lib-js", ".klib"): b"same", ("lib-new", ".klib"): b"x"}
+        served = {}
+        for (a, suffix), data in {**built, ("lib-jvm", ".jar"): b"old"}.items():
+            if a != "lib-new":
+                path = f"ee/schimke/composeai/{a}/1.0.0/{a}-1.0.0"
+                served[f"{path}.pom.sha1"], served[f"{path}{suffix}.sha1"] = b"0", hashlib.sha1(data).hexdigest().encode()
+        with tempfile.TemporaryDirectory() as repo:
+            for (a, suffix), data in built.items():
+                directory = pathlib.Path(repo, "ee/schimke/composeai", a, "1.0.0")
+                directory.mkdir(parents=True)
+                (directory / f"{a}-1.0.0{suffix}").write_bytes(data)
+            self.assertEqual(compare.differences("lib", "1.0.0", repo, served.get), ["lib-jvm: jar", "lib-new: not on Maven Central"])
+
     def test_nothing_built_is_an_error(self):
         with self.assertRaises(ValueError):
             self.differences({}, {".jar": b"x"})
