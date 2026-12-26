@@ -24,7 +24,7 @@ POM = """<project xmlns="http://maven.apache.org/POM/4.0.0"><dependencyManagemen
 
 
 class BomVersionsTest(unittest.TestCase):
-    def find(self, aids, central, poms):
+    def find(self, aids, central, poms, from_bom=True):
         """`central` is what is published by artifact; `poms` is what each repository answers for the BOM."""
         self.looked_up, self.fetched = [], []
 
@@ -40,7 +40,7 @@ class BomVersionsTest(unittest.TestCase):
             return io.BytesIO(answer.encode())
 
         scope = {
-            "CENTRAL": "central", "MIRROR": "mirror", "GROUP_PATH": "g/h", "BOM": "the-bom", "sys": sys,
+            "CENTRAL": "central", "MIRROR": "mirror", "GROUP_PATH": "g/h", "BOM": "the-bom", "from_bom": from_bom, "sys": sys,
             "ElementTree": ElementTree, "ThreadPoolExecutor": ThreadPoolExecutor, "central_release": central_release,
             "urllib": types.SimpleNamespace(request=types.SimpleNamespace(urlopen=urlopen)),
         }
@@ -50,17 +50,16 @@ class BomVersionsTest(unittest.TestCase):
 
     central = {"the-bom": "1.4.0", "old": "1.2.0", "new": "1.4.0"}
 
-    def test_an_older_pin_needs_no_lookup(self):
-        self.assertEqual(self.find(["old"], self.central, {"central": POM}), {"old": "1.2.0"})
+    def test_a_module_the_bom_names_needs_no_lookup(self):
+        self.assertEqual(self.find(["old", "new"], self.central, {"central": POM}), {"old": "1.2.0", "new": "1.4.0"})
         self.assertEqual(self.looked_up, ["the-bom"])
         self.assertEqual(self.fetched, ["central/g/h/the-bom/1.4.0/the-bom-1.4.0.pom"])
 
-    def test_a_pin_at_the_boms_own_version_is_looked_up(self):
-        self.assertEqual(self.find(["old", "new"], self.central, {"central": POM}), {"old": "1.2.0", "new": "1.4.0"})
-        self.assertEqual(self.looked_up, ["the-bom", "new"])
-
-    def test_a_module_whose_upload_failed_keeps_its_real_version(self):
-        self.assertEqual(self.find(["new"], {**self.central, "new": "1.3.0"}, {"central": POM}), {"new": "1.3.0"})
+    def test_a_release_looks_every_module_up(self):
+        # "old" went up at 1.5.0 in a release that failed before its BOM did.
+        central = {**self.central, "old": "1.5.0"}
+        self.assertEqual(self.find(["old", "new"], central, {"central": POM}, from_bom=False), {"old": "1.5.0", "new": "1.4.0"})
+        self.assertEqual((self.looked_up, self.fetched), (["new", "old"], []))
 
     def test_a_module_the_bom_does_not_name_is_looked_up(self):
         self.assertEqual(self.find(["old", "added"], self.central, {"central": POM}), {"old": "1.2.0"})

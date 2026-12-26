@@ -3,8 +3,8 @@
 #
 # The release PR says which commits a release carries; it said nothing about what the release will
 # upload, which since the publish plan (`maven-publish-plan.sh`) is anywhere from nothing to all of
-# them. This runs that same plan against the release PR's head, with the same Maven Central
-# baseline the release job reads, and keeps one comment on the PR up to date with the answer: how
+# them. This runs that same plan against the release PR's head, against the
+# versions the newest published BOM names (the release job asks Maven Central for each), and keeps one comment on the PR up to date with the answer: how
 # many modules publish, which, and why when it is all of them.
 #
 # One comment, found by its marker and edited in place, rather than a line in the PR body:
@@ -67,7 +67,7 @@ if tree="$(git merge-tree --write-tree HEAD "${head}" 2>/dev/null)"; then
   sha="${sha}\` merged into \`$(git rev-parse --short HEAD)"
 fi
 git worktree add --quiet --detach "${work}/tree" "${head}" || { echo "::warning::could not check out ${head}"; exit 0; }
-(cd "${work}/tree" && "${here}/maven-publish-plan.sh" --head HEAD --write-manifest "${work}/manifest.json" > "${work}/plan.out" 2> "${work}/plan.err")
+(cd "${work}/tree" && "${here}/maven-publish-plan.sh" --head HEAD --from-bom --write-manifest "${work}/manifest.json" > "${work}/plan.out" 2> "${work}/plan.err")
 status=$?
 git worktree remove --force "${work}/tree" 2>/dev/null || true
 
@@ -141,7 +141,7 @@ fi
     echo "</details>"
     echo
   fi
-  echo "_From \`.github/scripts/maven-publish-plan.sh\` on \`${sha}\`, against the versions Maven Central serves now. The release recomputes it; this comment updates whenever the release PR does._"
+  echo "_From \`.github/scripts/maven-publish-plan.sh\` on \`${sha}\`, against the versions in the newest BOM on Maven Central. The release recomputes it; this comment updates whenever the release PR does._"
 } > "${work}/body.md"
 
 if [[ "${DRY_RUN:-}" == 1 ]]; then

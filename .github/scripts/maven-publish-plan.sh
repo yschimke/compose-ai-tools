@@ -66,25 +66,28 @@
 # Every uncertainty resolves to "publish". Central refuses a second upload of a version, so an
 # unnecessary publish costs quota while a wrongly-skipped one is unrepairable.
 #
-# Usage: maven-publish-plan.sh --head <ref> [--manifest <path>]
+# Usage: maven-publish-plan.sh --head <ref> [--manifest <path>] [--from-bom]
+#   --from-bom: read the published versions from the BOM, for an estimate. See `published_versions`.
 # Output: one artifact id per line, on stdout. Diagnostics go to stderr.
 set -euo pipefail
 
 HEAD_REF=""
 MANIFEST=""
 WRITE_MANIFEST=""
+FROM_BOM=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --head) HEAD_REF="$2"; shift 2 ;;
     --manifest) MANIFEST="$2"; shift 2 ;;
     --write-manifest) WRITE_MANIFEST="$2"; shift 2 ;;
+    --from-bom) FROM_BOM=1; shift ;;
     *) echo "unknown argument: $1" >&2; exit 2 ;;
   esac
 done
 [ -n "$HEAD_REF" ] || { echo "--head is required" >&2; exit 2; }
 [ -z "$MANIFEST" ] || [ -f "$MANIFEST" ] || { echo "no manifest at $MANIFEST" >&2; exit 2; }
 
-python3 - "$HEAD_REF" "$MANIFEST" "$WRITE_MANIFEST" <<'PY'
+python3 - "$HEAD_REF" "$MANIFEST" "$WRITE_MANIFEST" "$FROM_BOM" <<'PY'
 import json, os, re, subprocess, sys, time, collections, urllib.error, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from xml.etree import ElementTree
@@ -97,6 +100,7 @@ MIRROR = "https://storage.googleapis.com/maven-central/maven2"
 BOM = "compose-ai-tools-bom"
 
 head, manifest_path, write_manifest_path = sys.argv[1], sys.argv[2], sys.argv[3]
+from_bom = bool(sys.argv[4])
 
 def git(*args):
     return subprocess.run(["git", *args], capture_output=True, text=True).stdout
@@ -236,22 +240,22 @@ def bom_versions(version):
 def published_versions(aids):
     """The newest version on Central of each of `aids`; one that isn't there is left out.
 
-    The BOM names all of them, so two requests replace one for each module: its version, then the
-    BOM, which never changes once published. Modules are still looked up one by one when the BOM
-    can't say: those it doesn't name, which are new, and those it pins at its own version. They
-    went up beside it, and if part of that release failed the BOM would name a version that isn't
-    there. Each older pin was looked up in the same way by the release after it.
+    With `--from-bom` two requests replace one for each module: the newest BOM's version, then the
+    BOM, which names them all. Only modules it doesn't name, which are new, are looked up. A release
+    must not use it: if an earlier attempt failed part-way, the BOM can miss a version that is on
+    Central, which refuses it a second time, or name one that never got there.
     """
-    version = central_release(BOM)
-    pinned = (version and bom_versions(version)) or {}
-    found = {aid: v for aid, v in pinned.items() if aid in aids and v and v != version}
-    if version and BOM in aids:
-        found[BOM] = version
-    ask_for = sorted(set(aids) - set(found) - {BOM})
+    found = {}
+    version = central_release(BOM) if from_bom else None
+    if version:
+        pinned = bom_versions(version) or {}
+        found = {aid: v for aid, v in {**pinned, BOM: version}.items() if aid in aids and v}
+    ask_for = sorted(set(aids) - set(found))
     # Eight at a time: Central serves these as static files.
     with ThreadPoolExecutor(max_workers=8) as pool:
         found.update((aid, v) for aid, v in zip(ask_for, pool.map(central_release, ask_for)) if v)
-    print(f"  {len(aids) - len(ask_for)} versions from {BOM} {version}, {len(ask_for)} looked up", file=sys.stderr)
+    if from_bom:
+        print(f"  {len(aids) - len(ask_for)} versions from {BOM} {version}, {len(ask_for)} looked up", file=sys.stderr)
     return found
 
 
