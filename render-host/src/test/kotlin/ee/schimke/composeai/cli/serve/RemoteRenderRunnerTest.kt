@@ -45,6 +45,37 @@ class RemoteRenderRunnerTest {
   }
 
   @Test
+  fun `the daemon is told where the guest keeps Robolectric's android-all`() {
+    val root = Files.createTempDirectory("render-run-m2").toFile()
+    val repository = File(root, ".m2/repository")
+    fun properties(vararg provided: File) =
+      RemoteRenderRunner(File("/render-run"), File("/run.sock"), provided.toList())
+        .robolectricSystemProperties(repository)
+    try {
+      // The guest provides the repository, but it holds no android-all.
+      assertEquals(emptyMap(), properties(repository))
+      val version = File(repository, "org/robolectric/android-all-instrumented/15-robolectric-1-i7")
+      version.mkdirs()
+      File(version, "android-all-instrumented-15-robolectric-1-i7.jar").writeText("jar")
+      assertEquals(
+        mapOf(
+          "robolectric.offline" to "true",
+          "robolectric.dependency.dir" to version.absolutePath,
+        ),
+        properties(File("/opt/lib-skiko"), repository),
+      )
+      // Not provided by the guest: naming it would ship it there.
+      assertEquals(emptyMap(), properties(File("/opt/lib-skiko")))
+      // Two versions: no guess at which one the render needs.
+      val other = File(version.parentFile, "16-robolectric-2-i7").apply { mkdirs() }
+      File(other, "android-all-instrumented-16-robolectric-2-i7.jar").writeText("jar")
+      assertEquals(emptyMap(), properties(repository))
+    } finally {
+      root.deleteRecursively()
+    }
+  }
+
+  @Test
   fun `a runner that is not installed gives no live lane, not a local daemon`() {
     val root = java.nio.file.Files.createTempDirectory("render-run-missing").toFile()
     val bundle = File(root, "catalog.bundle").apply { writeBytes(byteArrayOf(0x50, 0x4b, 5, 6)) }

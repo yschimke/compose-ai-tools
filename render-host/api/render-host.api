@@ -3193,6 +3193,8 @@ public final class ee/schimke/composeai/cli/serve/RemoteRenderRunner {
 	public fun hashCode ()I
 	public final fun jailCommand (Ljava/io/File;Ljava/lang/String;)Ljava/util/List;
 	public final fun problem ()Ljava/lang/String;
+	public final fun robolectricSystemProperties (Ljava/io/File;)Ljava/util/Map;
+	public static synthetic fun robolectricSystemProperties$default (Lee/schimke/composeai/cli/serve/RemoteRenderRunner;Ljava/io/File;ILjava/lang/Object;)Ljava/util/Map;
 	public fun toString ()Ljava/lang/String;
 }
 
