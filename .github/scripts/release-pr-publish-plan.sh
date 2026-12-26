@@ -57,8 +57,16 @@ fi
 # The plan diffs against release tags and reads the build from the working tree, so it runs in a
 # worktree of the PR head with every tag present.
 git fetch --quiet --tags origin 2>/dev/null || true
+
+# What is planned is the PR merged into the checked-out main, as the release will be, not the PR's
+# own branch. release-please leaves that branch alone when a push needs no release note, so it can
+# lack build files that main has. A PR that doesn't merge cleanly is planned as it is.
+sha="$(git rev-parse --short "${head}")"
+if tree="$(git merge-tree --write-tree HEAD "${head}" 2>/dev/null)"; then
+  head="$(git -c user.name=plan -c user.email=plan@localhost commit-tree "${tree}" -p HEAD -p "${head}" -m "release PR merged into main")"
+  sha="${sha}\` merged into \`$(git rev-parse --short HEAD)"
+fi
 git worktree add --quiet --detach "${work}/tree" "${head}" || { echo "::warning::could not check out ${head}"; exit 0; }
-sha="$(git -C "${work}/tree" rev-parse --short HEAD)"
 (cd "${work}/tree" && "${here}/maven-publish-plan.sh" --head HEAD --write-manifest "${work}/manifest.json" > "${work}/plan.out" 2> "${work}/plan.err")
 status=$?
 git worktree remove --force "${work}/tree" 2>/dev/null || true

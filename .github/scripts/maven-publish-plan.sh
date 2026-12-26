@@ -87,11 +87,14 @@ done
 python3 - "$HEAD_REF" "$MANIFEST" "$WRITE_MANIFEST" <<'PY'
 import json, os, re, subprocess, sys, time, collections, urllib.error, urllib.request
 from concurrent.futures import ThreadPoolExecutor
+from xml.etree import ElementTree
 
 GROUP_PATH = "ee/schimke/composeai"
 CENTRAL = "https://repo1.maven.org/maven2"
 # Asked when Central refuses. See `central_release`.
 MIRROR = "https://storage.googleapis.com/maven-central/maven2"
+# Lists the version every module is published at. See `published_versions`.
+BOM = "compose-ai-tools-bom"
 
 head, manifest_path, write_manifest_path = sys.argv[1], sys.argv[2], sys.argv[3]
 
@@ -216,16 +219,47 @@ def central_release(aid):
             return None
         time.sleep(wait)
 
+def bom_versions(version):
+    """What the BOM at `version` pins, as `{artifact: version}`, or None when it can't be read."""
+    for base in (CENTRAL, MIRROR):
+        try:
+            with urllib.request.urlopen(f"{base}/{GROUP_PATH}/{BOM}/{version}/{BOM}-{version}.pom", timeout=30) as response:
+                managed = ElementTree.fromstring(response.read()).find("{*}dependencyManagement/{*}dependencies")
+            group = GROUP_PATH.replace("/", ".")
+            return {d.findtext("{*}artifactId"): d.findtext("{*}version") for d in managed
+                    if d.findtext("{*}groupId") == group}
+        except Exception as e:  # noqa: BLE001 - without the BOM every module is looked up
+            problem = e
+    print(f"  {BOM} {version} could not be read ({problem}); looking every module up", file=sys.stderr)
+    return None
+
+def published_versions(aids):
+    """The newest version on Central of each of `aids`; one that isn't there is left out.
+
+    The BOM names all of them, so two requests replace one for each module: its version, then the
+    BOM, which never changes once published. Modules are still looked up one by one when the BOM
+    can't say: those it doesn't name, which are new, and those it pins at its own version. They
+    went up beside it, and if part of that release failed the BOM would name a version that isn't
+    there. Each older pin was looked up in the same way by the release after it.
+    """
+    version = central_release(BOM)
+    pinned = (version and bom_versions(version)) or {}
+    found = {aid: v for aid, v in pinned.items() if aid in aids and v and v != version}
+    if version and BOM in aids:
+        found[BOM] = version
+    ask_for = sorted(set(aids) - set(found) - {BOM})
+    # Eight at a time: Central serves these as static files.
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        found.update((aid, v) for aid, v in zip(ask_for, pool.map(central_release, ask_for)) if v)
+    print(f"  {len(aids) - len(ask_for)} versions from {BOM} {version}, {len(ask_for)} looked up", file=sys.stderr)
+    return found
+
 
 if manifest_path:
     recorded = json.load(open(manifest_path, encoding="utf-8"))["modules"]
     print(f"  baseline: {manifest_path} ({len(recorded)} entries)", file=sys.stderr)
 else:
-    # Eight at a time: 69 sequential round-trips is most of this script's wall clock, and Central
-    # serves these as static files.
-    with ThreadPoolExecutor(max_workers=8) as pool:
-        found = dict(zip(sorted(modules), pool.map(central_release, sorted(modules))))
-    recorded = {aid: v for aid, v in found.items() if v}
+    recorded = published_versions(set(modules))
     print(f"  baseline: Maven Central ({len(recorded)} of {len(modules)} coordinates)",
           file=sys.stderr)
 

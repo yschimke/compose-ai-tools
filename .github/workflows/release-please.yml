@@ -446,9 +446,16 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: steps.pr.outputs.number
         with:
-          ref: ${{ steps.pr.outputs.sha }}
           fetch-depth: 0
           persist-credentials: false
+      # Built as the release will be, merged into main: see `release-pr-publish-plan.sh`.
+      - name: Merge the release PR
+        if: steps.pr.outputs.number
+        env:
+          SHA: ${{ steps.pr.outputs.sha }}
+        run: |
+          git fetch --quiet origin "$SHA"
+          git -c user.name=plan -c user.email=plan@localhost merge --quiet --no-edit "$SHA"
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         if: steps.pr.outputs.number
         with:
