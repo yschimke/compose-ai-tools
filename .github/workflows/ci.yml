@@ -1196,6 +1196,7 @@ jobs:
           .github/scripts/test-maven-publish-plan.sh
           python3 .github/scripts/test_maven_upload_size.py
           python3 .github/scripts/test_maven_central_release.py
+          python3 .github/scripts/test_maven_upload_report.py
           python3 .github/scripts/test_maven_bom_versions.py
           python3 .github/scripts/test_maven_build_compare.py
       # Workflow YAML that PyYAML accepts and GitHub Actions rejects. `safe_load` silently keeps
