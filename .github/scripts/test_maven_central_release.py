@@ -62,6 +62,10 @@ class CentralReleaseTest(unittest.TestCase):
         self.assertIsNone(self.find([404], 404))
         self.assertEqual(self.waited, [])
 
+    def test_central_is_asked_again_when_the_mirror_fails_too(self):
+        self.assertEqual(self.find([404, "1.10.0"], 503), "1.10.0")
+        self.assertEqual(self.waited, [5])
+
     def test_a_refusal_for_a_module_the_mirror_lacks_publishes(self):
         self.assertIsNone(self.find([429], 404))
         self.assertIn("publishing", self.log.getvalue())
@@ -77,8 +81,12 @@ class CentralReleaseTest(unittest.TestCase):
         self.assertEqual(self.find([429, 429, "1.10.0"], "1.9.0", [("v1.10.0", DAY, "a")]), "1.10.0")
         self.assertEqual(self.waited, [5, 15])
 
-    def test_the_release_being_planned_does_not_count(self):
+    def test_a_release_asks_central_again_then_takes_the_mirrors_answer(self):
         self.assertEqual(self.find([429], "1.9.0", [("v1.10.0", 60, "headcommit")]), "1.9.0")
+        self.assertEqual(self.waited, [5, 15, 30])
+
+    def test_a_retried_release_sees_what_it_already_uploaded(self):
+        self.assertEqual(self.find([429, "1.10.0"], "1.9.0", [("v1.10.0", 5 * DAY, "headcommit")]), "1.10.0")
 
     def test_an_older_release_is_on_the_mirror(self):
         # 1.10.0 left this module out: it is still at 1.9.0.
