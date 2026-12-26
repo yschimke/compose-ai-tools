@@ -1192,7 +1192,9 @@ jobs:
       # shared-input rules (catalog consumers, build-logic tests, comment-only edits) and every
       # fail-open path are pinned against a fixture repository (#5576).
       - name: Run Maven publish plan tests
-        run: ./.github/scripts/test-maven-publish-plan.sh
+        run: |
+          .github/scripts/test-maven-publish-plan.sh
+          python3 .github/scripts/test_maven_upload_size.py
       # Workflow YAML that PyYAML accepts and GitHub Actions rejects. `safe_load` silently keeps
       # the last of a duplicated key; Actions refuses the file — and the refusal surfaces as a run
       # with ZERO jobs and no logs, on the calling workflow, which is close to undiagnosable from
