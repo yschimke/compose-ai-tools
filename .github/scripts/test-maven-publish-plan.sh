@@ -300,9 +300,28 @@ check catalog_unparseable "${ALL}"
 change_catalog_unknown_section() { printf '\n[metadata]\nformat.version = "1.1"\n' >> gradle/libs.versions.toml; }
 check catalog_unknown_section "${ALL}"
 
-# The wrapper and other gradle/ files are still shared.
-change_gradle_other() { mkdir -p gradle/wrapper && echo 'distributionUrl=x' > gradle/wrapper/gradle-wrapper.properties; }
+# What runs the build, not what it builds: nothing publishes.
+change_wrapper() { mkdir -p gradle/wrapper && echo 'distributionUrl=x' > gradle/wrapper/gradle-wrapper.properties; }
+check wrapper ""
+change_build_logic_settings() { echo 'include(":y")' >> build-logic/settings.gradle.kts; }
+check build_logic_settings ""
+
+# Any other file under gradle/ is still shared.
+change_gradle_other() { echo 'x' > gradle/other.gradle.kts; }
 check gradle_other "${ALL}"
+
+# A new, unpublished module: nothing publishes.
+change_new_module() {
+  mkdir -p fresh && echo 'plugins {}' > fresh/build.gradle.kts
+  printf '%s\n' '// A new one.' 'include(":fresh")' 'project(":fresh").projectDir = file("fresh")' >> settings.gradle.kts
+}
+check new_module ""
+
+# A listed module moved, or any other line in settings: everything publishes.
+change_module_moved() { echo 'project(":alpha").projectDir = file("alpha")' >> settings.gradle.kts; }
+check module_moved "${ALL}"
+change_settings_other() { echo 'enableFeaturePreview("X")' >> settings.gradle.kts; }
+check settings_other "${ALL}"
 
 # A module change still propagates to dependents alongside a catalog change.
 change_catalog_and_module() {

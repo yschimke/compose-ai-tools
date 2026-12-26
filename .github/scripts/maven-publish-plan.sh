@@ -37,6 +37,11 @@
 # Release wiring lives in `root-tasks.gradle.kts`, outside the shared set: it decides which tasks
 # run, not what they build. Tested by `test-maven-publish-plan.sh`.
 #
+# BUILD-ONLY CHANGES ARE NOT INPUTS. The Gradle wrapper and `build-logic/settings.gradle.kts` choose
+# what runs the build, not what goes in an artifact. A new `include(":x")` in `settings.gradle.kts`, with
+# its `projectDir`, publishes the module it names if that is new to Central, and no other; changing or
+# removing one still publishes everything.
+#
 # TEST WIRING IN SHARED BUILD FILES IS NOT AN INPUT. What a build file has between
 # `// test-only: begin` and `// test-only: end` chooses how tests run, so changing it publishes
 # nothing, and neither does bumping a catalog entry a shared file names only there. Moving to JUnit 6
@@ -219,6 +224,11 @@ SIBLING_GROUP = "ee.schimke.composeai"
 
 SHARED = re.compile(r"^(build-logic/|gradle/|gradlew|settings\.gradle\.kts$|build\.gradle\.kts$)")
 NOT_SHARED = re.compile(r"^build-logic/src/(test|testFixtures|functionalTest|integrationTest)/")
+# What runs the build rather than what is built. See "BUILD-ONLY CHANGES" in the header.
+BUILD_ONLY = re.compile(r"^(gradle/wrapper/|gradlew(\.bat)?$|build-logic/settings\.gradle\.kts$)")
+# One entry in the list of modules.
+MODULE_ENTRY = re.compile(
+    r'^(?:include\("(:[^"]+)"\)|project\("(:[^"]+)"\)\.projectDir\s*=\s*file\("([^"]+)"\))$', re.M)
 SHARED_KOTLIN = re.compile(r"^(build-logic/.*\.kts?|settings\.gradle\.kts|build\.gradle\.kts)$")
 CATALOG = "gradle/libs.versions.toml"
 
@@ -242,6 +252,24 @@ def comment_only(tag, path):
     if old is None or new is None or '"""' in old or '"""' in new:
         return False
     return code_lines(old) == code_lines(new)
+
+def only_adds_modules(tag, path):
+    """Did `path` change between `tag` and head only by listing more modules (and in comments)?
+
+    Every entry the file had must still be there unchanged: a moved directory is a real change. So is
+    any other line.
+    """
+    old, new = show(tag, path), show(head, path)
+    if old is None or new is None or '"""' in old or '"""' in new:
+        return False
+    old, new = "\n".join(code_lines(old)), "\n".join(code_lines(new))
+    had, has = set(MODULE_ENTRY.findall(old)), set(MODULE_ENTRY.findall(new))
+    # A new line about a project already listed, such as a `projectDir` for one that used its default
+    # directory, is not a new module.
+    listed = lambda rows: {included or placed for included, placed, _ in rows}
+    if not had <= has or listed(has - had) & listed(had):
+        return False
+    return code_lines(MODULE_ENTRY.sub("", old)) == code_lines(MODULE_ENTRY.sub("", new))
 
 # Test wiring in shared build logic: which framework runs the tests and what is on their classpath.
 # It is compared with the lines between these two markers left out, wherever a build file has them.
@@ -531,6 +559,9 @@ def shared_verdict(tag, files):
         if NOT_SHARED.match(f):
             print(f"  {tag}: {f} is test-only; not a shared input", file=sys.stderr)
             continue
+        if BUILD_ONLY.match(f):
+            print(f"  {tag}: {f} is build-only; not a shared input", file=sys.stderr)
+            continue
         if f in VERIFICATION_ONLY:
             print(f"  {tag}: {f} is verification-only; not a shared input", file=sys.stderr)
             continue
@@ -553,6 +584,9 @@ def shared_verdict(tag, files):
             continue
         if SHARED_KOTLIN.match(f) and test_wiring_only(tag, f):
             print(f"  {tag}: {f} changed only in test wiring; not a shared input", file=sys.stderr)
+            continue
+        if f == "settings.gradle.kts" and only_adds_modules(tag, f):
+            print(f"  {tag}: {f} only lists more modules; not a shared input", file=sys.stderr)
             continue
         print(f"  {tag}: shared build input {f} changed", file=sys.stderr)
         return True, None

@@ -10,6 +10,9 @@
 # One comment, found by its marker and edited in place, rather than a line in the PR body:
 # release-please rewrites the body on every update and would erase it.
 #
+# It also says about how much that uploads (`maven-upload-size.py`), since Maven Central limits the
+# files and bytes a month.
+#
 # Informational only. A plan that cannot run (Central unreachable, a script error) is reported in
 # the comment and never fails the job: the release itself recomputes the plan and is unaffected.
 #
@@ -22,6 +25,7 @@
 set -uo pipefail
 
 MARKER='<!-- maven-publish-plan -->'
+BOM=compose-ai-tools-bom
 REPO="${GITHUB_REPOSITORY:-}"
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 work="$(mktemp -d)"
@@ -77,16 +81,38 @@ fi
 reasons="$(grep -E 'shared build input|publishing every module|catalog entries changed|uses a changed catalog entry|never published|could not|not a shared input|changed only in comments' \
   "${work}/plan.err" | sed -E 's/^[[:space:]]+//' | sort -u | head -20)"
 
+# How much that uploads. Left out, with a note, when it can't be told.
+size=""
+echo '{}' > "${work}/size.json"
+if [[ "${status}" -eq 0 && "${count}" -gt 0 ]]; then
+  group="$(sed -n 's/^GROUP_PATH = "\(.*\)"$/\1/p' "${here}/maven-publish-plan.sh")"
+  if python3 "${here}/maven-upload-size.py" "${group}" "${modules[@]}" "${BOM}" > "${work}/size.new" 2> "${work}/size.err"; then
+    mv "${work}/size.new" "${work}/size.json"
+    size="$(jq -r 'def mb: . / 1e5 | round / 10 | if . < 0.1 then "under 0.1 MB" else "\(.) MB" end;
+      "Upload: about **\(.files) files, \(.bytes | mb)**, going by the last version of each on Maven Central."
+      + if .unknown == [] then "" else " Not counted, because they are new: \(.unknown | map("`\(.)`") | join(", "))." end' \
+      "${work}/size.json")"
+  else
+    cat "${work}/size.err" >&2
+    size="The size of the upload could not be worked out."
+  fi
+fi
+
 {
   echo "${MARKER}"
   echo "### Maven Central"
   echo
   echo "${summary}"
   echo
+  if [[ -n "${size}" ]]; then
+    echo "${size}"
+    echo
+  fi
   if [[ "${count}" -gt 0 ]]; then
     echo "<details><summary>Modules (${count})</summary>"
     echo
-    printf -- '- `%s`\n' "${modules[@]}"
+    jq -r --args '.modules as $size | $ARGS.positional[] | "- `\(.)`" + ($size[.] // null | if . then ": \(.files) files, \(.bytes / 1000 | ceil) kB" else "" end)' \
+      "${modules[@]}" < "${work}/size.json"
     echo
     echo "</details>"
     echo
