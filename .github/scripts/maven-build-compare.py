@@ -26,21 +26,20 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
 GROUP = "ee.schimke.composeai"
-CENTRAL = "https://repo1.maven.org/maven2"
-# Google's mirror of Central: no rate limit, but about a day behind. Central answers for the rest.
+# Google's mirror of Central, and only that: Central itself answers CI runners with 429 under load.
+# It is about a day behind, so a module published since then can't be compared yet.
 MIRROR = "https://storage.googleapis.com/maven-central/maven2"
 SHIPPED = (".jar", ".aar", ".klib", ".pom", ".module")
 
 
 def fetch(path):
-    """The bytes Central serves at `path`, or None when it has no such file."""
-    for base in (MIRROR, CENTRAL):
-        try:
-            with urllib.request.urlopen(f"{base}/{path}", timeout=60) as r:
-                return r.read()
-        except urllib.error.HTTPError as e:
-            if e.code != 404:
-                raise
+    """The bytes the mirror serves at `path`, or None when it has no such file."""
+    try:
+        with urllib.request.urlopen(f"{MIRROR}/{path}", timeout=60) as r:
+            return r.read()
+    except urllib.error.HTTPError as e:
+        if e.code != 404:
+            raise
     return None
 
 
@@ -61,11 +60,16 @@ def comparable(name, data):
 
 
 def differences(artifact, version, built, fetch=fetch):
-    """The files of `artifact` that differ from the ones Central serves at `version`."""
+    """The files of `artifact` that differ from the ones Central serves at `version`.
+
+    None when the mirror doesn't have that version yet.
+    """
     directory = pathlib.Path(built, *GROUP.split("."), artifact, version)
     files = sorted(p for p in directory.glob("*") if p.name.endswith(SHIPPED))
     if not files:
         raise ValueError(f"nothing was built for {artifact} {version}")
+    if fetch(f"{GROUP.replace('.', '/')}/{artifact}/{version}/{artifact}-{version}.pom.sha1") is None:
+        return None
     out = []
     for p in files:
         path = f"{GROUP.replace('.', '/')}/{artifact}/{version}/{p.name}"
@@ -81,10 +85,10 @@ def differences(artifact, version, built, fetch=fetch):
     return out
 
 
-def report(changed, unpublished, planned, total, sha):
-    """The Markdown report. `changed` maps an artifact id to its differing files."""
+def report(changed, unpublished, planned, total, sha, waiting=()):
+    """The Markdown report. `changed` maps an artifact id to its differing files; `waiting` can't be compared yet."""
     needed = set(changed) | set(unpublished)
-    missed, extra = sorted(needed - planned), sorted(planned - needed)
+    missed, extra = sorted(needed - planned), sorted(planned - needed - set(waiting))
     lines = ["### Built files compared with Maven Central (trial)", ""]
     if missed:
         lines += ["> [!WARNING]",
@@ -96,6 +100,8 @@ def report(changed, unpublished, planned, total, sha):
     lines += [f"- `{a}`: " + ("no version found on Maven Central" if a in unpublished else ", ".join(f"`{f}`" for f in changed[a])) for a in sorted(needed)]
     if extra:
         lines += ["", "Published without a difference, because of the plan's rules: " + ", ".join(f"`{a}`" for a in extra) + "."]
+    if waiting:
+        lines += ["", "Not compared, because they were published in the last day or so: " + ", ".join(f"`{a}`" for a in sorted(waiting)) + "."]
     lines += ["", f"_Built from `{sha}` by `.github/scripts/maven-build-compare.py`. This only reports; "
                   "`maven-publish-plan.sh` decides what a release uploads. Versions of this family's own libraries are ignored._"]
     return "\n".join(lines)
@@ -110,9 +116,11 @@ def main():
     planned = set(pathlib.Path(args.plan).read_text().split())
     with ThreadPoolExecutor(8) as pool:
         found = pool.map(lambda e: (e[0], differences(e[0], e[1], args.built)), sorted(recorded.items()))
-        changed = {a: d for a, d in found if d}
+        found = dict(found)
+    changed = {a: d for a, d in found.items() if d}
+    waiting = {a for a, d in found.items() if d is None}
     unpublished = planned - set(recorded)
-    print(report(changed, unpublished, planned, len(set(recorded) | planned), args.sha))
+    print(report(changed, unpublished, planned, len(set(recorded) | planned), args.sha, waiting))
 
 
 if __name__ == "__main__":

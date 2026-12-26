@@ -1,99 +1,90 @@
 #!/usr/bin/env python3
 """Estimates how many files, and how many bytes, a release uploads to Maven Central.
 
-    maven-upload-size.py GROUP_PATH ARTIFACT_ID...
+    maven-upload-size.py ARTIFACT_ID...
+    maven-upload-size.py --update GROUP_PATH MAVEN_REPO ARTIFACT_ID...
 
-Prints JSON: `files`, `bytes`, `modules` (artifact id -> its own `files` and `bytes`) and `unknown`
-(the artifact ids Central has no version of). Exits non-zero, printing nothing, when it can't tell.
+The first prints JSON: `files`, `bytes`, `modules` (artifact id -> its own `files` and `bytes`) and
+`unknown` (the artifact ids with no recorded size). It reads `.github/maven-upload-sizes.json` and
+nothing else: no request to Maven Central, or to anything.
 
-The estimate is what the newest version of each module on Central holds, signatures and checksums
-included: a module changes size slowly, and this needs no build. A multiplatform module is several
-coordinates (`x`, `x-jvm`, `x-iosarm64`, ...), which `x`'s own Gradle metadata names.
+That file records, for each module, how many files the build makes and their bytes. The rest needs no
+record: every file is uploaded with a signature and two checksums, whose sizes never change. File
+counts almost never change either, and a module's bytes drift slowly (about 7% over five releases,
+17% over twenty), so an old record still gives a fair "about".
 
-Sizes come from Google's public mirror of Central, which lists a directory with exact sizes in one
-request. It runs about a day behind, so a version released today is sized from the one before it.
+The second brings the records up to date from a local Maven repository, also without the network:
+
+    ./gradlew publishToMavenLocal -Dmaven.repo.local=/tmp/m2
+    python3 .github/scripts/maven-upload-size.py --update ee/schimke/composeai /tmp/m2 some-module
+
+A multiplatform module is several coordinates (`x`, `x-jvm`, `x-iosarm64`, ...), which `x`'s own
+Gradle metadata names; they are recorded together, under `x`.
 """
 import json
-import re
+import pathlib
 import sys
-import urllib.parse
-import urllib.request
-from concurrent.futures import ThreadPoolExecutor
 
-LISTING = "https://storage.googleapis.com/storage/v1/b/maven-central/o"
-FILE = "https://storage.googleapis.com/maven-central"
-
-
-def listing(prefix, directories):
-    """The directories under `prefix`, or every (path, size) below it."""
-    out, page = [], None
-    while True:
-        query = {"prefix": prefix, "fields": "nextPageToken,prefixes,items(name,size)", "maxResults": "1000"}
-        if directories:
-            query["delimiter"] = "/"
-        if page:
-            query["pageToken"] = page
-        with urllib.request.urlopen(f"{LISTING}?{urllib.parse.urlencode(query)}", timeout=30) as r:
-            data = json.load(r)
-        if directories:
-            out += [p[len(prefix):].rstrip("/") for p in data.get("prefixes", [])]
-        else:
-            out += [(i["name"], int(i["size"])) for i in data.get("items", [])]
-        page = data.get("nextPageToken")
-        if not page:
-            return out
+SIZES = pathlib.Path(__file__).resolve().parent.parent / "maven-upload-sizes.json"
+# Uploaded beside each built file: its .asc signature, and an .md5 and .sha1 of it.
+ATTACHED_FILES = 3
+ATTACHED_BYTES = 195 + 32 + 40
+BUILT = (".jar", ".aar", ".klib", ".pom", ".module", ".json", ".zip", ".toml")
 
 
-def download(path):
-    with urllib.request.urlopen(f"{FILE}/{urllib.parse.quote(path)}", timeout=30) as r:
-        return r.read()
-
-
-def newest(versions):
-    """The highest release among `versions`, leaving out pre-releases, or None."""
-    releases = [v for v in versions if re.fullmatch(r"\d+(\.\d+)*", v)]
-    return max(releases, key=lambda v: [int(n) for n in v.split(".")], default=None)
-
-
-def module_size(group, artifact, listing, download):
-    """`{files, bytes}` of the newest version of `artifact` and its targets, or None if it has none."""
-    version = newest(listing(f"{group}/{artifact}/", True))
-    if version is None:
-        return None
-
-    def files(a):
-        # The mirror's own directory page is not an uploaded file.
-        return [(n, s) for n, s in listing(f"{group}/{a}/{version}/", False) if not n.endswith("/index.html")]
-
-    uploaded = files(artifact)
-    metadata = f"{group}/{artifact}/{version}/{artifact}-{version}.module"
-    if any(name == metadata for name, _ in uploaded):
-        variants = json.loads(download(metadata)).get("variants", [])
-        for target in sorted({v["available-at"]["module"] for v in variants if "available-at" in v}):
-            uploaded += files(target)
-    return {"files": len(uploaded), "bytes": sum(size for _, size in uploaded)}
-
-
-def estimate(group_path, artifacts, listing=listing, download=download):
-    group = f"maven2/{group_path}"
-    if not listing(f"{group}/", True):
-        raise ValueError(f"nothing listed under {group}")
+def estimate(artifacts, sizes):
     artifacts = sorted(set(artifacts))
-    with ThreadPoolExecutor(8) as pool:
-        sizes = dict(zip(artifacts, pool.map(lambda a: module_size(group, a, listing, download), artifacts)))
-    modules = {a: s for a, s in sizes.items() if s}
+    modules = {
+        a: {"files": files * (1 + ATTACHED_FILES), "bytes": size + files * ATTACHED_BYTES}
+        for a, (files, size) in ((a, sizes[a]) for a in artifacts if a in sizes)
+    }
     return {
-        "files": sum(s["files"] for s in modules.values()),
-        "bytes": sum(s["bytes"] for s in modules.values()),
+        "files": sum(m["files"] for m in modules.values()),
+        "bytes": sum(m["bytes"] for m in modules.values()),
         "modules": modules,
-        "unknown": [a for a in artifacts if not sizes[a]],
+        "unknown": [a for a in artifacts if a not in sizes],
     }
 
 
-if __name__ == "__main__":
-    if len(sys.argv) < 3:
+def measure(group, artifact):
+    """`[files, bytes]` of the version of `artifact` built last under `group`, with its targets."""
+    versions = [d for d in (group / artifact).glob("*") if d.is_dir()]
+    if not versions:
+        raise ValueError(f"no build of {artifact} under {group}")
+    version = max(versions, key=lambda d: d.stat().st_mtime).name
+
+    def built(a):
+        files = [f for f in (group / a / version).glob("*") if f.name.endswith(BUILT)]
+        if not files:
+            raise ValueError(f"no build of {a} {version} under {group}, which {artifact} needs")
+        return files
+
+    files = built(artifact)
+    for metadata in [f for f in files if f.name.endswith(".module")]:
+        variants = json.loads(metadata.read_text()).get("variants", [])
+        for target in sorted({v["available-at"]["module"] for v in variants if "available-at" in v}):
+            files += built(target)
+    return [len(files), sum(f.stat().st_size for f in files)]
+
+
+def write(path, sizes):
+    rows = ",\n".join(f"  {json.dumps(a)}: {json.dumps(sizes[a])}" for a in sorted(sizes))
+    path.write_text("{\n" + rows + "\n}\n")
+
+
+def main(args):
+    if not args or (args[0] == "--update" and len(args) < 4):
         sys.exit(__doc__)
+    sizes = json.loads(SIZES.read_text())
+    if args[0] != "--update":
+        print(json.dumps(estimate(args, sizes)))
+        return
+    group = pathlib.Path(args[2]) / args[1]
+    write(SIZES, sizes | {a: measure(group, a) for a in args[3:]})
+
+
+if __name__ == "__main__":
     try:
-        print(json.dumps(estimate(sys.argv[1], sys.argv[2:])))
+        main(sys.argv[1:])
     except (OSError, ValueError, KeyError) as e:
         sys.exit(f"could not size the upload: {e}")

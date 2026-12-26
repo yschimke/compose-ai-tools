@@ -34,7 +34,8 @@ def module(sibling="1.0.0", okio="3.0.0", gradle="9.0", sha="a"):
 class MavenBuildCompareTest(unittest.TestCase):
     def differences(self, built, central):
         """Each maps a file suffix to its bytes."""
-        served = {}
+        # Every published module has a POM, which is how its version is known to be there.
+        served = {"ee/schimke/composeai/lib/1.0.0/lib-1.0.0.pom.sha1": b"0"} if central else {}
         for suffix, data in central.items():
             path = f"ee/schimke/composeai/lib/1.0.0/lib-1.0.0{suffix}"
             served[path], served[f"{path}.sha1"] = data, hashlib.sha1(data).hexdigest().encode()
@@ -68,6 +69,9 @@ class MavenBuildCompareTest(unittest.TestCase):
     def test_metadata_naming_other_files_is_a_difference(self):
         self.assertEqual(self.differences({".module": module(sha="b")}, {".module": module()}), ["module"])
 
+    def test_a_version_the_mirror_does_not_have_yet(self):
+        self.assertIsNone(self.differences({".jar": b"x"}, {}))
+
     def test_nothing_built_is_an_error(self):
         with self.assertRaises(ValueError):
             self.differences({}, {".jar": b"x"})
@@ -82,6 +86,11 @@ class MavenBuildCompareTest(unittest.TestCase):
         text = compare.report({"a": ["jar"]}, {"new"}, {"a", "new"}, 5, "abc")
         self.assertIn("leaves out nothing that changed", text)
         self.assertIn("- `new`: no version found on Maven Central", text)
+
+    def test_report_of_a_module_that_cannot_be_compared_yet(self):
+        text = compare.report({}, set(), {"fresh"}, 5, "abc", {"fresh"})
+        self.assertIn("published in the last day or so: `fresh`.", text)
+        self.assertNotIn("plan's rules", text)
 
 
 if __name__ == "__main__":

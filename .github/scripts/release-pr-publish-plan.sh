@@ -11,7 +11,7 @@
 # release-please rewrites the body on every update and would erase it.
 #
 # It also says about how much that uploads (`maven-upload-size.py`), since Maven Central limits the
-# files and bytes a month.
+# files and bytes a month. The sizes come from `.github/maven-upload-sizes.json`, not the network.
 #
 # Informational only. A plan that cannot run (Central unreachable, a script error) is reported in
 # the comment and never fails the job: the release itself recomputes the plan and is unaffected.
@@ -20,6 +20,8 @@
 #   GH_TOKEN, GITHUB_REPOSITORY  as in any workflow step
 #   RP_PR                        release-please-action's `pr` output (JSON), if it touched the PR;
 #                                otherwise the open release PR is looked up by its branch
+#   PLAN_DIR                     if set, where to leave the plan (plan.out) and the versions it read
+#                                from Central (manifest.json), so the next job needn't ask again
 #   DRY_RUN=1                    print the comment instead of posting it; PR_HEAD=<ref> then names
 #                                the commit to plan instead of looking one up
 set -uo pipefail
@@ -57,7 +59,7 @@ fi
 git fetch --quiet --tags origin 2>/dev/null || true
 git worktree add --quiet --detach "${work}/tree" "${head}" || { echo "::warning::could not check out ${head}"; exit 0; }
 sha="$(git -C "${work}/tree" rev-parse --short HEAD)"
-(cd "${work}/tree" && "${here}/maven-publish-plan.sh" --head HEAD > "${work}/plan.out" 2> "${work}/plan.err")
+(cd "${work}/tree" && "${here}/maven-publish-plan.sh" --head HEAD --write-manifest "${work}/manifest.json" > "${work}/plan.out" 2> "${work}/plan.err")
 status=$?
 git worktree remove --force "${work}/tree" 2>/dev/null || true
 
@@ -77,6 +79,11 @@ else
   summary="**${count} modules** publish, plus the BOM."
 fi
 
+if [[ "${status}" -eq 0 && -n "${PLAN_DIR:-}" ]]; then
+  mkdir -p "${PLAN_DIR}"
+  cp "${work}/manifest.json" "${work}/plan.out" "${PLAN_DIR}/"
+fi
+
 # Why, in the plan's own words: the lines that decide the set, not its whole log.
 reasons="$(grep -E 'shared build input|publishing every module|catalog entries changed|uses a changed catalog entry|never published|could not|not a shared input|changed only in comments' \
   "${work}/plan.err" | sed -E 's/^[[:space:]]+//' | sort -u | head -20)"
@@ -85,12 +92,11 @@ reasons="$(grep -E 'shared build input|publishing every module|catalog entries c
 size=""
 echo '{}' > "${work}/size.json"
 if [[ "${status}" -eq 0 && "${count}" -gt 0 ]]; then
-  group="$(sed -n 's/^GROUP_PATH = "\(.*\)"$/\1/p' "${here}/maven-publish-plan.sh")"
-  if python3 "${here}/maven-upload-size.py" "${group}" "${modules[@]}" "${BOM}" > "${work}/size.new" 2> "${work}/size.err"; then
+  if python3 "${here}/maven-upload-size.py" "${modules[@]}" "${BOM}" > "${work}/size.new" 2> "${work}/size.err"; then
     mv "${work}/size.new" "${work}/size.json"
     size="$(jq -r 'def mb: . / 1e5 | round / 10 | if . < 0.1 then "under 0.1 MB" else "\(.) MB" end;
-      "Upload: about **\(.files) files, \(.bytes | mb)**, going by the last version of each on Maven Central."
-      + if .unknown == [] then "" else " Not counted, because they are new: \(.unknown | map("`\(.)`") | join(", "))." end' \
+      "Upload: about **\(.files) files, \(.bytes | mb)**, going by the sizes in `.github/maven-upload-sizes.json`."
+      + if .unknown == [] then "" else " Not counted, because they have no size there: \(.unknown | map("`\(.)`") | join(", "))." end' \
       "${work}/size.json")"
   else
     cat "${work}/size.err" >&2
