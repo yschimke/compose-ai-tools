@@ -1,13 +1,11 @@
 package ee.schimke.composeai.cli.serve
 
-import kotlin.test.Test
+import de.infix.testBalloon.framework.core.testSuite
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 
-class RenderChildEnvironmentTest {
-
-  @Test
-  fun `a render child never inherits the server's secrets`() {
+val RenderChildEnvironmentTest by testSuite {
+  test("a render child never inherits the server's secrets") {
     val builder = ProcessBuilder("true")
     val env = builder.environment()
     env["SERVE_ADMIN_TOKEN"] = "admin"
@@ -28,8 +26,7 @@ class RenderChildEnvironmentTest {
     }
   }
 
-  @Test
-  fun `a render child keeps what a JVM needs to start`() {
+  test("a render child keeps what a JVM needs to start") {
     val builder = ProcessBuilder("true").renderChild()
     System.getenv("PATH")?.let { assertEquals(it, builder.environment()["PATH"]) }
     System.getenv("JAVA_HOME")?.let { assertEquals(it, builder.environment()["JAVA_HOME"]) }

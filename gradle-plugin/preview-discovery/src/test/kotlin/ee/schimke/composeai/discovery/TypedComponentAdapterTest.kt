@@ -1,66 +1,17 @@
 package ee.schimke.composeai.discovery
 
 import com.google.common.truth.Truth.assertThat
+import de.infix.testBalloon.framework.core.testSuite
 import io.github.classgraph.ClassGraph
 import java.nio.file.Files
+import kotlin.test.assertFailsWith
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
-import org.junit.Assert.assertThrows
-import org.junit.Test
 
-class TypedComponentAdapterTest {
-  private data class Props(val label: String, val enabled: Boolean, val onClick: () -> Unit)
-
-  private class ButtonAdapter(component: ComponentRecord) :
-    TypedComponentAdapter<Props>("acme/button", component) {
-    val label = property(Props::label, AdapterValueCodecs.String, "Button")
-    val enabled = property(Props::enabled, AdapterValueCodecs.Boolean, true)
-    val click = event(Props::onClick)
-  }
-
-  private fun parameter(name: String, type: String, fqn: String? = null) =
-    TargetParameter.Builder(name, type)
-      .also {
-        it.typeFqn = fqn
-        if (fqn?.startsWith("kotlin.Function") == true) it.lambdaReturnTypeFqn = "kotlin.Unit"
-      }
-      .build()
-
-  private fun component(name: String = "BrandButton") =
-    ComponentRecord.Builder(
-        canonicalId = ":app/acme.${name}Kt.$name",
-        symbol =
-          ComponentSymbol.Builder("acme.${name}Kt", "acme.$name", name, ComponentOrigin.PROJECT)
-            .build(),
-      )
-      .also {
-        it.signatureKnown = true
-        it.parameters =
-          listOf(
-            parameter("label", "String", "kotlin.String"),
-            parameter("enabled", "Boolean", "kotlin.Boolean"),
-            parameter("onClick", "() -> Unit", "kotlin.Function0"),
-          )
-      }
-      .build()
-
-  private fun generate(
-    adapter: TypedComponentAdapter<*> = ButtonAdapter(component()),
-    discovered: List<ComponentRecord> = listOf(component(), component("PrivateComponent")),
-    policy: UiBuilderPolicyFile =
-      UiBuilderPolicyFile.Builder(UI_BUILDER_POLICY_SCHEMA, "mobile").build(),
-  ) =
-    TypedAdapterCatalog.generate(
-      ComponentRecordFile.Builder(":app", "desktop", discovered).build(),
-      UiBuilderCatalogs.CoverSheet("acme", "Acme app"),
-      policy,
-      listOf(adapter),
-    )
-
-  @Test
-  fun `additional validation reads the actual compiled component metadata`() {
+val TypedComponentAdapterTest by testSuite {
+  test("additional validation reads the actual compiled component metadata") {
     ClassGraph()
       .enableClasspath()
       .enableClassInfo()
@@ -82,8 +33,7 @@ class TypedComponentAdapterTest {
       }
   }
 
-  @Test
-  fun `one definition generates standard paired artifacts and only opted in components`() {
+  test("one definition generates standard paired artifacts and only opted in components") {
     val generated = generate()
     assertThat(generated.record.components.map { it.symbol.name }).containsExactly("BrandButton")
     assertThat(generated.catalog.diagnostics).isEmpty()
@@ -123,8 +73,7 @@ class TypedComponentAdapterTest {
       .isEqualTo(generated.catalog)
   }
 
-  @Test
-  fun `screen root builtins survive while authored component overrides are refused`() {
+  test("screen root builtins survive while authored component overrides are refused") {
     val root = UiBuilderBuiltin.Builder(role = "screen-root").build()
     val policy =
       UiBuilderPolicyFile.Builder(UI_BUILDER_POLICY_SCHEMA, "wear")
@@ -134,7 +83,7 @@ class TypedComponentAdapterTest {
     assertThat(generated.catalog.statusSemantics.builtins)
       .containsEntry("wear-m3/screen-scaffold", root)
     assertThat(generated.record.components).hasSize(1)
-    assertThrows(IllegalArgumentException::class.java) {
+    assertFailsWith<IllegalArgumentException> {
       generate(
         policy =
           policy
@@ -145,17 +94,14 @@ class TypedComponentAdapterTest {
             .build(),
       )
     }
-    assertThrows(IllegalArgumentException::class.java) {
+    assertFailsWith<IllegalArgumentException> {
       generate(
         policy = policy.newBuilder().also { it.builtins = mapOf("acme/button" to root) }.build(),
       )
     }
   }
 
-  private data class CountProps(val count: Int, val onCountChange: (Int) -> Unit)
-
-  @Test
-  fun `integer properties advertise literals only until state supports integer constraints`() {
+  test("integer properties advertise literals only until state supports integer constraints") {
     val record =
       component()
         .newBuilder()
@@ -185,12 +131,12 @@ class TypedComponentAdapterTest {
       )
       .isEqualTo(JsonPrimitive("integer"))
     assertThat(generated.record.components.single().builder!!.stateCallbacks).isEmpty()
-    assertThrows(IllegalArgumentException::class.java) {
+    assertFailsWith<IllegalArgumentException> {
       object : TypedComponentAdapter<CountProps>("acme/count", record) {
         val count = property(CountProps::count, AdapterValueCodecs.Int, 3, bindable = true)
       }
     }
-    assertThrows(IllegalArgumentException::class.java) {
+    assertFailsWith<IllegalArgumentException> {
       object : TypedComponentAdapter<CountProps>("acme/count", record) {
         val count = property(CountProps::count, AdapterValueCodecs.Int, 3)
         val change = stateChange(CountProps::onCountChange, count)
@@ -198,29 +144,21 @@ class TypedComponentAdapterTest {
     }
   }
 
-  private data class EventProps(
-    val onDismiss: () -> Unit,
-    val dismiss: () -> Unit,
-    val on: () -> Unit,
-  )
-
-  @Test
-  fun `blank and colliding wire event names are rejected`() {
-    assertThrows(IllegalArgumentException::class.java) {
+  test("blank and colliding wire event names are rejected") {
+    assertFailsWith<IllegalArgumentException> {
       object : TypedComponentAdapter<EventProps>("acme/events", component()) {
         val first = event(EventProps::onDismiss)
         val second = event(EventProps::dismiss)
       }
     }
-    assertThrows(IllegalArgumentException::class.java) {
+    assertFailsWith<IllegalArgumentException> {
       object : TypedComponentAdapter<EventProps>("acme/events", component()) {
         val blank = event(EventProps::on)
       }
     }
   }
 
-  @Test
-  fun `callback validation requires structural metadata and preserves qualified tokens`() {
+  test("callback validation requires structural metadata and preserves qualified tokens") {
     val original = component()
     val adapter = ButtonAdapter(original)
     for (bad in
@@ -286,8 +224,7 @@ class TypedComponentAdapterTest {
     assertThat(adapter.validateAgainst(optional)).isEmpty()
   }
 
-  @Test
-  fun `validation catches a changed source signature before publication`() {
+  test("validation catches a changed source signature before publication") {
     val original = component()
     val changed =
       original
@@ -309,11 +246,10 @@ class TypedComponentAdapterTest {
     val adapter = ButtonAdapter(original)
     assertThat(adapter.validateAgainst(changed))
       .containsExactly("acme/button.label: expected kotlin.String, discovered kotlin.Int")
-    assertThrows(IllegalArgumentException::class.java) { generate(adapter, listOf(changed)) }
+    assertFailsWith<IllegalArgumentException> { generate(adapter, listOf(changed)) }
   }
 
-  @Test
-  fun `missing required parameters and unknown signatures fail validation`() {
+  test("missing required parameters and unknown signatures fail validation") {
     val component = component()
     val adapter =
       object : TypedComponentAdapter<Props>("acme/button", component) {
@@ -324,7 +260,7 @@ class TypedComponentAdapterTest {
         "acme/button: required parameter enabled is not adapted",
         "acme/button: required parameter onClick is not adapted",
       )
-    assertThrows(IllegalArgumentException::class.java) { adapter.freeze() }
+    assertFailsWith<IllegalArgumentException> { adapter.freeze() }
     assertThat(
         ButtonAdapter(component)
           .validateAgainst(component.newBuilder().also { it.signatureKnown = false }.build()),
@@ -332,10 +268,9 @@ class TypedComponentAdapterTest {
       .contains("acme/button: component signature is unknown")
   }
 
-  @Test
-  fun `duplicate declarations and late changes cannot split runtime from metadata`() {
+  test("duplicate declarations and late changes cannot split runtime from metadata") {
     val component = component()
-    assertThrows(IllegalArgumentException::class.java) {
+    assertFailsWith<IllegalArgumentException> {
       object : TypedComponentAdapter<Props>("acme/button", component) {
         val first = property(Props::label, AdapterValueCodecs.String, "A")
         val second = property(Props::label, AdapterValueCodecs.String, "B")
@@ -350,28 +285,26 @@ class TypedComponentAdapterTest {
         fun mutate() = slot("content")
       }
     adapter.freeze()
-    assertThrows(IllegalStateException::class.java) { adapter.mutate() }
+    assertFailsWith<IllegalStateException> { adapter.mutate() }
   }
 
-  @Test
-  fun `strict codecs reject malformed literals rather than using the default`() {
+  test("strict codecs reject malformed literals rather than using the default") {
     assertThat(AdapterValueCodecs.Int.decode(JsonPrimitive(12))).isEqualTo(12)
-    assertThrows(IllegalArgumentException::class.java) {
+    assertFailsWith<IllegalArgumentException> {
       AdapterValueCodecs.Int.decode(JsonPrimitive("12"))
     }
-    assertThrows(IllegalArgumentException::class.java) {
+    assertFailsWith<IllegalArgumentException> {
       AdapterValueCodecs.Int.decode(JsonPrimitive(1.5))
     }
-    assertThrows(IllegalArgumentException::class.java) {
+    assertFailsWith<IllegalArgumentException> {
       AdapterValueCodecs.Boolean.decode(JsonPrimitive("true"))
     }
-    assertThrows(IllegalArgumentException::class.java) {
+    assertFailsWith<IllegalArgumentException> {
       AdapterValueCodecs.String.decode(JsonPrimitive(true))
     }
   }
 
-  @Test
-  fun `a separate export entry point writes a pair readable without the application`() {
+  test("a separate export entry point writes a pair readable without the application") {
     val root = Files.createTempDirectory("typed-adapter-publish")
     try {
       val generated = generate()
@@ -390,37 +323,13 @@ class TypedComponentAdapterTest {
         )
       assertThat(catalog.statusSemantics.components.getValue("acme/button").record)
         .isEqualTo(record.components.single().canonicalId)
-      assertThrows(IllegalArgumentException::class.java) { generated.writeTo(destination) }
+      assertFailsWith<IllegalArgumentException> { generated.writeTo(destination) }
     } finally {
       root.toFile().deleteRecursively()
     }
   }
 
-  private data class InboxProps(
-    val contacts: List<TypedFixtureContact>,
-    val profile: TypedFixtureProfile,
-  )
-
-  private class InboxAdapter(component: ComponentRecord) :
-    TypedComponentAdapter<InboxProps>("acme/inbox", component) {
-    val contacts =
-      property(
-        InboxProps::contacts,
-        AdapterValueCodecs.list(fixtureContactCodec),
-        listOf(TypedFixtureContact("Ada", 2)),
-      )
-    val profile = property(InboxProps::profile, fixtureProfileCodec, fixtureProfile)
-  }
-
-  private fun inbox(
-    contacts: TargetParameter = parameter("contacts", "List<Contact>", LIST),
-    profile: TargetParameter = parameter("profile", "Profile", PROFILE),
-  ) = component("Inbox").newBuilder().also { it.parameters = listOf(contacts, profile) }.build()
-
-  private fun json(text: String) = Json.parseToJsonElement(text).jsonObject
-
-  @Test
-  fun `a list of scalars wraps each element in its own literal wrapper`() {
+  test("a list of scalars wraps each element in its own literal wrapper") {
     val codec = AdapterValueCodecs.list(AdapterValueCodecs.String)
     val wrapped = codec.wrap(listOf("a", "b"))
     assertThat(wrapped)
@@ -444,28 +353,26 @@ class TypedComponentAdapterTest {
         """{"type":"list","values":["a"]}""",
         """{"type":"list","values":[],"extra":true}""",
       )) {
-      assertThrows(bad, IllegalArgumentException::class.java) { codec.unwrap(json(bad)) }
+      assertFailsWith<IllegalArgumentException>(bad) { codec.unwrap(json(bad)) }
     }
   }
 
-  @Test
-  fun `scalar wrappers keep today's literal spelling`() {
+  test("scalar wrappers keep today's literal spelling") {
     assertThat(AdapterValueCodecs.Int.wrap(3)).isEqualTo(json("""{"type":"int","value":3}"""))
     assertThat(AdapterValueCodecs.Boolean.wrap(true))
       .isEqualTo(json("""{"type":"bool","value":true}"""))
     assertThat(AdapterValueCodecs.unit("dp").wrap(4f).getValue("type"))
       .isEqualTo(JsonPrimitive("number"))
     assertThat(AdapterValueCodecs.Int.unwrap(json("""{"type":"int","value":3}"""))).isEqualTo(3)
-    assertThrows(IllegalArgumentException::class.java) {
+    assertFailsWith<IllegalArgumentException> {
       AdapterValueCodecs.Int.unwrap(json("""{"type":"string","value":3}"""))
     }
-    assertThrows(IllegalArgumentException::class.java) {
+    assertFailsWith<IllegalArgumentException> {
       AdapterValueCodecs.Int.unwrap(json("""{"type":"int"}"""))
     }
   }
 
-  @Test
-  fun `an object wraps its fields, defaults absent ones and refuses unknown ones`() {
+  test("an object wraps its fields, defaults absent ones and refuses unknown ones") {
     val ada = TypedFixtureContact("Ada", 2)
     val wrapped = fixtureContactCodec.wrap(ada)
     assertThat(wrapped)
@@ -482,28 +389,27 @@ class TypedComponentAdapterTest {
       )
       .isEqualTo(TypedFixtureContact("Bo", 0))
     val missing =
-      assertThrows(IllegalArgumentException::class.java) {
+      assertFailsWith<IllegalArgumentException> {
         fixtureContactCodec.unwrap(
           json("""{"type":"object","fields":{"unread":{"type":"int","value":1}}}"""),
         )
       }
     assertThat(missing).hasMessageThat().contains("missing field `name`")
-    assertThrows(IllegalArgumentException::class.java) {
+    assertFailsWith<IllegalArgumentException> {
       fixtureContactCodec.unwrap(
         json(
           """{"type":"object","fields":{"name":{"type":"string","value":"Bo"},"age":{"type":"int","value":1}}}""",
         ),
       )
     }
-    assertThrows(IllegalArgumentException::class.java) {
+    assertFailsWith<IllegalArgumentException> {
       fixtureContactCodec.unwrap(json("""{"type":"list","values":[]}"""))
     }
     assertThat(fixtureContactCodec.kotlinType).isEqualTo(CONTACT)
     assertThat(fixtureContactCodec.stateType).isNull()
   }
 
-  @Test
-  fun `lists of objects and objects holding lists and objects round trip`() {
+  test("lists of objects and objects holding lists and objects round trip") {
     val contacts = AdapterValueCodecs.list(fixtureContactCodec)
     val people = listOf(TypedFixtureContact("Ada", 2), TypedFixtureContact("Bo", 0))
     val wrappedPeople = contacts.wrap(people)
@@ -526,7 +432,7 @@ class TypedComponentAdapterTest {
       )
     assertThat(fixtureProfileCodec.unwrap(wrappedProfile)).isEqualTo(fixtureProfile)
     val nestedError =
-      assertThrows(IllegalArgumentException::class.java) {
+      assertFailsWith<IllegalArgumentException> {
         fixtureProfileCodec.unwrap(
           json(
             """
@@ -540,19 +446,18 @@ class TypedComponentAdapterTest {
     assertThat(nestedError).hasMessageThat().contains("`address`: `city`")
   }
 
-  @Test
-  fun `an object codec needs fields, distinct names and one construct`() {
-    assertThrows(IllegalStateException::class.java) {
+  test("an object codec needs fields, distinct names and one construct") {
+    assertFailsWith<IllegalStateException> {
       AdapterValueCodecs.obj<TypedFixtureAddress>(ADDRESS) {
         field(TypedFixtureAddress::city, AdapterValueCodecs.String)
       }
     }
-    assertThrows(IllegalArgumentException::class.java) {
+    assertFailsWith<IllegalArgumentException> {
       AdapterValueCodecs.obj<TypedFixtureAddress>(ADDRESS) {
         construct { TypedFixtureAddress("x") }
       }
     }
-    assertThrows(IllegalArgumentException::class.java) {
+    assertFailsWith<IllegalArgumentException> {
       AdapterValueCodecs.obj<TypedFixtureAddress>(ADDRESS) {
         val city = field(TypedFixtureAddress::city, AdapterValueCodecs.String)
         field(TypedFixtureAddress::city, AdapterValueCodecs.String)
@@ -561,8 +466,7 @@ class TypedComponentAdapterTest {
     }
   }
 
-  @Test
-  fun `list and object properties publish a recursive editor and their wrapped defaults`() {
+  test("list and object properties publish a recursive editor and their wrapped defaults") {
     val record = inbox()
     val adapter = InboxAdapter(record)
     assertThat(adapter.contacts.bindable).isFalse()
@@ -608,8 +512,7 @@ class TypedComponentAdapterTest {
     assertThat(adapter.profile.unwrap(null)).isEqualTo(fixtureProfile)
   }
 
-  @Test
-  fun `scalar adapters keep their insert content and capabilities byte for byte`() {
+  test("scalar adapters keep their insert content and capabilities byte for byte") {
     val published = generate().catalog.statusSemantics.components.getValue("acme/button")
     assertThat(published.insertContent)
       .isEqualTo(
@@ -629,8 +532,7 @@ class TypedComponentAdapterTest {
       .inOrder()
   }
 
-  @Test
-  fun `an enum element publishes its allowed values`() {
+  test("an enum element publishes its allowed values") {
     val tone =
       AdapterValueCodecs.enumOf(
         "acme.Tone",
@@ -647,8 +549,7 @@ class TypedComponentAdapterTest {
       )
   }
 
-  @Test
-  fun `list and object parameters validate against the erased classifier and the class`() {
+  test("list and object parameters validate against the erased classifier and the class") {
     assertThat(InboxAdapter(inbox()).validateAgainst(inbox())).isEmpty()
     val javaList = inbox(contacts = parameter("contacts", "List<Contact>", "java.util.List"))
     assertThat(InboxAdapter(inbox()).validateAgainst(javaList))
@@ -672,8 +573,7 @@ class TypedComponentAdapterTest {
       .containsExactly("acme/inbox.profile: expected $PROFILE, discovered acme.OtherProfile")
   }
 
-  @Test
-  fun `compiled list and object parameters are discovered as the erased classifier`() {
+  test("compiled list and object parameters are discovered as the erased classifier") {
     ClassGraph()
       .enableClasspath()
       .enableClassInfo()
@@ -691,8 +591,7 @@ class TypedComponentAdapterTest {
       }
   }
 
-  @Test
-  fun `a projection writes list and object properties as their erased and class types`() {
+  test("a projection writes list and object properties as their erased and class types") {
     val record = inbox()
     val adapter =
       object : TypedComponentAdapter<InboxProps>("acme/inbox", record) {
@@ -729,6 +628,85 @@ class TypedComponentAdapterTest {
       .contains("writes kotlin.collections.List, parameter takes $PROFILE")
   }
 }
+
+private data class Props(val label: String, val enabled: Boolean, val onClick: () -> Unit)
+
+private class ButtonAdapter(component: ComponentRecord) :
+  TypedComponentAdapter<Props>("acme/button", component) {
+  val label = property(Props::label, AdapterValueCodecs.String, "Button")
+  val enabled = property(Props::enabled, AdapterValueCodecs.Boolean, true)
+  val click = event(Props::onClick)
+}
+
+private data class CountProps(val count: Int, val onCountChange: (Int) -> Unit)
+
+private data class EventProps(
+  val onDismiss: () -> Unit,
+  val dismiss: () -> Unit,
+  val on: () -> Unit,
+)
+
+private data class InboxProps(
+  val contacts: List<TypedFixtureContact>,
+  val profile: TypedFixtureProfile,
+)
+
+private class InboxAdapter(component: ComponentRecord) :
+  TypedComponentAdapter<InboxProps>("acme/inbox", component) {
+  val contacts =
+    property(
+      InboxProps::contacts,
+      AdapterValueCodecs.list(fixtureContactCodec),
+      listOf(TypedFixtureContact("Ada", 2)),
+    )
+  val profile = property(InboxProps::profile, fixtureProfileCodec, fixtureProfile)
+}
+
+private fun parameter(name: String, type: String, fqn: String? = null) =
+  TargetParameter.Builder(name, type)
+    .also {
+      it.typeFqn = fqn
+      if (fqn?.startsWith("kotlin.Function") == true) it.lambdaReturnTypeFqn = "kotlin.Unit"
+    }
+    .build()
+
+private fun component(name: String = "BrandButton") =
+  ComponentRecord.Builder(
+      canonicalId = ":app/acme.${name}Kt.$name",
+      symbol =
+        ComponentSymbol.Builder("acme.${name}Kt", "acme.$name", name, ComponentOrigin.PROJECT)
+          .build(),
+    )
+    .also {
+      it.signatureKnown = true
+      it.parameters =
+        listOf(
+          parameter("label", "String", "kotlin.String"),
+          parameter("enabled", "Boolean", "kotlin.Boolean"),
+          parameter("onClick", "() -> Unit", "kotlin.Function0"),
+        )
+    }
+    .build()
+
+private fun generate(
+  adapter: TypedComponentAdapter<*> = ButtonAdapter(component()),
+  discovered: List<ComponentRecord> = listOf(component(), component("PrivateComponent")),
+  policy: UiBuilderPolicyFile =
+    UiBuilderPolicyFile.Builder(UI_BUILDER_POLICY_SCHEMA, "mobile").build(),
+) =
+  TypedAdapterCatalog.generate(
+    ComponentRecordFile.Builder(":app", "desktop", discovered).build(),
+    UiBuilderCatalogs.CoverSheet("acme", "Acme app"),
+    policy,
+    listOf(adapter),
+  )
+
+private fun inbox(
+  contacts: TargetParameter = parameter("contacts", "List<Contact>", LIST),
+  profile: TargetParameter = parameter("profile", "Profile", PROFILE),
+) = component("Inbox").newBuilder().also { it.parameters = listOf(contacts, profile) }.build()
+
+private fun json(text: String) = Json.parseToJsonElement(text).jsonObject
 
 private const val LIST = "kotlin.collections.List"
 private const val CONTACT = "ee.schimke.composeai.discovery.TypedFixtureContact"

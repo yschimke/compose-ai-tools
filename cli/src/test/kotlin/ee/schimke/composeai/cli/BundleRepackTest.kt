@@ -1,5 +1,6 @@
 package ee.schimke.composeai.cli
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.bundle.BundleReader
 import java.awt.image.BufferedImage
 import java.io.ByteArrayInputStream
@@ -10,7 +11,6 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 import javax.imageio.ImageIO
-import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -25,52 +25,8 @@ import kotlin.test.assertTrue
  * catalog exporter consumes. Pure zip surgery, so [repackRethemedPreviews] is exercised directly
  * (no daemon / native renderer).
  */
-class BundleRepackTest {
-
-  private fun tempDir(prefix: String): File =
-    Files.createTempDirectory(prefix).toFile().also { it.deleteOnExit() }
-
-  private fun png(): ByteArray {
-    val baos = ByteArrayOutputStream()
-    ImageIO.write(BufferedImage(2, 2, BufferedImage.TYPE_INT_ARGB), "png", baos)
-    return baos.toByteArray()
-  }
-
-  /** A minimal PNG+ZIP polyglot: the [cover] PNG followed by a zip of [entries]. */
-  private fun polyglot(cover: ByteArray, entries: Map<String, ByteArray>): File {
-    val zip = ByteArrayOutputStream()
-    ZipOutputStream(zip).use { z ->
-      for ((name, bytes) in entries) {
-        z.putNextEntry(ZipEntry(name))
-        z.write(bytes)
-        z.closeEntry()
-      }
-    }
-    return Files.createTempFile("bundle", ".png").toFile().also {
-      it.deleteOnExit()
-      it.writeBytes(cover + zip.toByteArray())
-    }
-  }
-
-  private fun entryOf(bundle: File, name: String): ByteArray? {
-    ZipInputStream(ByteArrayInputStream(BundleReader.extractZipBytes(bundle))).use { z ->
-      while (true) {
-        val e = z.nextEntry ?: break
-        if (e.name == name) return z.readBytes()
-        z.closeEntry()
-      }
-    }
-    return null
-  }
-
-  private fun rendersDir(files: Map<String, ByteArray>): File {
-    val dir = tempDir("renders")
-    for ((name, bytes) in files) File(dir, name).writeBytes(bytes)
-    return dir
-  }
-
-  @Test
-  fun `swaps matching baked previews and preserves every other entry`() {
+val BundleRepackTest by testSuite {
+  test("swaps matching baked previews and preserves every other entry") {
     val bundleJson = """{"schemaVersion":8,"backend":"desktop"}""".toByteArray()
     val previewsJson = """{"previews":[]}""".toByteArray()
     val source =
@@ -98,8 +54,7 @@ class BundleRepackTest {
     assertContentEquals(previewsJson, entryOf(out, "previews.json"))
   }
 
-  @Test
-  fun `swaps a re-rendered svg into the baked figma svg slot and reports png plus svg counts`() {
+  test("swaps a re-rendered svg into the baked figma svg slot and reports png plus svg counts") {
     val source =
       polyglot(
         png(),
@@ -128,8 +83,7 @@ class BundleRepackTest {
     assertContentEquals("{}".toByteArray(), entryOf(out, "previews/a.semantics.json"))
   }
 
-  @Test
-  fun `an svg render with no baked figma svg slot is reported unmatched`() {
+  test("an svg render with no baked figma svg slot is reported unmatched") {
     // The bundle carries only the raster slot (no vector), so the .svg render matches nothing.
     val source = polyglot(png(), mapOf("previews/a.png" to "STOCK-A".toByteArray()))
     val renders =
@@ -147,8 +101,7 @@ class BundleRepackTest {
     assertNull(entryOf(out, "previews/a.figma.svg"))
   }
 
-  @Test
-  fun `reports renders that match no baked preview`() {
+  test("reports renders that match no baked preview") {
     val source =
       polyglot(
         png(),
@@ -166,8 +119,7 @@ class BundleRepackTest {
     assertNull(entryOf(out, "previews/ghost.png"))
   }
 
-  @Test
-  fun `throws when no render matches a baked preview`() {
+  test("throws when no render matches a baked preview") {
     val source = polyglot(png(), mapOf("previews/a.png" to "A".toByteArray()))
     val renders = rendersDir(mapOf("nomatch.png" to "X".toByteArray()))
     assertFailsWith<IllegalStateException> {
@@ -175,8 +127,7 @@ class BundleRepackTest {
     }
   }
 
-  @Test
-  fun `treats only top-level preview PNGs as swappable slots, not nested crops`() {
+  test("treats only top-level preview PNGs as swappable slots, not nested crops") {
     val source =
       polyglot(
         png(),
@@ -196,8 +147,7 @@ class BundleRepackTest {
     assertContentEquals("CROP".toByteArray(), entryOf(out, "previews/a.figma-raster/0.png"))
   }
 
-  @Test
-  fun `zipEntryNames lists files and skips directories`() {
+  test("zipEntryNames lists files and skips directories") {
     val source =
       polyglot(
         png(),
@@ -209,4 +159,46 @@ class BundleRepackTest {
       "lists file entries: $names",
     )
   }
+}
+
+private fun tempDir(prefix: String): File =
+  Files.createTempDirectory(prefix).toFile().also { it.deleteOnExit() }
+
+private fun png(): ByteArray {
+  val baos = ByteArrayOutputStream()
+  ImageIO.write(BufferedImage(2, 2, BufferedImage.TYPE_INT_ARGB), "png", baos)
+  return baos.toByteArray()
+}
+
+/** A minimal PNG+ZIP polyglot: the [cover] PNG followed by a zip of [entries]. */
+private fun polyglot(cover: ByteArray, entries: Map<String, ByteArray>): File {
+  val zip = ByteArrayOutputStream()
+  ZipOutputStream(zip).use { z ->
+    for ((name, bytes) in entries) {
+      z.putNextEntry(ZipEntry(name))
+      z.write(bytes)
+      z.closeEntry()
+    }
+  }
+  return Files.createTempFile("bundle", ".png").toFile().also {
+    it.deleteOnExit()
+    it.writeBytes(cover + zip.toByteArray())
+  }
+}
+
+private fun entryOf(bundle: File, name: String): ByteArray? {
+  ZipInputStream(ByteArrayInputStream(BundleReader.extractZipBytes(bundle))).use { z ->
+    while (true) {
+      val e = z.nextEntry ?: break
+      if (e.name == name) return z.readBytes()
+      z.closeEntry()
+    }
+  }
+  return null
+}
+
+private fun rendersDir(files: Map<String, ByteArray>): File {
+  val dir = tempDir("renders")
+  for ((name, bytes) in files) File(dir, name).writeBytes(bytes)
+  return dir
 }

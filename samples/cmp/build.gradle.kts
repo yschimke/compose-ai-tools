@@ -32,7 +32,6 @@ dependencies {
   implementation(libs.composeai.data.preview.overrides.runtime)
 
   // `PreviewModeMatrixTest` reads the PNGs under `build/compose-previews/renders/`.
-  testImplementation(libs.junit)
   testImplementation(libs.truth)
 }
 

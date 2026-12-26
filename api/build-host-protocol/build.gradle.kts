@@ -23,8 +23,6 @@ dependencies {
   // contracts — see the design doc.
   api(libs.composeai.preview.data.api)
   api(libs.kotlinx.serialization.json)
-
-  testImplementation(kotlin("test"))
 }
 
 kotlin {

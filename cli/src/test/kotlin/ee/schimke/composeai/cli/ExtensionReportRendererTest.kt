@@ -1,12 +1,11 @@
 package ee.schimke.composeai.cli
 
-import kotlin.test.Test
+import de.infix.testBalloon.framework.core.testSuite
 import kotlin.test.assertEquals
 import kotlin.test.assertNotSame
 
-class ExtensionReportRendererTest {
-  @Test
-  fun `built in registry exposes fresh stateful renderers`() {
+val ExtensionReportRendererTest by testSuite {
+  test("built in registry exposes fresh stateful renderers") {
     val reporters = builtInExtensionReporters()
 
     assertEquals(setOf("a11y"), reporters.keys)

@@ -56,7 +56,6 @@ dependencies {
   // the published API.
   implementation(libs.kotlin.metadata.jvm)
 
-  testImplementation(libs.junit)
   testImplementation(libs.truth)
   testImplementation(
     "org.jetbrains.kotlin:kotlin-compiler-embeddable:${libs.versions.kotlin.get()}",

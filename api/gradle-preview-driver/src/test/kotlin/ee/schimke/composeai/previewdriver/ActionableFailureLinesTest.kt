@@ -1,6 +1,6 @@
 package ee.schimke.composeai.previewdriver
 
-import kotlin.test.Test
+import de.infix.testBalloon.framework.core.testSuite
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
@@ -11,10 +11,8 @@ import kotlin.test.assertTrue
  * What went wrong:` followed immediately by `* Try:` — a failure with no cause anywhere in the
  * output, in CI, where re-running with `--verbose` isn't an option.
  */
-class ActionableFailureLinesTest {
-
-  @Test
-  fun `keeps a plain-prose reason that matches none of the line patterns`() {
+val ActionableFailureLinesTest by testSuite {
+  test("keeps a plain-prose reason that matches none of the line patterns") {
     val captured =
       """
       FAILURE: Build failed with an exception.
@@ -39,8 +37,7 @@ class ActionableFailureLinesTest {
     )
   }
 
-  @Test
-  fun `keeps every line of a multi-line task message`() {
+  test("keeps every line of a multi-line task message") {
     val captured =
       """
       * What went wrong:
@@ -57,8 +54,7 @@ class ActionableFailureLinesTest {
     assertTrue(lines.contains("  com.example.FooKt.Baz"), lines.toString())
   }
 
-  @Test
-  fun `stops keeping prose at the next section header`() {
+  test("stops keeping prose at the next section header") {
     val captured =
       """
       * What went wrong:
@@ -81,8 +77,7 @@ class ActionableFailureLinesTest {
     )
   }
 
-  @Test
-  fun `still keeps decorated causes and compiler diagnostics outside the block`() {
+  test("still keeps decorated causes and compiler diagnostics outside the block") {
     val captured =
       """
       e: file:///src/Foo.kt:3:1 Unresolved reference: bar
@@ -100,8 +95,7 @@ class ActionableFailureLinesTest {
     )
   }
 
-  @Test
-  fun `each failure of a multi-failure build keeps its own reason`() {
+  test("each failure of a multi-failure build keeps its own reason") {
     val captured =
       """
       FAILURE: Build completed with 2 failures.
@@ -119,8 +113,7 @@ class ActionableFailureLinesTest {
     assertEquals(2, lines.count { it == "* What went wrong:" })
   }
 
-  @Test
-  fun `a starred bullet inside the message does not end the block`() {
+  test("a starred bullet inside the message does not end the block") {
     // A task's own `GradleException` text may contain unindented `* ` bullets, which Gradle prints
     // at column zero inside the block. Treating one as a section header would drop everything after
     // it and reproduce the truncation this filter exists to prevent (Codex review on #3003).
@@ -152,8 +145,7 @@ class ActionableFailureLinesTest {
     )
   }
 
-  @Test
-  fun `every Gradle section header closes the block`() {
+  test("every Gradle section header closes the block") {
     val captured =
       """
       * What went wrong:
@@ -170,8 +162,7 @@ class ActionableFailureLinesTest {
     )
   }
 
-  @Test
-  fun `empty input yields nothing`() {
+  test("empty input yields nothing") {
     assertEquals(emptyList<String>(), actionableFailureLines(""))
   }
 }

@@ -1,37 +1,14 @@
 package ee.schimke.composeai.guidelines
 
 import com.google.common.truth.Truth.assertThat
+import de.infix.testBalloon.framework.core.testSuite
 import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
 import javax.imageio.ImageIO
-import org.junit.Test
 
 /** The facts computed before any model is asked, on the planted defects they exist to catch. */
-class GuidelineFactsTest {
-  private fun png(width: Int, height: Int): ByteArray =
-    ByteArrayOutputStream()
-      .also { ImageIO.write(BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB), "png", it) }
-      .toByteArray()
-
-  /** A 192dp round Wear screen rendered at 2px a dp. */
-  private fun screen(
-    nodes: List<PreviewNode>,
-    checks: List<PreviewCheck> = emptyList(),
-    source: String? = null,
-  ) =
-    PreviewSubject(
-      previewId = "s",
-      surface = GuidelineSurfaces.SCREEN,
-      pictures = listOf(SubjectPicture("device", png(384, 384), 192, 192)),
-      nodes = nodes,
-      checks = checks,
-      source = source,
-    )
-
-  private fun kinds(facts: List<GuidelineFact>, kind: String) = facts.filter { it.kind == kind }
-
-  @Test
-  fun `a 24dp button is a touch-target shortfall, in dp`() {
+val GuidelineFactsTest by testSuite {
+  test("a 24dp button is a touch-target shortfall, in dp") {
     val facts =
       GuidelineFacts.of(
         screen(
@@ -47,8 +24,7 @@ class GuidelineFactsTest {
     assertThat(kinds(facts, GuidelineFacts.NODE_SIZE).single().text).contains("24dp×24dp")
   }
 
-  @Test
-  fun `content past the screen is clipped unless a scrolling container holds it`() {
+  test("content past the screen is clipped unless a scrolling container holds it") {
     val list = PreviewNode("list", null, "", 0, 0, 384, 384, listOf("scrollable"))
     val inList = PreviewNode("last", "Text", "Delete everything", 40, 360, 340, 420)
     val facts = GuidelineFacts.of(screen(listOf(list, inList)), "wear")
@@ -63,8 +39,7 @@ class GuidelineFactsTest {
     assertThat(kinds(cut, GuidelineFacts.VIEWPORT_CLIP).single().decisive).isTrue()
   }
 
-  @Test
-  fun `text reaching past the round screen's edge is flagged, a centred row is not`() {
+  test("text reaching past the round screen's edge is flagged, a centred row is not") {
     // A title at the very top, as wide as the screen: its top edge's middle is on the circle,
     // its left and right midpoints are off it.
     val wide = PreviewNode("title", "Text", "A long title", 0, 20, 384, 60)
@@ -78,8 +53,7 @@ class GuidelineFactsTest {
       .isEmpty()
   }
 
-  @Test
-  fun `overlapping controls and text running out of its container are flagged`() {
+  test("overlapping controls and text running out of its container are flagged") {
     val a = PreviewNode("a", "Button", "A", 100, 100, 200, 200, listOf("clickable"))
     val b = PreviewNode("b", "Button", "B", 150, 150, 250, 250, listOf("clickable"))
     val card = PreviewNode("card", null, "", 40, 220, 340, 300)
@@ -91,8 +65,7 @@ class GuidelineFactsTest {
     assertThat(cut.text).contains("bottom")
   }
 
-  @Test
-  fun `ATF results become numbers, and a clean run says so`() {
+  test("ATF results become numbers, and a clean run says so") {
     val facts =
       GuidelineFacts.fromChecks(
         listOf(
@@ -129,8 +102,7 @@ class GuidelineFactsTest {
     assertThat(GuidelineFacts.fromChecks(emptyList())).isEmpty()
   }
 
-  @Test
-  fun `the source scan finds literal sizes, colours, fixed sizes, filled buttons and strings`() {
+  test("the source scan finds literal sizes, colours, fixed sizes, filled buttons and strings") {
     val source =
       """
       @Preview @Composable fun Bad() = Column {
@@ -162,8 +134,7 @@ class GuidelineFactsTest {
     assertThat(text(GuidelineFacts.TEXT_OVERFLOW)).contains("maxLines 8")
   }
 
-  @Test
-  fun `commented-out code is not a fact, whether a block, nested, or trailing`() {
+  test("commented-out code is not a fact, whether a block, nested, or trailing") {
     val source =
       """
       @Preview @Composable fun Ok() = Column {
@@ -185,16 +156,14 @@ class GuidelineFactsTest {
     assertThat(GuidelineFacts.withoutComments(source).lines()).hasSize(source.lines().size)
   }
 
-  @Test
-  fun `colours are named, since a decision model reads words better than hex`() {
+  test("colours are named, since a decision model reads words better than hex") {
     assertThat(GuidelineFacts.describeColour("FF222222")).isEqualTo("very dark grey")
     assertThat(GuidelineFacts.describeColour("FFFFFFFF")).isEqualTo("very light grey")
     assertThat(GuidelineFacts.describeColour("FFD32F2F")).endsWith("red")
     assertThat(GuidelineFacts.describeColour("1565C0")).endsWith("blue")
   }
 
-  @Test
-  fun `the summary names each kind of fact and how many are flagged`() {
+  test("the summary names each kind of fact and how many are flagged") {
     val facts =
       GuidelineFacts.of(
         screen(
@@ -210,3 +179,25 @@ class GuidelineFactsTest {
     assertThat(summary.length / 4).isLessThan(60)
   }
 }
+
+private fun png(width: Int, height: Int): ByteArray =
+  ByteArrayOutputStream()
+    .also { ImageIO.write(BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB), "png", it) }
+    .toByteArray()
+
+/** A 192dp round Wear screen rendered at 2px a dp. */
+private fun screen(
+  nodes: List<PreviewNode>,
+  checks: List<PreviewCheck> = emptyList(),
+  source: String? = null,
+) =
+  PreviewSubject(
+    previewId = "s",
+    surface = GuidelineSurfaces.SCREEN,
+    pictures = listOf(SubjectPicture("device", png(384, 384), 192, 192)),
+    nodes = nodes,
+    checks = checks,
+    source = source,
+  )
+
+private fun kinds(facts: List<GuidelineFact>, kind: String) = facts.filter { it.kind == kind }

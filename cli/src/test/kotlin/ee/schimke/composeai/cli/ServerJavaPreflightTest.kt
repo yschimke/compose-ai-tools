@@ -1,8 +1,8 @@
 package ee.schimke.composeai.cli
 
+import de.infix.testBalloon.framework.core.testSuite
 import java.io.File
 import kotlin.io.path.createTempDirectory
-import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -17,38 +17,8 @@ import kotlin.test.assertNull
  * distribution, that a launch is only ever refused on a positive answer, and that the refusal names
  * what a reader has to change.
  */
-class ServerJavaPreflightTest {
-
-  private fun distribution(javaMin: String?): File {
-    val root = createTempDirectory("preflight").toFile()
-    File(root, "bin").mkdirs()
-    val binary = File(root, "bin/compose-preview-server")
-    binary.writeText("#!/bin/sh\n")
-    if (javaMin != null) {
-      File(root, ServerJavaPreflight.MANIFEST).writeText("javaMin=$javaMin\n")
-    }
-    return binary
-  }
-
-  private fun failure(
-    javaMin: String?,
-    running: Int?,
-    java: File? = File("/opt/jdk/bin/java"),
-    distribution: ReleasedDistribution = ReleasedDistribution.SERVER,
-    env: (String) -> String? = { null },
-  ): String? {
-    val binary = distribution(javaMin)
-    return ServerJavaPreflight.failure(
-      choice = ServerBinaryDiscovery.Choice(binary.path, "PATH"),
-      distribution = distribution,
-      env = env,
-      javaExecutable = { java },
-      javaFeatureVersion = { running },
-    )
-  }
-
-  @Test
-  fun `a JVM below the declared floor is refused`() {
+val ServerJavaPreflightTest by testSuite {
+  test("a JVM below the declared floor is refused") {
     val message = assertNotNull(failure(javaMin = "21", running = 17))
 
     // The four facts. A message missing any one of them sends the reader back to guessing, which
@@ -59,33 +29,28 @@ class ServerJavaPreflightTest {
     assertContains(message, "JAVA_HOME")
   }
 
-  @Test
-  fun `a JVM at or above the floor launches`() {
+  test("a JVM at or above the floor launches") {
     assertNull(failure(javaMin = "17", running = 17))
     assertNull(failure(javaMin = "17", running = 21))
   }
 
-  @Test
-  fun `a distribution that declares no floor is not preflighted`() {
+  test("a distribution that declares no floor is not preflighted") {
     // Every server released before the distribution began carrying the file. Refusing to launch
     // one, or inventing a number for it, would break a working setup to improve an error message.
     assertNull(failure(javaMin = null, running = 8))
   }
 
-  @Test
-  fun `an unusable declaration is not preflighted`() {
+  test("an unusable declaration is not preflighted") {
     assertNull(failure(javaMin = "", running = 8))
     assertNull(failure(javaMin = "seventeen", running = 8))
   }
 
-  @Test
-  fun `an unresolvable or unreadable JVM is not preflighted`() {
+  test("an unresolvable or unreadable JVM is not preflighted") {
     assertNull(failure(javaMin = "21", running = 17, java = null))
     assertNull(failure(javaMin = "21", running = null))
   }
 
-  @Test
-  fun `the refusal names the flag of the distribution being launched`() {
+  test("the refusal names the flag of the distribution being launched") {
     val server = assertNotNull(failure(javaMin = "21", running = 17))
     assertContains(server, ReleasedDistribution.SERVER.flag)
 
@@ -95,8 +60,7 @@ class ServerJavaPreflightTest {
     assertContains(mcp, ReleasedDistribution.MCP.label)
   }
 
-  @Test
-  fun `the refusal says where the JVM came from`() {
+  test("the refusal says where the JVM came from") {
     val fromHome =
       assertNotNull(
         failure(
@@ -111,8 +75,7 @@ class ServerJavaPreflightTest {
     assertContains(fromPath, "first `java` on PATH")
   }
 
-  @Test
-  fun `the floor is read from beside the binary, through a symlink`() {
+  test("the floor is read from beside the binary, through a symlink") {
     val binary = distribution("21")
     val link = createTempDirectory("preflight-link").toFile().resolve("compose-preview-server")
     java.nio.file.Files.createSymbolicLink(link.toPath(), binary.toPath())
@@ -123,8 +86,7 @@ class ServerJavaPreflightTest {
     assertEquals(21, ServerJavaPreflight.declaredMinimum(link))
   }
 
-  @Test
-  fun `JAVA_HOME wins over PATH, and a JAVA_HOME with no java is left to the start script`() {
+  test("JAVA_HOME wins over PATH, and a JAVA_HOME with no java is left to the start script") {
     val home = createTempDirectory("javahome").toFile()
     File(home, "bin").mkdirs()
     val java = File(home, "bin/java").apply { writeText("") }
@@ -138,8 +100,7 @@ class ServerJavaPreflightTest {
     assertNull(ServerJavaPreflight.resolveJava { if (it == "JAVA_HOME") "/no/such/home" else null })
   }
 
-  @Test
-  fun `the whole chain runs against a real JVM, with no seams`() {
+  test("the whole chain runs against a real JVM, with no seams") {
     // The seam-driven cases above each pin one decision; this one pins that they compose — the
     // manifest is found beside the binary, a `java` is resolved from JAVA_HOME, that JVM is
     // actually executed and its output parsed, and the comparison lands. It runs the test JVM
@@ -160,8 +121,7 @@ class ServerJavaPreflightTest {
     assertNull(ServerJavaPreflight.failure(choice("8"), ReleasedDistribution.SERVER, env = env))
   }
 
-  @Test
-  fun `the feature version is read out of the quoted value every vendor prints`() {
+  test("the feature version is read out of the quoted value every vendor prints") {
     assertEquals(21, ServerJavaPreflight.parseFeatureVersion("""openjdk version "21.0.12" 2026"""))
     assertEquals(17, ServerJavaPreflight.parseFeatureVersion("""openjdk version "17.0.19+10""""))
     assertEquals(25, ServerJavaPreflight.parseFeatureVersion("""java version "25" 2026-09-16"""))
@@ -169,4 +129,32 @@ class ServerJavaPreflightTest {
     assertEquals(8, ServerJavaPreflight.parseFeatureVersion("""java version "1.8.0_452""""))
     assertNull(ServerJavaPreflight.parseFeatureVersion("bash: java: command not found"))
   }
+}
+
+private fun distribution(javaMin: String?): File {
+  val root = createTempDirectory("preflight").toFile()
+  File(root, "bin").mkdirs()
+  val binary = File(root, "bin/compose-preview-server")
+  binary.writeText("#!/bin/sh\n")
+  if (javaMin != null) {
+    File(root, ServerJavaPreflight.MANIFEST).writeText("javaMin=$javaMin\n")
+  }
+  return binary
+}
+
+private fun failure(
+  javaMin: String?,
+  running: Int?,
+  java: File? = File("/opt/jdk/bin/java"),
+  distribution: ReleasedDistribution = ReleasedDistribution.SERVER,
+  env: (String) -> String? = { null },
+): String? {
+  val binary = distribution(javaMin)
+  return ServerJavaPreflight.failure(
+    choice = ServerBinaryDiscovery.Choice(binary.path, "PATH"),
+    distribution = distribution,
+    env = env,
+    javaExecutable = { java },
+    javaFeatureVersion = { running },
+  )
 }

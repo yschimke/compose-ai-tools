@@ -1,19 +1,12 @@
 package ee.schimke.composeai.cli
 
-import kotlin.test.Test
+import de.infix.testBalloon.framework.core.testSuite
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlinx.serialization.json.Json
 
-class DeviceCommandTest {
-  private val json = Json {
-    prettyPrint = false
-    encodeDefaults = true
-    ignoreUnknownKeys = true
-  }
-
-  @Test
-  fun `device catalog response pins schema and includes known device geometry`() {
+val DeviceCommandTest by testSuite {
+  test("device catalog response pins schema and includes known device geometry") {
     val response = buildDeviceCatalogResponse()
     val encoded = json.encodeToString(DeviceCatalogResponse.serializer(), response)
     val parsed = json.decodeFromString(DeviceCatalogResponse.serializer(), encoded)
@@ -30,9 +23,14 @@ class DeviceCommandTest {
     assertEquals(true, wear.isRound)
   }
 
-  @Test
-  fun `device catalog is sorted for stable CLI output`() {
+  test("device catalog is sorted for stable CLI output") {
     val ids = buildDeviceCatalogResponse().devices.map { it.id }
     assertEquals(ids.sorted(), ids)
   }
+}
+
+private val json = Json {
+  prettyPrint = false
+  encodeDefaults = true
+  ignoreUnknownKeys = true
 }

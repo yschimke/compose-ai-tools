@@ -59,7 +59,6 @@ dependencies {
   // catalog's `daemon-client` has no version, hence the platform.
   testImplementation(platform(libs.composeai.daemon.bom))
   testImplementation(libs.composeai.daemon.client)
-  testImplementation(libs.junit)
   testImplementation(libs.truth)
   testImplementation(gradleTestKit())
 }
@@ -70,6 +69,17 @@ val functionalTest =
     compileClasspath += sourceSets.main.get().output
     runtimeClasspath += sourceSets.main.get().output
   }
+
+// test-only: begin
+// By compilation, not source set: the publish plan counts that word as shipped code.
+kotlin.target.compilations.named("functionalTest") {
+  defaultSourceSet.kotlin.srcDirs(
+    "../gradle/test-support/common",
+    "../gradle/test-support/platform",
+  )
+}
+
+// test-only: end
 
 val functionalTestImplementation =
   configurations.getByName("functionalTestImplementation") {

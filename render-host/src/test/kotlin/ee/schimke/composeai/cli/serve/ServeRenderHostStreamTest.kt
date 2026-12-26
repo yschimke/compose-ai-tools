@@ -1,35 +1,24 @@
 package ee.schimke.composeai.cli.serve
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.daemon.protocol.InteractiveInputKind
 import ee.schimke.composeai.daemon.protocol.PreviewOverrides
 import ee.schimke.composeai.daemon.protocol.StreamCodec
 import ee.schimke.composeai.daemon.protocol.StreamFrameParams
 import java.io.File
 import java.util.concurrent.CopyOnWriteArrayList
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-class ServeRenderHostStreamTest {
-
-  private val previewId = "com.example.Red"
-
-  private fun newRenderRoot(): File =
-    java.nio.file.Files.createTempDirectory("serve-host-stream").toFile().also { it.deleteOnExit() }
-
-  private fun host(session: FakeRenderSession): ServeRenderHost =
-    ServeRenderHost(session, listOf(ServePreview(previewId, "Red")), renderTimeoutSeconds = 30)
-
-  @Test
-  fun `startStream returns null when the backend does not support streaming`() {
+val ServeRenderHostStreamTest by testSuite {
+  test("startStream returns null when the backend does not support streaming") {
     val session = FakeRenderSession(newRenderRoot()) // streaming = false
     host(session).use { h -> assertNull(h.startStream(previewId, PreviewOverrides()) {}) }
   }
 
-  @Test
-  fun `startStream forwards frames for its own frameStreamId only`() {
+  test("startStream forwards frames for its own frameStreamId only") {
     val session = FakeRenderSession(newRenderRoot(), streaming = true)
     host(session).use { h ->
       val frames = CopyOnWriteArrayList<StreamFrameParams>()
@@ -45,8 +34,7 @@ class ServeRenderHostStreamTest {
     }
   }
 
-  @Test
-  fun `closing the handle stops the stream and unsubscribes`() {
+  test("closing the handle stops the stream and unsubscribes") {
     val session = FakeRenderSession(newRenderRoot(), streaming = true)
     host(session).use { h ->
       val frames = CopyOnWriteArrayList<StreamFrameParams>()
@@ -65,16 +53,14 @@ class ServeRenderHostStreamTest {
     }
   }
 
-  @Test
-  fun `unknown preview id yields no stream`() {
+  test("unknown preview id yields no stream") {
     val session = FakeRenderSession(newRenderRoot(), streaming = true)
     host(session).use { h ->
       assertNull(h.startStream("com.example.Missing", PreviewOverrides()) {})
     }
   }
 
-  @Test
-  fun `a keyframe emitted before stream-start returns is not lost`() {
+  test("a keyframe emitted before stream-start returns is not lost") {
     // The daemon's frame loop can emit the initial keyframe before stream/start's RPC response —
     // the listener must already be registered (and buffer it) so it isn't dropped.
     val session =
@@ -87,8 +73,7 @@ class ServeRenderHostStreamTest {
     }
   }
 
-  @Test
-  fun `codec and maxFps are forwarded to stream start`() {
+  test("codec and maxFps are forwarded to stream start") {
     val session = FakeRenderSession(newRenderRoot(), streaming = true)
     host(session).use { h ->
       assertNotNull(h.startStream(previewId, PreviewOverrides(), StreamCodec.WEBP, 30) {})
@@ -97,8 +82,7 @@ class ServeRenderHostStreamTest {
     }
   }
 
-  @Test
-  fun `no held session falls back (null) and stops the stream`() {
+  test("no held session falls back (null) and stops the stream") {
     val session = FakeRenderSession(newRenderRoot(), streaming = true, heldSession = false)
     host(session).use { h ->
       assertNull(h.startStream(previewId, PreviewOverrides()) {})
@@ -106,3 +90,11 @@ class ServeRenderHostStreamTest {
     }
   }
 }
+
+private val previewId = "com.example.Red"
+
+private fun newRenderRoot(): File =
+  java.nio.file.Files.createTempDirectory("serve-host-stream").toFile().also { it.deleteOnExit() }
+
+private fun host(session: FakeRenderSession): ServeRenderHost =
+  ServeRenderHost(session, listOf(ServePreview(previewId, "Red")), renderTimeoutSeconds = 30)

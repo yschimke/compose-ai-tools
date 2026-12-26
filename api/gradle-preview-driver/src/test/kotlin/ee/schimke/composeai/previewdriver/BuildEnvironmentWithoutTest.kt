@@ -1,6 +1,6 @@
 package ee.schimke.composeai.previewdriver
 
-import kotlin.test.Test
+import de.infix.testBalloon.framework.core.testSuite
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -10,10 +10,8 @@ import kotlin.test.assertTrue
  * OpenRouter key) must not reach the Gradle daemon, where every build script and plugin of the
  * project being built could read them.
  */
-class BuildEnvironmentWithoutTest {
-
-  @Test
-  fun `the OpenRouter key is withheld and everything else is kept`() {
+val BuildEnvironmentWithoutTest by testSuite {
+  test("the OpenRouter key is withheld and everything else is kept") {
     val parent =
       mapOf(
         "PATH" to "/usr/bin",
@@ -30,13 +28,11 @@ class BuildEnvironmentWithoutTest {
     )
   }
 
-  @Test
-  fun `an environment holding nothing withheld keeps the Tooling API default`() {
+  test("an environment holding nothing withheld keeps the Tooling API default") {
     assertNull(buildEnvironmentWithout(mapOf("PATH" to "/usr/bin")))
   }
 
-  @Test
-  fun `the withheld set names the guidelines key`() {
+  test("the withheld set names the guidelines key") {
     assertTrue("COMPOSE_PREVIEW_OPENROUTER_KEY" in WITHHELD_BUILD_ENVIRONMENT)
   }
 }

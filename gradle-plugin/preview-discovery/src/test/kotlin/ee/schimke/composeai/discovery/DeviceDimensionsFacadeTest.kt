@@ -2,21 +2,20 @@
 
 package ee.schimke.composeai.discovery
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.daemon.devices.DeviceDimensions as SharedDeviceDimensions
-import org.junit.Assert.assertEquals
-import org.junit.Test
+import kotlin.test.assertEquals
 
 /** The deprecated facade must keep answering exactly what its replacements answer. */
-class DeviceDimensionsFacadeTest {
-  @Test
-  fun `resolve forwards to the shared catalog`() {
-    for (device in
-      listOf(
-        null,
-        "id:pixel_5",
-        "id:wearos_small_round",
-        "spec:width=300dp,height=200dp,dpi=320",
-      )) {
+val DeviceDimensionsFacadeTest by testSuite {
+  for (device in
+    listOf(
+      null,
+      "id:pixel_5",
+      "id:wearos_small_round",
+      "spec:width=300dp,height=200dp,dpi=320",
+    )) {
+    test("resolve forwards to the shared catalog: $device") {
       val shared = SharedDeviceDimensions.resolve(device)
       assertEquals(
         DeviceDimensions.DeviceSpec(
@@ -30,8 +29,7 @@ class DeviceDimensionsFacadeTest {
     }
   }
 
-  @Test
-  fun `resolveForRender forwards to PreviewSizing`() {
+  test("resolveForRender forwards to PreviewSizing") {
     val sizing = PreviewSizing.resolveForRender(null, 120, null, showSystemUi = false)
     assertEquals(
       DeviceDimensions.SizeSpec(
@@ -45,8 +43,7 @@ class DeviceDimensionsFacadeTest {
     )
   }
 
-  @Test
-  fun `constants keep their values`() {
+  test("constants keep their values") {
     assertEquals(PreviewSizing.SANDBOX_WIDTH_DP, DeviceDimensions.SANDBOX_DP)
     assertEquals(SharedDeviceDimensions.DEFAULT_DENSITY, DeviceDimensions.DEFAULT_DENSITY)
     assertEquals(SharedDeviceDimensions.DEFAULT_WEAR.widthDp, DeviceDimensions.DEFAULT_WEAR.widthDp)

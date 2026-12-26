@@ -1,5 +1,6 @@
 package ee.schimke.composeai.cli
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.daemon.protocol.ChangeType
 import ee.schimke.composeai.daemon.protocol.DataFetchResult
 import ee.schimke.composeai.daemon.protocol.DataSubscribeResult
@@ -32,7 +33,6 @@ import ee.schimke.composeai.render.session.RenderSessionConfig
 import ee.schimke.composeai.render.session.RenderSessionException
 import ee.schimke.composeai.render.session.RenderSessionFactory
 import java.io.File
-import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -48,18 +48,8 @@ import kotlinx.serialization.json.put
  * renders each cell serially and returns its bytes — null for rejected / unrendered cells
  * (issue #1788).
  */
-class MatrixRenderFetcherTest {
-
-  private fun newTempFolder(prefix: String): File =
-    java.nio.file.Files.createTempDirectory(prefix).toFile().also { it.deleteOnExit() }
-
-  private fun writeDescriptor(projectDir: File) {
-    File(projectDir, "build/compose-previews").mkdirs()
-    File(projectDir, "build/compose-previews/daemon-launch.json").writeText("{}")
-  }
-
-  @Test
-  fun `renders one png per cell with distinct bytes`() {
+val MatrixRenderFetcherTest by testSuite {
+  test("renders one png per cell with distinct bytes") {
     val projectDir = newTempFolder("matrix-module")
     writeDescriptor(projectDir)
     val fetcher = MatrixRenderFetcher(factory = FakeFactory())
@@ -81,8 +71,7 @@ class MatrixRenderFetcherTest {
     assertFalse(light.contentEquals(dark), "different overrides must render different bytes")
   }
 
-  @Test
-  fun `a rejected cell carries a null png while others render`() {
+  test("a rejected cell carries a null png while others render") {
     val projectDir = newTempFolder("matrix-rejected")
     writeDescriptor(projectDir)
     // The fake rejects any cell whose device is "id:bad".
@@ -101,8 +90,7 @@ class MatrixRenderFetcherTest {
     assertNull(outcome.cells[1].png, "rejected cell must have no png")
   }
 
-  @Test
-  fun `a coalesced rejection is retried instead of failing the cell`() {
+  test("a coalesced rejection is retried instead of failing the cell") {
     val projectDir = newTempFolder("matrix-coalesced")
     writeDescriptor(projectDir)
     // Models the daemon race: the per-preview override-in-flight flag clears just *after*
@@ -127,8 +115,7 @@ class MatrixRenderFetcherTest {
     }
   }
 
-  @Test
-  fun `identical overrides across cells produce identical bytes`() {
+  test("identical overrides across cells produce identical bytes") {
     val projectDir = newTempFolder("matrix-identical")
     writeDescriptor(projectDir)
     val fetcher = MatrixRenderFetcher(factory = FakeFactory())
@@ -145,8 +132,7 @@ class MatrixRenderFetcherTest {
     assertContentEquals(outcome.cells[0].png, outcome.cells[1].png)
   }
 
-  @Test
-  fun `a renderNow failure fails the cell fast without waiting the render timeout`() {
+  test("a renderNow failure fails the cell fast without waiting the render timeout") {
     val projectDir = newTempFolder("matrix-render-throws")
     writeDescriptor(projectDir)
     val fetcher = MatrixRenderFetcher(factory = FakeFactory(throwOnRender = true))
@@ -174,8 +160,7 @@ class MatrixRenderFetcherTest {
     assertNull(ok.cells.single().png, "a renderNow failure must yield a null png")
   }
 
-  @Test
-  fun `missing descriptor returns DescriptorMissing`() {
+  test("missing descriptor returns DescriptorMissing") {
     val projectDir = newTempFolder("matrix-no-descriptor")
     val outcome =
       MatrixRenderFetcher(factory = FakeFactory())
@@ -188,8 +173,7 @@ class MatrixRenderFetcherTest {
     assertTrue(outcome is MatrixRenderFetcher.Outcome.DescriptorMissing)
   }
 
-  @Test
-  fun `open failure returns OpenFailed`() {
+  test("open failure returns OpenFailed") {
     val projectDir = newTempFolder("matrix-open-fails")
     writeDescriptor(projectDir)
     val outcome =
@@ -202,198 +186,204 @@ class MatrixRenderFetcherTest {
         )
     assertTrue(outcome is MatrixRenderFetcher.Outcome.OpenFailed)
   }
+}
 
-  // -------------------------------------------------------------------------
-  // Fake factory + session
+// -------------------------------------------------------------------------
+// Fake factory + session
 
-  private class FakeFactory(
-    private val rejectDevice: String? = null,
-    private val throwOnRender: Boolean = false,
-    private val coalesceWindow: Boolean = false,
-  ) : RenderSessionFactory {
-    override val backendKind: RenderSessionBackend = RenderSessionBackend.Subprocess
+private class FakeFactory(
+  private val rejectDevice: String? = null,
+  private val throwOnRender: Boolean = false,
+  private val coalesceWindow: Boolean = false,
+) : RenderSessionFactory {
+  override val backendKind: RenderSessionBackend = RenderSessionBackend.Subprocess
 
-    override fun open(config: RenderSessionConfig): RenderSession =
-      FakeSession(
-        renderRoot = File(config.workspaceRoot, "build/compose-previews/renders"),
-        rejectDevice = rejectDevice,
-        throwOnRender = throwOnRender,
-        coalesceWindow = coalesceWindow,
+  override fun open(config: RenderSessionConfig): RenderSession =
+    FakeSession(
+      renderRoot = File(config.workspaceRoot, "build/compose-previews/renders"),
+      rejectDevice = rejectDevice,
+      throwOnRender = throwOnRender,
+      coalesceWindow = coalesceWindow,
+    )
+}
+
+private class OpenFailFactory : RenderSessionFactory {
+  override val backendKind: RenderSessionBackend = RenderSessionBackend.Subprocess
+
+  override fun open(config: RenderSessionConfig): RenderSession =
+    throw RenderSessionException("simulated daemon open failure")
+}
+
+/**
+ * Minimal [RenderSession] modelling the daemon's async render: [renderNow] writes a PNG whose bytes
+ * encode the cell's overrides (so distinct overrides yield distinct bytes, identical ones yield
+ * identical bytes), then emits the `renderFinished` the fetcher waits on. A cell whose device
+ * matches [rejectDevice] is rejected instead.
+ */
+private class FakeSession(
+  private val renderRoot: File,
+  private val rejectDevice: String?,
+  private val throwOnRender: Boolean = false,
+  private val coalesceWindow: Boolean = false,
+) : RenderSession {
+  private val listeners = java.util.concurrent.CopyOnWriteArrayList<NotificationListener>()
+  private var counter = 0
+  private var inCoalesceWindow = false
+
+  override val workspaceRoot: String = renderRoot.absolutePath
+  override val modulePath: String = ":sample"
+  override val initializeResult: InitializeResult =
+    InitializeResult(
+      protocolVersion = 2,
+      daemonVersion = "fake",
+      pid = 0,
+      capabilities =
+        ServerCapabilities(
+          incrementalDiscovery = false,
+          sandboxRecycle = false,
+          leakDetection = emptyList(),
+        ),
+      classpathFingerprint = "",
+      manifest = Manifest(path = "", previewCount = 0),
+    )
+  override val backendKind: RenderSessionBackend = RenderSessionBackend.Subprocess
+
+  override fun setVisible(previewIds: List<String>) = Unit
+
+  override fun setFocus(previewIds: List<String>) = Unit
+
+  override fun fileChanged(path: String, kind: FileKind, changeType: ChangeType) = Unit
+
+  override fun renderNow(
+    previewIds: List<String>,
+    tier: RenderTier,
+    reason: String?,
+    overrides: PreviewOverrides?,
+    timeout: kotlin.time.Duration,
+  ): RenderNowResult {
+    val id = previewIds.single()
+    if (throwOnRender) throw RenderSessionException("simulated renderNow transport error")
+    if (rejectDevice != null && overrides?.device == rejectDevice) {
+      return RenderNowResult(
+        queued = emptyList(),
+        rejected = listOf(RejectedRender(id, "bad device")),
       )
-  }
-
-  private class OpenFailFactory : RenderSessionFactory {
-    override val backendKind: RenderSessionBackend = RenderSessionBackend.Subprocess
-
-    override fun open(config: RenderSessionConfig): RenderSession =
-      throw RenderSessionException("simulated daemon open failure")
-  }
-
-  /**
-   * Minimal [RenderSession] modelling the daemon's async render: [renderNow] writes a PNG whose
-   * bytes encode the cell's overrides (so distinct overrides yield distinct bytes, identical ones
-   * yield identical bytes), then emits the `renderFinished` the fetcher waits on. A cell whose
-   * device matches [rejectDevice] is rejected instead.
-   */
-  private class FakeSession(
-    private val renderRoot: File,
-    private val rejectDevice: String?,
-    private val throwOnRender: Boolean = false,
-    private val coalesceWindow: Boolean = false,
-  ) : RenderSession {
-    private val listeners = java.util.concurrent.CopyOnWriteArrayList<NotificationListener>()
-    private var counter = 0
-    private var inCoalesceWindow = false
-
-    override val workspaceRoot: String = renderRoot.absolutePath
-    override val modulePath: String = ":sample"
-    override val initializeResult: InitializeResult =
-      InitializeResult(
-        protocolVersion = 2,
-        daemonVersion = "fake",
-        pid = 0,
-        capabilities =
-          ServerCapabilities(
-            incrementalDiscovery = false,
-            sandboxRecycle = false,
-            leakDetection = emptyList(),
-          ),
-        classpathFingerprint = "",
-        manifest = Manifest(path = "", previewCount = 0),
-      )
-    override val backendKind: RenderSessionBackend = RenderSessionBackend.Subprocess
-
-    override fun setVisible(previewIds: List<String>) = Unit
-
-    override fun setFocus(previewIds: List<String>) = Unit
-
-    override fun fileChanged(path: String, kind: FileKind, changeType: ChangeType) = Unit
-
-    override fun renderNow(
-      previewIds: List<String>,
-      tier: RenderTier,
-      reason: String?,
-      overrides: PreviewOverrides?,
-      timeout: kotlin.time.Duration,
-    ): RenderNowResult {
-      val id = previewIds.single()
-      if (throwOnRender) throw RenderSessionException("simulated renderNow transport error")
-      if (rejectDevice != null && overrides?.device == rejectDevice) {
-        return RenderNowResult(
-          queued = emptyList(),
-          rejected = listOf(RejectedRender(id, "bad device")),
-        )
-      }
-      if (coalesceWindow && inCoalesceWindow) {
-        inCoalesceWindow = false
-        return RenderNowResult(
-          queued = emptyList(),
-          rejected =
-            listOf(
-              RejectedRender(
-                id,
-                "coalesced: override-bearing render already in flight for this previewId",
-              ),
+    }
+    if (coalesceWindow && inCoalesceWindow) {
+      inCoalesceWindow = false
+      return RenderNowResult(
+        queued = emptyList(),
+        rejected =
+          listOf(
+            RejectedRender(
+              id,
+              "coalesced: override-bearing render already in flight for this previewId",
             ),
-        )
+          ),
+      )
+    }
+    if (coalesceWindow) inCoalesceWindow = true
+    // Bytes derived purely from the overrides, so identical cells share bytes and different cells
+    // diverge — exactly the property the fetcher's per-cell hashing relies on.
+    val content =
+      "png:${overrides?.uiMode}:${overrides?.localeTag}:${overrides?.fontScale}:${overrides?.device}"
+    renderRoot.mkdirs()
+    val file = File(renderRoot, "$id-${counter++}.png").apply { writeBytes(content.toByteArray()) }
+    val params =
+      kotlinx.serialization.json.buildJsonObject {
+        put("id", id)
+        put("pngPath", file.absolutePath)
       }
-      if (coalesceWindow) inCoalesceWindow = true
-      // Bytes derived purely from the overrides, so identical cells share bytes and different cells
-      // diverge — exactly the property the fetcher's per-cell hashing relies on.
-      val content =
-        "png:${overrides?.uiMode}:${overrides?.localeTag}:${overrides?.fontScale}:${overrides?.device}"
-      renderRoot.mkdirs()
-      val file =
-        File(renderRoot, "$id-${counter++}.png").apply { writeBytes(content.toByteArray()) }
-      val params =
-        kotlinx.serialization.json.buildJsonObject {
-          put("id", id)
-          put("pngPath", file.absolutePath)
-        }
-      listeners.forEach { it.onNotification("renderFinished", params) }
-      return RenderNowResult(queued = previewIds, rejected = emptyList())
-    }
-
-    override fun fetchData(
-      previewId: String,
-      kind: String,
-      inline: Boolean,
-      params: JsonElement?,
-      timeout: kotlin.time.Duration,
-    ): DataFetchResult = error("unused")
-
-    override fun subscribeData(
-      previewId: String,
-      kind: String,
-      params: JsonElement?,
-      timeout: kotlin.time.Duration,
-    ): DataSubscribeResult = error("unused")
-
-    override fun unsubscribeData(
-      previewId: String,
-      kind: String,
-      timeout: kotlin.time.Duration,
-    ): DataSubscribeResult = error("unused")
-
-    override fun listExtensions(timeout: kotlin.time.Duration): ExtensionsListResult =
-      error("unused")
-
-    override fun enableExtensions(
-      ids: List<String>,
-      timeout: kotlin.time.Duration,
-    ): ExtensionsEnableResult =
-      ExtensionsEnableResult.Builder().also { it.newlyEnabled = ids }.build()
-
-    override fun disableExtensions(
-      ids: List<String>,
-      timeout: kotlin.time.Duration,
-    ): ExtensionsDisableResult = error("unused")
-
-    override fun historyList(
-      params: HistoryListParams,
-      timeout: kotlin.time.Duration,
-    ): HistoryListResult = error("unused")
-
-    override fun historyRead(
-      entryId: String,
-      inline: Boolean,
-      timeout: kotlin.time.Duration,
-    ): HistoryReadResultDto = error("unused")
-
-    override fun historyDiff(
-      fromId: String,
-      toId: String,
-      mode: HistoryDiffMode,
-      timeout: kotlin.time.Duration,
-    ): HistoryDiffResult = error("unused")
-
-    override fun recordingStart(
-      previewId: String,
-      fps: Int?,
-      scale: Float?,
-      overrides: PreviewOverrides?,
-      timeout: kotlin.time.Duration,
-    ): RecordingStartResult = error("unused")
-
-    override fun recordingScript(recordingId: String, events: List<RecordingScriptEvent>) =
-      error("unused")
-
-    override fun recordingStop(
-      recordingId: String,
-      timeout: kotlin.time.Duration,
-    ): RecordingStopResult = error("unused")
-
-    override fun recordingEncode(
-      recordingId: String,
-      format: RecordingFormat,
-      timeout: kotlin.time.Duration,
-    ): RecordingEncodeResult = error("unused")
-
-    override fun onNotification(listener: NotificationListener): AutoCloseable {
-      listeners.add(listener)
-      return AutoCloseable { listeners.remove(listener) }
-    }
-
-    override fun close() = Unit
+    listeners.forEach { it.onNotification("renderFinished", params) }
+    return RenderNowResult(queued = previewIds, rejected = emptyList())
   }
+
+  override fun fetchData(
+    previewId: String,
+    kind: String,
+    inline: Boolean,
+    params: JsonElement?,
+    timeout: kotlin.time.Duration,
+  ): DataFetchResult = error("unused")
+
+  override fun subscribeData(
+    previewId: String,
+    kind: String,
+    params: JsonElement?,
+    timeout: kotlin.time.Duration,
+  ): DataSubscribeResult = error("unused")
+
+  override fun unsubscribeData(
+    previewId: String,
+    kind: String,
+    timeout: kotlin.time.Duration,
+  ): DataSubscribeResult = error("unused")
+
+  override fun listExtensions(timeout: kotlin.time.Duration): ExtensionsListResult = error("unused")
+
+  override fun enableExtensions(
+    ids: List<String>,
+    timeout: kotlin.time.Duration,
+  ): ExtensionsEnableResult =
+    ExtensionsEnableResult.Builder().also { it.newlyEnabled = ids }.build()
+
+  override fun disableExtensions(
+    ids: List<String>,
+    timeout: kotlin.time.Duration,
+  ): ExtensionsDisableResult = error("unused")
+
+  override fun historyList(
+    params: HistoryListParams,
+    timeout: kotlin.time.Duration,
+  ): HistoryListResult = error("unused")
+
+  override fun historyRead(
+    entryId: String,
+    inline: Boolean,
+    timeout: kotlin.time.Duration,
+  ): HistoryReadResultDto = error("unused")
+
+  override fun historyDiff(
+    fromId: String,
+    toId: String,
+    mode: HistoryDiffMode,
+    timeout: kotlin.time.Duration,
+  ): HistoryDiffResult = error("unused")
+
+  override fun recordingStart(
+    previewId: String,
+    fps: Int?,
+    scale: Float?,
+    overrides: PreviewOverrides?,
+    timeout: kotlin.time.Duration,
+  ): RecordingStartResult = error("unused")
+
+  override fun recordingScript(recordingId: String, events: List<RecordingScriptEvent>) =
+    error("unused")
+
+  override fun recordingStop(
+    recordingId: String,
+    timeout: kotlin.time.Duration,
+  ): RecordingStopResult = error("unused")
+
+  override fun recordingEncode(
+    recordingId: String,
+    format: RecordingFormat,
+    timeout: kotlin.time.Duration,
+  ): RecordingEncodeResult = error("unused")
+
+  override fun onNotification(listener: NotificationListener): AutoCloseable {
+    listeners.add(listener)
+    return AutoCloseable { listeners.remove(listener) }
+  }
+
+  override fun close() = Unit
+}
+
+private fun newTempFolder(prefix: String): File =
+  java.nio.file.Files.createTempDirectory(prefix).toFile().also { it.deleteOnExit() }
+
+private fun writeDescriptor(projectDir: File) {
+  File(projectDir, "build/compose-previews").mkdirs()
+  File(projectDir, "build/compose-previews/daemon-launch.json").writeText("{}")
 }

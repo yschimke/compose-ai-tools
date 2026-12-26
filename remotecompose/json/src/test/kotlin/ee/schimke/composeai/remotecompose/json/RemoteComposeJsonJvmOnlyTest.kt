@@ -1,7 +1,7 @@
 package ee.schimke.composeai.remotecompose.json
 
 import com.google.common.truth.Truth.assertThat
-import org.junit.Test
+import de.infix.testBalloon.framework.core.testSuite
 
 /**
  * This module runs on a bare JVM, and that is a property rather than a coincidence.
@@ -21,13 +21,11 @@ import org.junit.Test
  * classpath, because an AAR reaching this module transitively is exactly the case a build-file
  * assertion would miss.
  */
-class RemoteComposeJsonJvmOnlyTest {
-
-  @Test
-  fun `no android runtime on the classpath`() {
+val RemoteComposeJsonJvmOnlyTest by testSuite {
+  test("no android runtime on the classpath") {
     val android =
       try {
-        Class.forName("android.graphics.Paint", false, javaClass.classLoader)
+        Class.forName("android.graphics.Paint", false, object {}.javaClass.classLoader)
       } catch (_: ClassNotFoundException) {
         null
       }
@@ -35,8 +33,7 @@ class RemoteComposeJsonJvmOnlyTest {
     assertThat(android).isNull()
   }
 
-  @Test
-  fun `both directions work with no android runtime`() {
+  test("both directions work with no android runtime") {
     val json =
       """{"header":{"width":10,"height":10},"root":[{"box":{"modifiers":[{"size":10.0}]}}]}"""
 

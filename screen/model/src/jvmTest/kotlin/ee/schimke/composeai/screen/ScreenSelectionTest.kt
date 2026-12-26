@@ -1,5 +1,6 @@
 package ee.schimke.composeai.screen
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.discovery.ChainLink
 import ee.schimke.composeai.discovery.ScreenDocument
 import ee.schimke.composeai.discovery.ScreenGenerator
@@ -7,71 +8,21 @@ import ee.schimke.composeai.discovery.ScreenNode
 import ee.schimke.composeai.discovery.ScreenSelection
 import ee.schimke.composeai.discovery.ScreenState
 import ee.schimke.composeai.discovery.ScreenValue
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 import kotlinx.serialization.json.Json
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
-import org.junit.Test
 
-class ScreenSelectionTest {
-  private fun label(text: String) =
-    ScreenNode("text", arguments = mapOf("text" to ScreenValue.Text(text)))
-
-  private fun document() =
-    ScreenDocument(
-      name = "SelectedScreen",
-      state = listOf(ScreenState("page", "kotlin.Int", ScreenValue.Whole(10))),
-      root =
-        ScreenNode(
-          componentId = "",
-          selection =
-            ScreenSelection(
-              ScreenValue.StateRead("page", "kotlin.Int"),
-              linkedMapOf("first" to ScreenValue.Whole(10), "second" to ScreenValue.Whole(20)),
-              elseSlot = "fallback",
-            ),
-          slots =
-            linkedMapOf(
-              "first" to listOf(label("First")),
-              "second" to listOf(label("Second")),
-              "fallback" to listOf(label("Unknown page")),
-            ),
-        ),
-    )
-
-  private fun generate(document: ScreenDocument) =
-    ScreenGenerator.generate(
-      document,
-      M3Palette.records,
-      expressionPackages = M3Palette.expressionPackages,
-    )
-
-  private fun emitted(document: ScreenDocument): String {
-    val result = generate(document)
-    assertTrue(result.toString(), result is ScreenGenerator.Result.Emitted)
-    return (result as ScreenGenerator.Result.Emitted).source
-  }
-
-  private fun refused(document: ScreenDocument, reason: String) {
-    val result = generate(document)
-    assertTrue(result.toString(), result is ScreenGenerator.Result.Refused)
-    assertTrue(
-      result.toString(),
-      (result as ScreenGenerator.Result.Refused).reasons.any { reason in it },
-    )
-  }
-
-  @Test
-  fun `cases use their values not their positions`() {
+val ScreenSelectionTest by testSuite {
+  test("cases use their values not their positions") {
     val source = emitted(document())
-    assertTrue(source, "when (page.value)" in source)
-    assertTrue(source, "10 -> {" in source)
-    assertTrue(source, "20 -> {" in source)
-    assertTrue(source, source.indexOf("10 ->") < source.indexOf("20 ->"))
-    assertTrue(source, "Unknown page" in source)
+    assertTrue("when (page.value)" in source, source)
+    assertTrue("10 -> {" in source, source)
+    assertTrue("20 -> {" in source, source)
+    assertTrue(source.indexOf("10 ->") < source.indexOf("20 ->"), source)
+    assertTrue("Unknown page" in source, source)
   }
 
-  @Test
-  fun `branches keep the ordinary editing and serialization paths`() {
+  test("branches keep the ordinary editing and serialization paths") {
     val original = document()
     val encoded = Json.encodeToString(ScreenDocument.serializer(), original)
     assertEquals(original, Json.decodeFromString(ScreenDocument.serializer(), encoded))
@@ -84,8 +35,7 @@ class ScreenSelectionTest {
     assertEquals(original.root.selection, edited.root.selection)
   }
 
-  @Test
-  fun `unmatched boolean selection has an empty fallback`() {
+  test("unmatched boolean selection has an empty fallback") {
     val original = document()
     val root =
       ScreenNode(
@@ -104,12 +54,11 @@ class ScreenSelectionTest {
           state = listOf(ScreenState("shown", "kotlin.Boolean", ScreenValue.Bool(false))),
         ),
       )
-    assertTrue(source, "true -> {" in source)
-    assertTrue(source, "else -> {}" in source)
+    assertTrue("true -> {" in source, source)
+    assertTrue("else -> {}" in source, source)
   }
 
-  @Test
-  fun `case types and subject declarations are checked`() {
+  test("case types and subject declarations are checked") {
     val original = document()
     val selection = requireNotNull(original.root.selection)
     refused(original.copy(state = emptyList()), "does not declare")
@@ -134,8 +83,7 @@ class ScreenSelectionTest {
     )
   }
 
-  @Test
-  fun `duplicate cases and dropped or reused branches refuse`() {
+  test("duplicate cases and dropped or reused branches refuse") {
     val original = document()
     val selection = requireNotNull(original.root.selection)
     refused(
@@ -162,8 +110,7 @@ class ScreenSelectionTest {
     )
   }
 
-  @Test
-  fun `unselected branches are validated and component arguments cannot disappear`() {
+  test("unselected branches are validated and component arguments cannot disappear") {
     val original = document()
     refused(
       original.copy(
@@ -182,8 +129,7 @@ class ScreenSelectionTest {
     )
   }
 
-  @Test
-  fun `float narrowing cannot create duplicate cases`() {
+  test("float narrowing cannot create duplicate cases") {
     val original = document()
     val root =
       original.root.copy(
@@ -206,8 +152,7 @@ class ScreenSelectionTest {
     )
   }
 
-  @Test
-  fun `selection preserves the containing layout receiver for modifiers`() {
+  test("selection preserves the containing layout receiver for modifiers") {
     val original = document()
     val text =
       label("Weighted").let { node ->
@@ -240,8 +185,7 @@ class ScreenSelectionTest {
     refused(original.copy(root = selection), "has no receiver")
   }
 
-  @Test
-  fun `string cases escape interpolation and quotes`() {
+  test("string cases escape interpolation and quotes") {
     val original = document()
     val selection =
       requireNotNull(original.root.selection)
@@ -260,6 +204,53 @@ class ScreenSelectionTest {
           state = listOf(ScreenState("page", "kotlin.String", ScreenValue.Text("ready"))),
         ),
       )
-    assertTrue(source, "\"\\\"\\\${value}\" ->" in source)
+    assertTrue("\"\\\"\\\${value}\" ->" in source, source)
   }
+}
+
+private fun label(text: String) =
+  ScreenNode("text", arguments = mapOf("text" to ScreenValue.Text(text)))
+
+private fun document() =
+  ScreenDocument(
+    name = "SelectedScreen",
+    state = listOf(ScreenState("page", "kotlin.Int", ScreenValue.Whole(10))),
+    root =
+      ScreenNode(
+        componentId = "",
+        selection =
+          ScreenSelection(
+            ScreenValue.StateRead("page", "kotlin.Int"),
+            linkedMapOf("first" to ScreenValue.Whole(10), "second" to ScreenValue.Whole(20)),
+            elseSlot = "fallback",
+          ),
+        slots =
+          linkedMapOf(
+            "first" to listOf(label("First")),
+            "second" to listOf(label("Second")),
+            "fallback" to listOf(label("Unknown page")),
+          ),
+      ),
+  )
+
+private fun generate(document: ScreenDocument) =
+  ScreenGenerator.generate(
+    document,
+    M3Palette.records,
+    expressionPackages = M3Palette.expressionPackages,
+  )
+
+private fun emitted(document: ScreenDocument): String {
+  val result = generate(document)
+  assertTrue(result is ScreenGenerator.Result.Emitted, result.toString())
+  return (result as ScreenGenerator.Result.Emitted).source
+}
+
+private fun refused(document: ScreenDocument, reason: String) {
+  val result = generate(document)
+  assertTrue(result is ScreenGenerator.Result.Refused, result.toString())
+  assertTrue(
+    (result as ScreenGenerator.Result.Refused).reasons.any { reason in it },
+    result.toString(),
+  )
 }

@@ -1,7 +1,7 @@
 package ee.schimke.composeai.cli
 
+import de.infix.testBalloon.framework.core.testSuite
 import java.io.File
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlin.test.fail
@@ -13,12 +13,8 @@ import kotlin.test.fail
  * that's read but unclassified silently breaks command detection (the value gets mistaken for the
  * subcommand), so we make it a compile-of-the-test failure instead of a runtime surprise.
  */
-class CliFlagsRegistryTest {
-  private val flagCallSite = Regex("""flagValue(?:sAll)?\(\s*"(--[a-z][a-z-]*)"""")
-  private val membershipCallSite = Regex(""""(--[a-z][a-z-]*)"\s+(?:in|!in)\s+(?:args|rawArgs)""")
-
-  @Test
-  fun `every flagValue call site is classified in CliFlags`() {
+val CliFlagsRegistryTest by testSuite {
+  test("every flagValue call site is classified in CliFlags") {
     val classified = CliFlags.VALUE_FLAGS + CliFlags.ATTACHED_OR_OPTIONAL_FLAGS
     val used =
       mainSources()
@@ -37,14 +33,12 @@ class CliFlagsRegistryTest {
     }
   }
 
-  @Test
-  fun `value and attached flag sets are disjoint`() {
+  test("value and attached flag sets are disjoint") {
     val overlap = CliFlags.VALUE_FLAGS intersect CliFlags.ATTACHED_OR_OPTIONAL_FLAGS
     assertEquals(emptySet(), overlap, "a flag cannot be both value-consuming and attached/optional")
   }
 
-  @Test
-  fun `flags read by commands are present in a command allowlist`() {
+  test("flags read by commands are present in a command allowlist") {
     val used =
       mainSources()
         .flatMap { file ->
@@ -63,8 +57,7 @@ class CliFlagsRegistryTest {
     )
   }
 
-  @Test
-  fun `findCommandIndex skips value flags and their values`() {
+  test("findCommandIndex skips value flags and their values") {
     assertEquals(0, CliFlags.findCommandIndex(arrayOf("show")))
     assertEquals(2, CliFlags.findCommandIndex(arrayOf("--module", ":app", "show")))
     assertEquals(2, CliFlags.findCommandIndex(arrayOf("--catalog-max-images", "2500", "serve")))
@@ -95,22 +88,19 @@ class CliFlagsRegistryTest {
     assertEquals(2, CliFlags.findCommandIndex(arrayOf("-o", "out.png", "render")))
   }
 
-  @Test
-  fun `findCommandIndex treats optional-value flags as non-consuming`() {
+  test("findCommandIndex treats optional-value flags as non-consuming") {
     // --images is optional-value (bare --images means auto): a bare token after it is the command,
     // not its value.
     assertEquals(1, CliFlags.findCommandIndex(arrayOf("--images", "show")))
     assertEquals(1, CliFlags.findCommandIndex(arrayOf("--contact-sheet", "render-matrix")))
   }
 
-  @Test
-  fun `findCommandIndex returns -1 when argv is all flags`() {
+  test("findCommandIndex returns -1 when argv is all flags") {
     assertEquals(-1, CliFlags.findCommandIndex(arrayOf("--json")))
     assertEquals(-1, CliFlags.findCommandIndex(arrayOf("--module", ":app")))
   }
 
-  @Test
-  fun `firstPositional skips leading valued flags so nested subcommands resolve`() {
+  test("firstPositional skips leading valued flags so nested subcommands resolve") {
     // The grouped form `capture --module :app bundle pack` hands BundleCommand
     // ["--module", ":app", "pack"]; its subcommand is `pack`, not the flag value `:app`.
     assertEquals("pack", CliFlags.firstPositional(listOf("--module", ":app", "pack")))
@@ -118,20 +108,24 @@ class CliFlagsRegistryTest {
     assertEquals("list", CliFlags.firstPositional(listOf("list", "--json")))
     assertEquals(null, CliFlags.firstPositional(listOf("--module", ":app")))
   }
+}
 
-  private val sourceDir: File
-    get() = File(repoRoot(), "cli/src/main/kotlin/ee/schimke/composeai/cli")
+private val flagCallSite = Regex("""flagValue(?:sAll)?\(\s*"(--[a-z][a-z-]*)"""")
 
-  private fun mainSources(): List<File> =
-    sourceDir.walkTopDown().filter { it.isFile && it.extension == "kt" }.toList()
+private val membershipCallSite = Regex(""""(--[a-z][a-z-]*)"\s+(?:in|!in)\s+(?:args|rawArgs)""")
 
-  /** Walk up from the test working dir (the `:cli` project dir) to the repo root. */
-  private fun repoRoot(): File {
-    var dir: File? = File(System.getProperty("user.dir")).absoluteFile
-    while (dir != null) {
-      if (File(dir, "settings.gradle.kts").isFile) return dir
-      dir = dir.parentFile
-    }
-    error("could not locate repo root (settings.gradle.kts) from ${System.getProperty("user.dir")}")
+private val sourceDir: File
+  get() = File(repoRoot(), "cli/src/main/kotlin/ee/schimke/composeai/cli")
+
+private fun mainSources(): List<File> =
+  sourceDir.walkTopDown().filter { it.isFile && it.extension == "kt" }.toList()
+
+/** Walk up from the test working dir (the `:cli` project dir) to the repo root. */
+private fun repoRoot(): File {
+  var dir: File? = File(System.getProperty("user.dir")).absoluteFile
+  while (dir != null) {
+    if (File(dir, "settings.gradle.kts").isFile) return dir
+    dir = dir.parentFile
   }
+  error("could not locate repo root (settings.gradle.kts) from ${System.getProperty("user.dir")}")
 }

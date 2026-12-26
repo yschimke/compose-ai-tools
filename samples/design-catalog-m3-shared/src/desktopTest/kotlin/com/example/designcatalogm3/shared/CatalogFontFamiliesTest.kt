@@ -2,7 +2,7 @@ package com.example.designcatalogm3.shared
 
 import androidx.compose.material3.Typography
 import androidx.compose.ui.text.font.FontFamily
-import kotlin.test.Test
+import de.infix.testBalloon.framework.core.testSuite
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
@@ -13,10 +13,8 @@ import kotlin.test.assertTrue
  * hardcoded in the catalog. Pure-logic codec (the `namedFontFamily` resolution is exercised by the
  * render, not here), like [CatalogColorSchemeTest].
  */
-class CatalogFontFamiliesTest {
-
-  @Test
-  fun `families round-trip through the theme_fonts wire form`() {
+val CatalogFontFamiliesTest by testSuite {
+  test("families round-trip through the theme_fonts wire form") {
     val families =
       mapOf("display" to "Orbitron", "body" to "Space Grotesk", "label" to "Space Grotesk")
     val blob = serializeCatalogFontFamilies(families)
@@ -24,8 +22,7 @@ class CatalogFontFamiliesTest {
     assertEquals(families, parseCatalogFontFamilies(blob))
   }
 
-  @Test
-  fun `serialize emits only known groups in canonical order`() {
+  test("serialize emits only known groups in canonical order") {
     // Insertion order (body before display) must not leak — canonical order is display→…→label.
     val blob =
       serializeCatalogFontFamilies(
@@ -34,8 +31,7 @@ class CatalogFontFamiliesTest {
     assertEquals("families:display=Orbitron,body=Space Grotesk", blob)
   }
 
-  @Test
-  fun `serialize drops blank families and empties to no-override`() {
+  test("serialize drops blank families and empties to no-override") {
     assertEquals(
       "families:display=Orbitron",
       serializeCatalogFontFamilies(mapOf("display" to "Orbitron", "body" to "  ")),
@@ -44,8 +40,7 @@ class CatalogFontFamiliesTest {
     assertEquals("", serializeCatalogFontFamilies(mapOf("display" to "")))
   }
 
-  @Test
-  fun `parse ignores unknown groups and blank families`() {
+  test("parse ignores unknown groups and blank families") {
     val parsed =
       parseCatalogFontFamilies(
         "families:display=Orbitron,mono=JetBrains Mono,title=,body=Space Grotesk",
@@ -54,16 +49,14 @@ class CatalogFontFamiliesTest {
     assertEquals(mapOf("display" to "Orbitron", "body" to "Space Grotesk"), parsed)
   }
 
-  @Test
-  fun `parse without the prefix is a no-op override`() {
+  test("parse without the prefix is a no-op override") {
     assertEquals(emptyMap(), parseCatalogFontFamilies(""))
     assertEquals(emptyMap(), parseCatalogFontFamilies("Orbitron"))
     // A bare name (the theme.font knob's shape) must not be mistaken for a families blob.
     assertEquals(emptyMap(), parseCatalogFontFamilies("Space Grotesk"))
   }
 
-  @Test
-  fun `a family name with spaces survives the codec`() {
+  test("a family name with spaces survives the codec") {
     // "Space Grotesk" / "JetBrains Mono" carry spaces; the split is on ','/'=' only, so they ride
     // intact — the render then resolves them via namedFontFamily against the vendored faces.
     val roundTrip =
@@ -73,8 +66,7 @@ class CatalogFontFamiliesTest {
 
   // Generic families stand in for the vendored Orbitron/Space Grotesk faces — the apply logic only
   // cares that the right FontFamily lands on the right role group's three sizes.
-  @Test
-  fun `apply swaps each role group's face against the vendored map`() {
+  test("apply swaps each role group's face against the vendored map") {
     val named = mapOf("Orbitron" to FontFamily.Serif, "Space Grotesk" to FontFamily.Monospace)
     val out =
       catalogApplyFontFamilies(
@@ -95,8 +87,7 @@ class CatalogFontFamiliesTest {
     assertEquals(Typography().labelLarge.fontFamily, out.labelLarge.fontFamily)
   }
 
-  @Test
-  fun `apply degrades an unvendored family to the fallback and empty to base`() {
+  test("apply degrades an unvendored family to the fallback and empty to base") {
     val out =
       catalogApplyFontFamilies(
         Typography(),

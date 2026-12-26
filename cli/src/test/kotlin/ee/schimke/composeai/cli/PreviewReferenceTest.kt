@@ -1,5 +1,6 @@
 package ee.schimke.composeai.cli
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.previewdata.CaptureResult
 import ee.schimke.composeai.previewdata.PreviewInfo
 import ee.schimke.composeai.previewdata.PreviewManifest
@@ -7,7 +8,6 @@ import ee.schimke.composeai.previewdata.PreviewModule
 import ee.schimke.composeai.previewdata.PreviewParams
 import ee.schimke.composeai.previewdata.PreviewResult
 import java.io.File
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
@@ -28,17 +28,14 @@ import kotlin.test.assertTrue
  * the `--filter` rule, which is what people typed at these commands before there was a flag to
  * catch it.
  */
-class PreviewReferenceTest {
+val PreviewReferenceTest by testSuite {
 
   // ---------- the reference rule itself ----------
-
-  @Test
-  fun `an exact id is a reference`() {
+  test("an exact id is a reference") {
     assertTrue(previewMatchesReference("HomePreview", "HomePreview"))
   }
 
-  @Test
-  fun `a fully qualified Class function reference resolves through the row metadata`() {
+  test("a fully qualified Class function reference resolves through the row metadata") {
     // Not reachable by substring: the id carries neither the package nor the class.
     assertTrue(
       previewMatchesReference(
@@ -50,8 +47,7 @@ class PreviewReferenceTest {
     )
   }
 
-  @Test
-  fun `a bare function name is a reference even when the id is decorated`() {
+  test("a bare function name is a reference even when the id is decorated") {
     assertTrue(
       previewMatchesReference(
         "Home",
@@ -62,13 +58,11 @@ class PreviewReferenceTest {
     )
   }
 
-  @Test
-  fun `a case-insensitive substring of the id is a reference`() {
+  test("a case-insensitive substring of the id is a reference") {
     assertTrue(previewMatchesReference("homeprev", "HomePreview"))
   }
 
-  @Test
-  fun `an unrelated reference matches nothing`() {
+  test("an unrelated reference matches nothing") {
     assertFalse(
       previewMatchesReference(
         "Settings",
@@ -79,16 +73,13 @@ class PreviewReferenceTest {
     )
   }
 
-  @Test
-  fun `the class-function form is not honoured without the row metadata`() {
+  test("the class-function form is not honoured without the row metadata") {
     // Documented limitation of the id-only call sites: the FQN form needs the manifest row.
     assertFalse(previewMatchesReference("com.example.HomeKt.HomePreview", id = "HomePreview"))
   }
 
   // ---------- row filtering (`show`, `list`, `render`, report commands) ----------
-
-  @Test
-  fun `preview narrows the printed rows`() {
+  test("preview narrows the printed rows") {
     // Pre-#3744 this returned all three: `--preview` was parsed by nobody and dropped on the floor.
     val cmd = TestableCommand(listOf("--preview", "SettingsPreview"))
 
@@ -97,8 +88,7 @@ class PreviewReferenceTest {
     assertEquals(listOf("SettingsPreview"), filtered.map { it.id })
   }
 
-  @Test
-  fun `preview accepts the fully qualified form on the render commands too`() {
+  test("preview accepts the fully qualified form on the render commands too") {
     val cmd = TestableCommand(listOf("--preview", "com.example.SettingsKt.SettingsPreview"))
 
     val filtered = cmd.applyFiltersFor(listOf(row("HomePreview"), row("SettingsPreview")))
@@ -106,8 +96,7 @@ class PreviewReferenceTest {
     assertEquals(listOf("SettingsPreview"), filtered.map { it.id })
   }
 
-  @Test
-  fun `preview selects every id it is a substring of`() {
+  test("preview selects every id it is a substring of") {
     // Deliberate: the rule is a per-preview predicate, so `--preview Home` behaves like
     // `--filter Home` rather than resolving to the one exactly-named preview. `--id` is the
     // exact-match selector.
@@ -118,8 +107,7 @@ class PreviewReferenceTest {
     assertEquals(listOf("Home", "HomeDetail"), filtered.map { it.id })
   }
 
-  @Test
-  fun `preview intersects with filter rather than replacing it`() {
+  test("preview intersects with filter rather than replacing it") {
     val cmd = TestableCommand(listOf("--preview", "Home", "--filter", "Detail"))
 
     val filtered = cmd.applyFiltersFor(listOf(row("Home"), row("HomeDetail"), row("Settings")))
@@ -127,8 +115,7 @@ class PreviewReferenceTest {
     assertEquals(listOf("HomeDetail"), filtered.map { it.id })
   }
 
-  @Test
-  fun `no preview flag still selects everything`() {
+  test("no preview flag still selects everything") {
     val cmd = TestableCommand(emptyList())
 
     val filtered = cmd.applyFiltersFor(listOf(row("Home"), row("Settings")))
@@ -136,17 +123,14 @@ class PreviewReferenceTest {
     assertEquals(listOf("Home", "Settings"), filtered.map { it.id })
   }
 
-  @Test
-  fun `a blank preview value is treated as absent rather than as a match-everything filter`() {
+  test("a blank preview value is treated as absent rather than as a match-everything filter") {
     val cmd = TestableCommand(listOf("--preview", "   "))
 
     assertEquals(2, cmd.applyFiltersFor(listOf(row("Home"), row("Settings"))).size)
   }
 
   // ---------- module selection (which modules are built at all) ----------
-
-  @Test
-  fun `preview drops the modules that declare no matching preview`() {
+  test("preview drops the modules that declare no matching preview") {
     val app = module(":app")
     val wear = module(":wear")
 
@@ -163,9 +147,7 @@ class PreviewReferenceTest {
   }
 
   // ---------- gradle narrowing (the expensive half — issue #3730's property) ----------
-
-  @Test
-  fun `preview narrows the gradle render to the referenced preview`() {
+  test("preview narrows the gradle render to the referenced preview") {
     // The whole point of the issue: without this, the run pays for every preview in the module.
     val app = module(":app")
 
@@ -184,8 +166,7 @@ class PreviewReferenceTest {
     assertEquals(setOf("HomePreview"), scope.renderedIds)
   }
 
-  @Test
-  fun `a fully qualified preview reference narrows the gradle render too`() {
+  test("a fully qualified preview reference narrows the gradle render too") {
     val app = module(":app")
 
     val scope =
@@ -199,8 +180,7 @@ class PreviewReferenceTest {
     assertEquals(setOf("SettingsPreview"), scope.renderedIds)
   }
 
-  @Test
-  fun `a preview reference that selects everything declines to narrow`() {
+  test("a preview reference that selects everything declines to narrow") {
     // Same rule the other selectors follow: a filter that buys nothing costs the build cache.
     val app = module(":app")
 
@@ -215,45 +195,45 @@ class PreviewReferenceTest {
     assertEquals(emptyList(), scope.gradleArgs)
     assertNull(scope.renderedIds)
   }
-
-  // ---------- helpers ----------
-
-  /** Test-only [Command] subclass re-exposing the protected request filter. `run()` is unused. */
-  private class TestableCommand(args: List<String>) : Command(args) {
-    override fun run() = Unit
-
-    fun applyFiltersFor(results: List<PreviewResult>): List<PreviewResult> = applyFilters(results)
-  }
-
-  private fun module(path: String): PreviewModule =
-    PreviewModule(path, File("/tmp/compose-preview-test/${path.replace(':', '/')}"))
-
-  private fun manifest(
-    module: PreviewModule,
-    vararg ids: String,
-  ): Pair<PreviewModule, PreviewManifest> =
-    module to
-      PreviewManifest(
-        module = module.gradlePath,
-        variant = "debug",
-        previews =
-          ids.map { id ->
-            PreviewInfo(
-              id = id,
-              functionName = id,
-              className = "com.example.PreviewsKt",
-              params = PreviewParams(kind = "COMPOSE"),
-            )
-          },
-      )
-
-  private fun row(id: String): PreviewResult =
-    PreviewResult(
-      id = id,
-      module = ":app",
-      functionName = id,
-      className = "com.example.${id.removeSuffix("Preview")}Kt",
-      captures = listOf(CaptureResult(pngPath = "/tmp/$id.png")),
-      pngPath = "/tmp/$id.png",
-    )
 }
+
+// ---------- helpers ----------
+
+/** Test-only [Command] subclass re-exposing the protected request filter. `run()` is unused. */
+private class TestableCommand(args: List<String>) : Command(args) {
+  override fun run() = Unit
+
+  fun applyFiltersFor(results: List<PreviewResult>): List<PreviewResult> = applyFilters(results)
+}
+
+private fun module(path: String): PreviewModule =
+  PreviewModule(path, File("/tmp/compose-preview-test/${path.replace(':', '/')}"))
+
+private fun manifest(
+  module: PreviewModule,
+  vararg ids: String,
+): Pair<PreviewModule, PreviewManifest> =
+  module to
+    PreviewManifest(
+      module = module.gradlePath,
+      variant = "debug",
+      previews =
+        ids.map { id ->
+          PreviewInfo(
+            id = id,
+            functionName = id,
+            className = "com.example.PreviewsKt",
+            params = PreviewParams(kind = "COMPOSE"),
+          )
+        },
+    )
+
+private fun row(id: String): PreviewResult =
+  PreviewResult(
+    id = id,
+    module = ":app",
+    functionName = id,
+    className = "com.example.${id.removeSuffix("Preview")}Kt",
+    captures = listOf(CaptureResult(pngPath = "/tmp/$id.png")),
+    pngPath = "/tmp/$id.png",
+  )

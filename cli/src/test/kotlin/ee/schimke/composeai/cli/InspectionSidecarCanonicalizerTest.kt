@@ -1,6 +1,6 @@
 package ee.schimke.composeai.cli
 
-import kotlin.test.Test
+import de.infix.testBalloon.framework.core.testSuite
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -8,9 +8,8 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
-class InspectionSidecarCanonicalizerTest {
-  @Test
-  fun `same inspection tree from different renderer processes has identical bytes`() {
+val InspectionSidecarCanonicalizerTest by testSuite {
+  test("same inspection tree from different renderer processes has identical bytes") {
     val first =
       InspectionSidecarCanonicalizer.canonicalize(
         semanticsById = mapOf("preview" to semantics(rootId = "651", buttonId = "655")),
@@ -63,8 +62,7 @@ class InspectionSidecarCanonicalizerTest {
     assertTrue("layout:r/0" in layoutText)
   }
 
-  @Test
-  fun `malformed future sidecars pass through unchanged`() {
+  test("malformed future sidecars pass through unchanged") {
     val semantics = "not-json".encodeToByteArray()
     val layout = "[]".encodeToByteArray()
 
@@ -78,8 +76,7 @@ class InspectionSidecarCanonicalizerTest {
     assertContentEquals(layout, result.layoutById.getValue("preview"))
   }
 
-  @Test
-  fun `authored strings and future keyed children pass through unchanged`() {
+  test("authored strings and future keyed children pass through unchanged") {
     val authored =
       """{"root":{"nodeId":"1","layoutText":"account.name@abcdef.com"}}""".encodeToByteArray()
     val futureChildren =
@@ -96,24 +93,25 @@ class InspectionSidecarCanonicalizerTest {
       result.layoutById.getValue("authored").decodeToString().contains("account.name@abcdef.com"),
     )
   }
+}
 
-  private fun semantics(rootId: String, buttonId: String): ByteArray =
-    """
+private fun semantics(rootId: String, buttonId: String): ByteArray =
+  """
     {"root":{"nodeId":"$rootId","ref":"r","boundsInRoot":"0,0,100,100","children":[
       {"nodeId":"$buttonId","ref":"r/role:Button","boundsInRoot":"10,10,90,60","role":"Button"}
     ]}}
     """
-      .trimIndent()
-      .encodeToByteArray()
+    .trimIndent()
+    .encodeToByteArray()
 
-  private fun layout(
-    rootId: String,
-    wrapperId: String,
-    buttonId: String,
-    runtimeHash: String,
-    lambdaAddress: String,
-  ): ByteArray =
-    """
+private fun layout(
+  rootId: String,
+  wrapperId: String,
+  buttonId: String,
+  runtimeHash: String,
+  lambdaAddress: String,
+): ByteArray =
+  """
     {"root":{"nodeId":"$rootId","component":"Root","bounds":{"left":0,"top":0,"right":100,"bottom":100},"modifiers":[
       {"name":"insets","properties":{"windowInsets":"androidx.compose.ui.platform.EmptyPlatformWindowInsets@$runtimeHash"}}
     ],"children":[
@@ -124,9 +122,8 @@ class InspectionSidecarCanonicalizerTest {
       ]}
     ]}}
     """
-      .trimIndent()
-      .encodeToByteArray()
+    .trimIndent()
+    .encodeToByteArray()
 
-  private fun kotlinx.serialization.json.JsonElement.jsonObjectArray() =
-    (this as kotlinx.serialization.json.JsonArray).map { it.jsonObject }
-}
+private fun kotlinx.serialization.json.JsonElement.jsonObjectArray() =
+  (this as kotlinx.serialization.json.JsonArray).map { it.jsonObject }

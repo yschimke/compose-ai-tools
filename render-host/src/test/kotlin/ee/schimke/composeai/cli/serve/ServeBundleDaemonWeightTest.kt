@@ -1,8 +1,8 @@
 package ee.schimke.composeai.cli.serve
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.daemon.protocol.DaemonLaunchDescriptor
 import java.io.File
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlinx.serialization.json.Json
 
@@ -13,36 +13,8 @@ import kotlinx.serialization.json.Json
  * Android catalog would be charged as a cheap desktop daemon and undercut the live-seat budget's
  * OOM protection.
  */
-class ServeBundleDaemonWeightTest {
-
-  private val json = Json { encodeDefaults = true }
-
-  private fun descriptorFile(
-    systemProperties: Map<String, String>,
-    jvmArgs: List<String> = emptyList(),
-  ): File {
-    val descriptor =
-      DaemonLaunchDescriptor.Builder(
-          schemaVersion = 2,
-          modulePath = ":catalog",
-          variant = "debug",
-          enabled = true,
-          mainClass = "ee.schimke.composeai.daemon.DaemonMain",
-          classpath = listOf("app.jar"),
-          jvmArgs = jvmArgs,
-          systemProperties = systemProperties,
-          workingDirectory = ".",
-          manifestPath = "previews.json",
-        )
-        .build()
-    return File.createTempFile("daemon-launch", ".json").apply {
-      deleteOnExit()
-      writeText(json.encodeToString(DaemonLaunchDescriptor.serializer(), descriptor))
-    }
-  }
-
-  @Test
-  fun `an Android descriptor (robolectric sysprops) is charged the Android weight`() {
+val ServeBundleDaemonWeightTest by testSuite {
+  test("an Android descriptor (robolectric sysprops) is charged the Android weight") {
     val file =
       descriptorFile(
         systemProperties =
@@ -54,8 +26,7 @@ class ServeBundleDaemonWeightTest {
     )
   }
 
-  @Test
-  fun `robolectric flags carried as jvm args are also detected`() {
+  test("robolectric flags carried as jvm args are also detected") {
     val file =
       descriptorFile(
         systemProperties = emptyMap(),
@@ -71,8 +42,7 @@ class ServeBundleDaemonWeightTest {
     )
   }
 
-  @Test
-  fun `a desktop descriptor (no robolectric) keeps weight 1`() {
+  test("a desktop descriptor (no robolectric) keeps weight 1") {
     val file =
       descriptorFile(
         systemProperties = mapOf("composeai.daemon.userClassDirs" to "classes"),
@@ -81,11 +51,36 @@ class ServeBundleDaemonWeightTest {
     assertEquals(1, ServeBundleDaemon.liveSeatWeightForDescriptor(file))
   }
 
-  @Test
-  fun `a missing or unreadable descriptor defaults to weight 1`() {
+  test("a missing or unreadable descriptor defaults to weight 1") {
     assertEquals(
       1,
       ServeBundleDaemon.liveSeatWeightForDescriptor(File("/no/such/daemon-launch.json")),
     )
+  }
+}
+
+private val json = Json { encodeDefaults = true }
+
+private fun descriptorFile(
+  systemProperties: Map<String, String>,
+  jvmArgs: List<String> = emptyList(),
+): File {
+  val descriptor =
+    DaemonLaunchDescriptor.Builder(
+        schemaVersion = 2,
+        modulePath = ":catalog",
+        variant = "debug",
+        enabled = true,
+        mainClass = "ee.schimke.composeai.daemon.DaemonMain",
+        classpath = listOf("app.jar"),
+        jvmArgs = jvmArgs,
+        systemProperties = systemProperties,
+        workingDirectory = ".",
+        manifestPath = "previews.json",
+      )
+      .build()
+  return File.createTempFile("daemon-launch", ".json").apply {
+    deleteOnExit()
+    writeText(json.encodeToString(DaemonLaunchDescriptor.serializer(), descriptor))
   }
 }

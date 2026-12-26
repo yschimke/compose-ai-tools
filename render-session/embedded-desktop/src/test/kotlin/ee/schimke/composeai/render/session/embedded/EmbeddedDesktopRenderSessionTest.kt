@@ -1,11 +1,11 @@
 package ee.schimke.composeai.render.session.embedded
 
 import com.google.common.truth.Truth.assertThat
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.render.session.RenderSessionBackend
 import ee.schimke.composeai.render.session.RenderSessionConfig
 import ee.schimke.composeai.render.session.RenderSessionException
 import java.io.File
-import org.junit.Test
 
 /**
  * Smoke coverage for the embedded Desktop backend. Opening a real session needs the daemon-launch
@@ -16,21 +16,17 @@ import org.junit.Test
  * These tests cover the error-handling and contract surface that doesn't need a live daemon:
  * descriptor-missing, the `isAvailable()` probe, the `RenderSessionBackend.Embedded` advertisement.
  */
-class EmbeddedDesktopRenderSessionTest {
-
-  @Test
-  fun `backend kind is Embedded`() {
+val EmbeddedDesktopRenderSessionTest by testSuite {
+  test("backend kind is Embedded") {
     assertThat(EmbeddedDesktopRenderSessions.backendKind).isEqualTo(RenderSessionBackend.Embedded)
   }
 
-  @Test
-  fun `isAvailable returns true when the daemon classpath is on the calling JVM`() {
+  test("isAvailable returns true when the daemon classpath is on the calling JVM") {
     // This module has `:daemon:desktop` on its runtime classpath, so the probe must resolve.
     assertThat(EmbeddedDesktopRenderSessions.isAvailable()).isTrue()
   }
 
-  @Test
-  fun `open throws cleanly when the descriptor file is missing`() {
+  test("open throws cleanly when the descriptor file is missing") {
     val tempDir = java.nio.file.Files.createTempDirectory("embedded-desktop-test").toFile()
     tempDir.deleteOnExit()
     val missingDescriptor = File(tempDir, "build/compose-previews/daemon-launch.json")
@@ -47,8 +43,7 @@ class EmbeddedDesktopRenderSessionTest {
     assertThat(ex.message).contains(missingDescriptor.path)
   }
 
-  @Test
-  fun `open throws cleanly when the descriptor is unreadable JSON`() {
+  test("open throws cleanly when the descriptor is unreadable JSON") {
     val tempDir = java.nio.file.Files.createTempDirectory("embedded-desktop-test-bad").toFile()
     tempDir.deleteOnExit()
     val badDescriptor =

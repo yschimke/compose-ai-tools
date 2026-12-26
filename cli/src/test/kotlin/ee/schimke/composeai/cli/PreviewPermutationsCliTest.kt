@@ -1,22 +1,13 @@
 package ee.schimke.composeai.cli
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.previewdata.Capture
 import ee.schimke.composeai.previewdata.PreviewInfo
 import ee.schimke.composeai.previewdata.PreviewParams
-import kotlin.test.Test
 import kotlin.test.assertEquals
 
-class PreviewPermutationsCliTest {
-  private fun preview(id: String, provider: String? = null) =
-    PreviewInfo(
-      id = id,
-      functionName = id,
-      className = "com.example.PreviewsKt",
-      params = PreviewParams(kind = "COMPOSE", previewParameterProviderClassName = provider),
-    )
-
-  @Test
-  fun `a phone preview's large font sibling is 2x`() {
+val PreviewPermutationsCliTest by testSuite {
+  test("a phone preview's large font sibling is 2x") {
     val base = preview("HomePreview")
     val large = PreviewPermutationsCli.expand(listOf(base), listOf("accessibility")).last()
 
@@ -24,8 +15,7 @@ class PreviewPermutationsCliTest {
     assertEquals(2.0f, PreviewPermutationsCli.overridesFor(base, large)?.fontScale)
   }
 
-  @Test
-  fun `a Glance Wear widget's large font sibling uses the Wear check scale`() {
+  test("a Glance Wear widget's large font sibling uses the Wear check scale") {
     // Named exactly as the Gradle plugin's PreviewPermutations names it, so a CLI read of the
     // plugin's renders finds the same file.
     val base =
@@ -39,8 +29,7 @@ class PreviewPermutationsCliTest {
     assertEquals(1.24f, PreviewPermutationsCli.overridesFor(base, large)?.fontScale)
   }
 
-  @Test
-  fun `PreviewPermutationsCli skips DWF watch face entries when expanding accessibility`() {
+  test("PreviewPermutationsCli skips DWF watch face entries when expanding accessibility") {
     val previews =
       listOf(
         PreviewInfo(
@@ -74,3 +63,11 @@ class PreviewPermutationsCliTest {
     )
   }
 }
+
+private fun preview(id: String, provider: String? = null) =
+  PreviewInfo(
+    id = id,
+    functionName = id,
+    className = "com.example.PreviewsKt",
+    params = PreviewParams(kind = "COMPOSE", previewParameterProviderClassName = provider),
+  )

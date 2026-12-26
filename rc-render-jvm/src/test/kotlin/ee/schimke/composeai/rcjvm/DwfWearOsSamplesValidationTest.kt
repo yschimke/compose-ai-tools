@@ -3,6 +3,7 @@ package ee.schimke.composeai.rcjvm
 import androidx.compose.remote.core.Operation
 import androidx.compose.remote.core.RemoteComposeBuffer
 import com.google.common.truth.Truth.assertThat
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.rccreation.dwf.DwfComplicationSeed
 import ee.schimke.composeai.rccreation.dwf.DwfParser
 import ee.schimke.composeai.rccreation.dwf.DwfRenderOptions
@@ -18,108 +19,9 @@ import javax.imageio.ImageIO
 import kotlin.math.abs
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
-import org.junit.Test
 
-class DwfWearOsSamplesValidationTest {
-
-  private fun sampleResDir(sampleName: String): File {
-    val url =
-      checkNotNull(
-        javaClass.classLoader.getResource("wear-os-samples/$sampleName/raw/watchface.xml"),
-      ) {
-        "Missing wear-os-samples/$sampleName/raw/watchface.xml test resource"
-      }
-    return File(url.toURI()).parentFile.parentFile
-  }
-
-  private fun compileAndRenderSample(
-    sampleName: String,
-    hour: Int,
-    minute: Int,
-    second: Int,
-    year: Int = 2026,
-    month: Int = 11,
-    dayOfMonth: Int = 18,
-    options: DwfRenderOptions = DwfRenderOptions(),
-    seeds: Map<String, RcNamedValue> = emptyMap(),
-    exportArtifacts: Boolean = true,
-  ): Pair<BufferedImage, BufferedImage> {
-    val resDir = sampleResDir(sampleName)
-    val xmlFile = File(resDir, "raw/watchface.xml")
-    val refFile = File(resDir, "drawable/preview.png")
-    assertThat(xmlFile.isFile).isTrue()
-    assertThat(refFile.isFile).isTrue()
-
-    val resolver = DwfResourceDirectoryResolver(listOf(resDir))
-    val doc = DwfParser.parse(xmlFile.readText(), resolver)
-    val rcBytes = runBlocking { captureDwfRemoteDocumentBytes(doc, resolver, options) }
-    assertThat(rcBytes.size).isGreaterThan(128)
-
-    val pngBytes =
-      renderDwfDocumentToPng(
-        bytes = rcBytes,
-        widthPx = 450,
-        heightPx = 450,
-        hour = hour,
-        minute = minute,
-        second = second,
-        seeds = seeds,
-        year = year,
-        month = month,
-        dayOfMonth = dayOfMonth,
-      )
-    val rendered = checkNotNull(ImageIO.read(ByteArrayInputStream(pngBytes)))
-    val rawReference = checkNotNull(ImageIO.read(refFile))
-    val reference = scaleTo450(rawReference)
-    assertThat(rendered.width).isEqualTo(reference.width)
-    assertThat(rendered.height).isEqualTo(reference.height)
-
-    val exportDir = System.getProperty("dwf.validation.exportDir")?.takeIf { it.isNotBlank() }
-    if (exportDir != null && exportArtifacts) {
-      val outDir = File(exportDir).apply { mkdirs() }
-      ImageIO.write(rendered, "PNG", File(outDir, "matched__$sampleName.png"))
-      val defaultRcBytes = runBlocking {
-        captureDwfRemoteDocumentBytes(doc, resolver, DwfRenderOptions())
-      }
-      val (defHour, defMinute, defSecond) = parsePreviewHms(doc.previewTime)
-      val defaultPngBytes =
-        renderDwfDocumentToPng(
-          bytes = defaultRcBytes,
-          widthPx = doc.width.coerceAtLeast(1),
-          heightPx = doc.height.coerceAtLeast(1),
-          hour = defHour,
-          minute = defMinute,
-          second = defSecond,
-        )
-      File(outDir, "dwf__$sampleName.png").writeBytes(defaultPngBytes)
-      val sim28 = computePixelSimilarity(rendered, reference, channelTolerance = 28)
-      val sim32 = computePixelSimilarity(rendered, reference, channelTolerance = 32)
-      val sim48 = computePixelSimilarity(rendered, reference, channelTolerance = 48)
-      println(
-        "DWF_METRIC sample=$sampleName sim28=${"%.4f".format(sim28)} sim32=${"%.4f".format(sim32)} sim48=${"%.4f".format(sim48)}",
-      )
-    }
-    return rendered to reference
-  }
-
-  private fun scaleTo450(src: BufferedImage): BufferedImage {
-    if (src.width == 450 && src.height == 450) return src
-    val dst = BufferedImage(450, 450, BufferedImage.TYPE_INT_ARGB)
-    val g = dst.createGraphics()
-    try {
-      g.setRenderingHint(
-        java.awt.RenderingHints.KEY_INTERPOLATION,
-        java.awt.RenderingHints.VALUE_INTERPOLATION_BILINEAR,
-      )
-      g.drawImage(src, 0, 0, 450, 450, null)
-    } finally {
-      g.dispose()
-    }
-    return dst
-  }
-
-  @Test
-  fun bundledRobotoFlexTypefaceIsLoadedAndChangesRenderedGlyphs() {
+val DwfWearOsSamplesValidationTest by testSuite {
+  test("bundled roboto flex typeface is loaded and changes rendered glyphs") {
     val loader = checkNotNull(dwfTypefaces()) { "Expected bundled dwf-fonts Roboto Flex loader" }
     assertThat(loader.families).contains("default")
     assertThat(loader.families).contains("roboto flex")
@@ -153,8 +55,7 @@ class DwfWearOsSamplesValidationTest {
     assertThat(robotoPng.toList()).isNotEqualTo(fallbackPng.toList())
   }
 
-  @Test
-  fun photosMaskMatchesOfficialReferenceRender() {
+  test("photos mask matches official reference render") {
     val (rendered, reference) =
       compileAndRenderSample(
         sampleName = "PhotosMask",
@@ -169,8 +70,7 @@ class DwfWearOsSamplesValidationTest {
     assertRgbNear(reference.getRGB(225, 225), rendered.getRGB(225, 225), tolerance = 20)
   }
 
-  @Test
-  fun photosMultiMatchesOfficialReferenceRender() {
+  test("photos multi matches official reference render") {
     val (rendered, reference) =
       compileAndRenderSample(
         sampleName = "PhotosMulti",
@@ -185,8 +85,7 @@ class DwfWearOsSamplesValidationTest {
     assertRgbNear(reference.getRGB(60, 225), rendered.getRGB(60, 225), tolerance = 8)
   }
 
-  @Test
-  fun simpleAnalogMatchesOfficialReferenceRender() {
+  test("simple analog matches official reference render") {
     val (rendered, reference) =
       compileAndRenderSample(
         sampleName = "SimpleAnalog",
@@ -200,8 +99,7 @@ class DwfWearOsSamplesValidationTest {
     assertRgbNear(reference.getRGB(225, 150), rendered.getRGB(225, 150), tolerance = 4)
   }
 
-  @Test
-  fun simpleDigitalMatchesOfficialReferenceRender() {
+  test("simple digital matches official reference render") {
     val (rendered, reference) =
       compileAndRenderSample(
         sampleName = "SimpleDigital",
@@ -217,8 +115,7 @@ class DwfWearOsSamplesValidationTest {
     assertThat(countBrightPixelsInBand(reference, 240, 280)).isGreaterThan(600)
   }
 
-  @Test
-  fun flavorsPresetTwoMatchesOfficialReferenceRender() {
+  test("flavors preset two matches official reference render") {
     val (rendered, reference) =
       compileAndRenderSample(
         sampleName = "Flavors",
@@ -248,8 +145,7 @@ class DwfWearOsSamplesValidationTest {
     assertThat(countNonBlackPixelsInBand(rendered, 280, 392)).isGreaterThan(400)
   }
 
-  @Test
-  fun complicationsWithFakeComplicationValuesMatchesOfficialReferenceRender() {
+  test("complications with fake complication values matches official reference render") {
     val defaultWithoutFakes =
       compileAndRenderSample(
           sampleName = "Complications",
@@ -328,8 +224,7 @@ class DwfWearOsSamplesValidationTest {
     assertThat(countNonBlackPixelsInBand(rendered, 310, 380)).isGreaterThan(1200)
   }
 
-  @Test
-  fun photosMaskSupportsCustomUrlViaConfiguredImageLoader() {
+  test("photos mask supports custom url via configured image loader") {
     val resDir = sampleResDir("PhotosMask")
     val resolver = DwfResourceDirectoryResolver(listOf(resDir))
     val doc = DwfParser.parse(File(resDir, "raw/watchface.xml").readText(), resolver)
@@ -376,8 +271,7 @@ class DwfWearOsSamplesValidationTest {
     assertRgbNear(0xFF000000.toInt(), rendered.getRGB(45, 45), tolerance = 6)
   }
 
-  @Test
-  fun weatherMatchesOfficialReferenceRenderLayoutAndIcons() {
+  test("weather matches official reference render layout and icons") {
     val (rendered, reference) =
       compileAndRenderSample(
         sampleName = "Weather",
@@ -443,8 +337,7 @@ class DwfWearOsSamplesValidationTest {
     assertThat(iconPixels).isGreaterThan(200)
   }
 
-  @Test
-  fun renderDwfPreviewsAppliesFakesJsonConfiguration() {
+  test("render dwf previews applies fakes json configuration") {
     val tmp = Files.createTempDirectory("dwf-fakes-test-").toFile()
     try {
       val resDir = sampleResDir("Flavors")
@@ -499,110 +392,7 @@ class DwfWearOsSamplesValidationTest {
     }
   }
 
-  private fun computePixelSimilarity(
-    a: BufferedImage,
-    b: BufferedImage,
-    channelTolerance: Int,
-  ): Double {
-    var matching = 0
-    var total = 0
-    val cx = a.width / 2
-    val cy = a.height / 2
-    val radiusSq = (cx - 4) * (cx - 4)
-    for (y in 0 until a.height) {
-      for (x in 0 until a.width) {
-        val dx = x - cx
-        val dy = y - cy
-        if (dx * dx + dy * dy > radiusSq) continue
-        total++
-        val ca = a.getRGB(x, y)
-        val cb = b.getRGB(x, y)
-        val aa = (ca ushr 24) and 0xFF
-        val ab = (cb ushr 24) and 0xFF
-        if (aa < 16 && ab < 16) {
-          matching++
-          continue
-        }
-        val ra = (ca ushr 16) and 0xFF
-        val ga = (ca ushr 8) and 0xFF
-        val ba = ca and 0xFF
-        val rb = (cb ushr 16) and 0xFF
-        val gb = (cb ushr 8) and 0xFF
-        val bb = cb and 0xFF
-        if (
-          abs(ra - rb) <= channelTolerance &&
-            abs(ga - gb) <= channelTolerance &&
-            abs(ba - bb) <= channelTolerance
-        ) {
-          matching++
-        }
-      }
-    }
-    return matching.toDouble() / total.coerceAtLeast(1).toDouble()
-  }
-
-  private fun assertRgbNear(expectedArgb: Int, actualArgb: Int, tolerance: Int) {
-    val er = (expectedArgb ushr 16) and 0xFF
-    val eg = (expectedArgb ushr 8) and 0xFF
-    val eb = expectedArgb and 0xFF
-    val ar = (actualArgb ushr 16) and 0xFF
-    val ag = (actualArgb ushr 8) and 0xFF
-    val ab = actualArgb and 0xFF
-    assertThat(abs(er - ar)).isAtMost(tolerance)
-    assertThat(abs(eg - ag)).isAtMost(tolerance)
-    assertThat(abs(eb - ab)).isAtMost(tolerance)
-  }
-
-  private fun countBrightPixelsInBand(img: BufferedImage, yStart: Int, yEnd: Int): Int {
-    var count = 0
-    for (y in yStart..yEnd.coerceAtMost(img.height - 1)) {
-      for (x in 0 until img.width) {
-        val c = img.getRGB(x, y)
-        val r = (c ushr 16) and 0xFF
-        val g = (c ushr 8) and 0xFF
-        val b = c and 0xFF
-        if (r > 160 && g > 160 && b > 160) count++
-      }
-    }
-    return count
-  }
-
-  private fun countNonBlackPixelsInBand(img: BufferedImage, yStart: Int, yEnd: Int): Int {
-    var count = 0
-    for (y in yStart..yEnd.coerceAtMost(img.height - 1)) {
-      for (x in 0 until img.width) {
-        val c = img.getRGB(x, y)
-        val a = (c ushr 24) and 0xFF
-        val r = (c ushr 16) and 0xFF
-        val g = (c ushr 8) and 0xFF
-        val b = c and 0xFF
-        if (a > 128 && (r + g + b) > 45) count++
-      }
-    }
-    return count
-  }
-
-  private fun countNonBgPixels(img: BufferedImage, bgArgb: Int): Int {
-    val br = (bgArgb ushr 16) and 0xFF
-    val bg = (bgArgb ushr 8) and 0xFF
-    val bb = bgArgb and 0xFF
-    var count = 0
-    for (y in 0 until img.height) {
-      for (x in 0 until img.width) {
-        val c = img.getRGB(x, y)
-        val a = (c ushr 24) and 0xFF
-        if (a < 128) continue
-        val r = (c ushr 16) and 0xFF
-        val g = (c ushr 8) and 0xFF
-        val b = c and 0xFF
-        if (abs(r - br) > 16 || abs(g - bg) > 16 || abs(b - bb) > 16) count++
-      }
-    }
-    return count
-  }
-
-  @Test
-  fun allSevenSamplesInflateInAndroidRemoteComposeBufferAndExportFlavors() {
+  test("all seven samples inflate in android remote compose buffer and export flavors") {
     val samples =
       listOf(
         "SimpleAnalog",
@@ -658,4 +448,202 @@ class DwfWearOsSamplesValidationTest {
       workDir.deleteRecursively()
     }
   }
+}
+
+private fun sampleResDir(sampleName: String): File {
+  val url =
+    checkNotNull(
+      object {}.javaClass.classLoader.getResource("wear-os-samples/$sampleName/raw/watchface.xml"),
+    ) {
+      "Missing wear-os-samples/$sampleName/raw/watchface.xml test resource"
+    }
+  return File(url.toURI()).parentFile.parentFile
+}
+
+private fun compileAndRenderSample(
+  sampleName: String,
+  hour: Int,
+  minute: Int,
+  second: Int,
+  year: Int = 2026,
+  month: Int = 11,
+  dayOfMonth: Int = 18,
+  options: DwfRenderOptions = DwfRenderOptions(),
+  seeds: Map<String, RcNamedValue> = emptyMap(),
+  exportArtifacts: Boolean = true,
+): Pair<BufferedImage, BufferedImage> {
+  val resDir = sampleResDir(sampleName)
+  val xmlFile = File(resDir, "raw/watchface.xml")
+  val refFile = File(resDir, "drawable/preview.png")
+  assertThat(xmlFile.isFile).isTrue()
+  assertThat(refFile.isFile).isTrue()
+
+  val resolver = DwfResourceDirectoryResolver(listOf(resDir))
+  val doc = DwfParser.parse(xmlFile.readText(), resolver)
+  val rcBytes = runBlocking { captureDwfRemoteDocumentBytes(doc, resolver, options) }
+  assertThat(rcBytes.size).isGreaterThan(128)
+
+  val pngBytes =
+    renderDwfDocumentToPng(
+      bytes = rcBytes,
+      widthPx = 450,
+      heightPx = 450,
+      hour = hour,
+      minute = minute,
+      second = second,
+      seeds = seeds,
+      year = year,
+      month = month,
+      dayOfMonth = dayOfMonth,
+    )
+  val rendered = checkNotNull(ImageIO.read(ByteArrayInputStream(pngBytes)))
+  val rawReference = checkNotNull(ImageIO.read(refFile))
+  val reference = scaleTo450(rawReference)
+  assertThat(rendered.width).isEqualTo(reference.width)
+  assertThat(rendered.height).isEqualTo(reference.height)
+
+  val exportDir = System.getProperty("dwf.validation.exportDir")?.takeIf { it.isNotBlank() }
+  if (exportDir != null && exportArtifacts) {
+    val outDir = File(exportDir).apply { mkdirs() }
+    ImageIO.write(rendered, "PNG", File(outDir, "matched__$sampleName.png"))
+    val defaultRcBytes = runBlocking {
+      captureDwfRemoteDocumentBytes(doc, resolver, DwfRenderOptions())
+    }
+    val (defHour, defMinute, defSecond) = parsePreviewHms(doc.previewTime)
+    val defaultPngBytes =
+      renderDwfDocumentToPng(
+        bytes = defaultRcBytes,
+        widthPx = doc.width.coerceAtLeast(1),
+        heightPx = doc.height.coerceAtLeast(1),
+        hour = defHour,
+        minute = defMinute,
+        second = defSecond,
+      )
+    File(outDir, "dwf__$sampleName.png").writeBytes(defaultPngBytes)
+    val sim28 = computePixelSimilarity(rendered, reference, channelTolerance = 28)
+    val sim32 = computePixelSimilarity(rendered, reference, channelTolerance = 32)
+    val sim48 = computePixelSimilarity(rendered, reference, channelTolerance = 48)
+    println(
+      "DWF_METRIC sample=$sampleName sim28=${"%.4f".format(sim28)} sim32=${"%.4f".format(sim32)} sim48=${"%.4f".format(sim48)}",
+    )
+  }
+  return rendered to reference
+}
+
+private fun scaleTo450(src: BufferedImage): BufferedImage {
+  if (src.width == 450 && src.height == 450) return src
+  val dst = BufferedImage(450, 450, BufferedImage.TYPE_INT_ARGB)
+  val g = dst.createGraphics()
+  try {
+    g.setRenderingHint(
+      java.awt.RenderingHints.KEY_INTERPOLATION,
+      java.awt.RenderingHints.VALUE_INTERPOLATION_BILINEAR,
+    )
+    g.drawImage(src, 0, 0, 450, 450, null)
+  } finally {
+    g.dispose()
+  }
+  return dst
+}
+
+private fun computePixelSimilarity(
+  a: BufferedImage,
+  b: BufferedImage,
+  channelTolerance: Int,
+): Double {
+  var matching = 0
+  var total = 0
+  val cx = a.width / 2
+  val cy = a.height / 2
+  val radiusSq = (cx - 4) * (cx - 4)
+  for (y in 0 until a.height) {
+    for (x in 0 until a.width) {
+      val dx = x - cx
+      val dy = y - cy
+      if (dx * dx + dy * dy > radiusSq) continue
+      total++
+      val ca = a.getRGB(x, y)
+      val cb = b.getRGB(x, y)
+      val aa = (ca ushr 24) and 0xFF
+      val ab = (cb ushr 24) and 0xFF
+      if (aa < 16 && ab < 16) {
+        matching++
+        continue
+      }
+      val ra = (ca ushr 16) and 0xFF
+      val ga = (ca ushr 8) and 0xFF
+      val ba = ca and 0xFF
+      val rb = (cb ushr 16) and 0xFF
+      val gb = (cb ushr 8) and 0xFF
+      val bb = cb and 0xFF
+      if (
+        abs(ra - rb) <= channelTolerance &&
+          abs(ga - gb) <= channelTolerance &&
+          abs(ba - bb) <= channelTolerance
+      ) {
+        matching++
+      }
+    }
+  }
+  return matching.toDouble() / total.coerceAtLeast(1).toDouble()
+}
+
+private fun assertRgbNear(expectedArgb: Int, actualArgb: Int, tolerance: Int) {
+  val er = (expectedArgb ushr 16) and 0xFF
+  val eg = (expectedArgb ushr 8) and 0xFF
+  val eb = expectedArgb and 0xFF
+  val ar = (actualArgb ushr 16) and 0xFF
+  val ag = (actualArgb ushr 8) and 0xFF
+  val ab = actualArgb and 0xFF
+  assertThat(abs(er - ar)).isAtMost(tolerance)
+  assertThat(abs(eg - ag)).isAtMost(tolerance)
+  assertThat(abs(eb - ab)).isAtMost(tolerance)
+}
+
+private fun countBrightPixelsInBand(img: BufferedImage, yStart: Int, yEnd: Int): Int {
+  var count = 0
+  for (y in yStart..yEnd.coerceAtMost(img.height - 1)) {
+    for (x in 0 until img.width) {
+      val c = img.getRGB(x, y)
+      val r = (c ushr 16) and 0xFF
+      val g = (c ushr 8) and 0xFF
+      val b = c and 0xFF
+      if (r > 160 && g > 160 && b > 160) count++
+    }
+  }
+  return count
+}
+
+private fun countNonBlackPixelsInBand(img: BufferedImage, yStart: Int, yEnd: Int): Int {
+  var count = 0
+  for (y in yStart..yEnd.coerceAtMost(img.height - 1)) {
+    for (x in 0 until img.width) {
+      val c = img.getRGB(x, y)
+      val a = (c ushr 24) and 0xFF
+      val r = (c ushr 16) and 0xFF
+      val g = (c ushr 8) and 0xFF
+      val b = c and 0xFF
+      if (a > 128 && (r + g + b) > 45) count++
+    }
+  }
+  return count
+}
+
+private fun countNonBgPixels(img: BufferedImage, bgArgb: Int): Int {
+  val br = (bgArgb ushr 16) and 0xFF
+  val bg = (bgArgb ushr 8) and 0xFF
+  val bb = bgArgb and 0xFF
+  var count = 0
+  for (y in 0 until img.height) {
+    for (x in 0 until img.width) {
+      val c = img.getRGB(x, y)
+      val a = (c ushr 24) and 0xFF
+      if (a < 128) continue
+      val r = (c ushr 16) and 0xFF
+      val g = (c ushr 8) and 0xFF
+      val b = c and 0xFF
+      if (abs(r - br) > 16 || abs(g - bg) > 16 || abs(b - bb) > 16) count++
+    }
+  }
+  return count
 }

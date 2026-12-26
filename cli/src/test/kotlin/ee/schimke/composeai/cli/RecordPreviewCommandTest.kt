@@ -1,20 +1,19 @@
 package ee.schimke.composeai.cli
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.daemon.protocol.PreviewOverrides
 import ee.schimke.composeai.daemon.protocol.RecordingFormat
 import ee.schimke.composeai.daemon.protocol.RecordingScriptEvent
 import java.io.File
 import java.nio.file.Files
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
-class RecordPreviewCommandTest {
-  @Test
-  fun `encode waits longer for a recording with more pixels to encode`() {
+val RecordPreviewCommandTest by testSuite {
+  test("encode waits longer for a recording with more pixels to encode") {
     // A short recording keeps the minute it always had.
     val short = encodeTimeout(10, 320, 240)
     assertTrue(short > 60.seconds && short < 62.seconds, "$short")
@@ -25,8 +24,7 @@ class RecordPreviewCommandTest {
     assertEquals(30.minutes, encodeTimeout(100_000, 4000, 4000))
   }
 
-  @Test
-  fun `record format inference covers every supported artifact extension`() {
+  test("record format inference covers every supported artifact extension") {
     val command = RecordPreviewCommand(emptyList())
 
     assertEquals(RecordingFormat.GIF, command.call("resolveFormat", null, "demo.GIF"))
@@ -36,8 +34,7 @@ class RecordPreviewCommandTest {
     assertEquals(RecordingFormat.GIF, command.call("resolveFormat", "gif", "demo.apng"))
   }
 
-  @Test
-  fun `record overrides parse typed values into the protocol model`() {
+  test("record overrides parse typed values into the protocol model") {
     val command = RecordPreviewCommand(emptyList())
     val overrides =
       command.call<PreviewOverrides>(
@@ -68,8 +65,7 @@ class RecordPreviewCommandTest {
     )
   }
 
-  @Test
-  fun `pixel baselines are made absolute without rewriting other events`() {
+  test("pixel baselines are made absolute without rewriting other events") {
     val baselineDir = Files.createTempDirectory("record-baselines").toFile()
     val command = RecordPreviewCommand(listOf("--baseline-dir", baselineDir.path))
     val pixel = RecordingScriptEvent(10, "assert.pixels", inputText = "cards/home.png")
@@ -82,12 +78,12 @@ class RecordPreviewCommandTest {
     assertEquals(click, resolved[1])
     assertTrue(File(resolved[0].inputText!!).isAbsolute)
   }
+}
 
-  @Suppress("UNCHECKED_CAST")
-  private fun <T> Any.call(name: String, vararg args: Any?): T {
-    val method =
-      javaClass.declaredMethods.single { it.name == name && it.parameterCount == args.size }
-    method.isAccessible = true
-    return method.invoke(this, *args) as T
-  }
+@Suppress("UNCHECKED_CAST")
+private fun <T> Any.call(name: String, vararg args: Any?): T {
+  val method =
+    javaClass.declaredMethods.single { it.name == name && it.parameterCount == args.size }
+  method.isAccessible = true
+  return method.invoke(this, *args) as T
 }

@@ -1,6 +1,6 @@
 package ee.schimke.composeai.cli
 
-import kotlin.test.Test
+import de.infix.testBalloon.framework.core.testSuite
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
@@ -9,9 +9,8 @@ import kotlin.test.assertTrue
  * table and the router agree on the command set (no drift), and routing resolves both the grouped
  * form and the flat back-compat aliases.
  */
-class CliRouterTest {
-  @Test
-  fun `no-render is accepted for the documented Bazel bundle command only`() {
+val CliRouterTest by testSuite {
+  test("no-render is accepted for the documented Bazel bundle command only") {
     assertEquals(
       emptyList(),
       CliFlagValidation.unknownFlags("bazel", listOf("bundle", "--no-render")),
@@ -22,8 +21,7 @@ class CliRouterTest {
     )
   }
 
-  @Test
-  fun `dispatch table matches the router's known commands`() {
+  test("dispatch table matches the router's known commands") {
     assertEquals(
       CliRouter.KNOWN_FLAT,
       COMMANDS.keys,
@@ -31,13 +29,11 @@ class CliRouterTest {
     )
   }
 
-  @Test
-  fun `every routed command has a flag allowlist`() {
+  test("every routed command has a flag allowlist") {
     assertEquals(CliRouter.KNOWN_FLAT, CliFlagValidation.BY_COMMAND.keys)
   }
 
-  @Test
-  fun `unknown flag validation is command specific and supports attached values`() {
+  test("unknown flag validation is command specific and supports attached values") {
     assertEquals(
       listOf("--fitler", "--fail-on"),
       CliFlagValidation.unknownFlags(
@@ -54,16 +50,14 @@ class CliRouterTest {
     )
   }
 
-  @Test
-  fun `a recognised value may look like a flag without becoming an unknown option`() {
+  test("a recognised value may look like a flag without becoming an unknown option") {
     assertEquals(
       emptyList(),
       CliFlagValidation.unknownFlags("render", listOf("--filter", "--literal-preview-name")),
     )
   }
 
-  @Test
-  fun `the note for an unknown flag is accurate about where it lands`() {
+  test("the note for an unknown flag is accurate about where it lands") {
     // A launcher forwards its argv; "(ignored)" would be false, because the server accepts the
     // flag and it takes effect there. A non-launcher really does ignore it.
     assertTrue(
@@ -77,8 +71,7 @@ class CliRouterTest {
     assertTrue(CliFlagValidation.unknownFlagNote("render", "--fitler").contains("(ignored)"))
   }
 
-  @Test
-  fun `flags the ui-builder help advertises are on its allowlist`() {
+  test("flags the ui-builder help advertises are on its allowlist") {
     // `--no-project` is the server's packaged-catalogs mode, documented in the `ui-builder
     // --help` the server answers with — a warning on it read as a failure to launch the mode.
     assertEquals(
@@ -91,8 +84,7 @@ class CliRouterTest {
     )
   }
 
-  @Test
-  fun `ui-builder accepts every flag serve accepts`() {
+  test("ui-builder accepts every flag serve accepts") {
     // The server's `ui` command takes every `serve` flag, so a launcher that listed a hand-picked
     // subset warned about flags the documented command line actually takes. The two entries share
     // one set now; this pins that they cannot drift apart again.
@@ -105,8 +97,7 @@ class CliRouterTest {
     )
   }
 
-  @Test
-  fun `the local MCP flags the server documents are known to the launcher`() {
+  test("the local MCP flags the server documents are known to the launcher") {
     // The exact flags from the friction report: documented by the 3.40.0 server, and previously
     // reported as unrecognised (and mis-described as ignored) by the CLI.
     assertEquals(
@@ -124,8 +115,7 @@ class CliRouterTest {
     )
   }
 
-  @Test
-  fun `the a2ui command is a share launcher that knows its documented flags`() {
+  test("the a2ui command is a share launcher that knows its documented flags") {
     assertTrue("a2ui" in CliRouter.subcommandsOf("share"))
     assertEquals(
       emptyList(),
@@ -148,8 +138,7 @@ class CliRouterTest {
     )
   }
 
-  @Test
-  fun `the design command knows its documented flags`() {
+  test("the design command knows its documented flags") {
     // `design --help` documents the local replay lane; the launcher's allowlist omitted it, so
     // `design render --document doc.json --local` warned about the flags it was built around.
     assertEquals(
@@ -171,8 +160,7 @@ class CliRouterTest {
     )
   }
 
-  @Test
-  fun `groups are disjoint and don't collide with core, meta, or group names`() {
+  test("groups are disjoint and don't collide with core, meta, or group names") {
     val grouped = CliRouter.GROUPS.values.flatten()
     assertEquals(grouped.size, grouped.toSet().size, "a command appears in two groups")
 
@@ -187,8 +175,7 @@ class CliRouterTest {
     )
   }
 
-  @Test
-  fun `grouped form dispatches to the subcommand with the group token stripped`() {
+  test("grouped form dispatches to the subcommand with the group token stripped") {
     assertEquals(
       CliRouter.Route.Run("a11y", listOf("--json")),
       CliRouter.route(arrayOf("inspect", "a11y", "--json")),
@@ -200,8 +187,7 @@ class CliRouterTest {
     )
   }
 
-  @Test
-  fun `flat names remain valid back-compat aliases`() {
+  test("flat names remain valid back-compat aliases") {
     assertEquals(
       CliRouter.Route.Run("browse", listOf("--module", ":app")),
       CliRouter.route(arrayOf("browse", "--module", ":app")),
@@ -213,8 +199,7 @@ class CliRouterTest {
     )
   }
 
-  @Test
-  fun `android-simulator is a core command and launch stays its trampoline`() {
+  test("android-simulator is a core command and launch stays its trampoline") {
     assertTrue("android-simulator" in CliRouter.CORE)
     assertEquals(
       CliRouter.Route.Run("android-simulator", listOf("app.apk", "--control", "stdio")),
@@ -233,8 +218,7 @@ class CliRouterTest {
     assertTrue(LaunchCommand.USAGE.contains("an alias of `compose-preview android-simulator`"))
   }
 
-  @Test
-  fun `launch and android-simulator accept the same simulator flags`() {
+  test("launch and android-simulator accept the same simulator flags") {
     val argv = listOf("app.apk", "--control", "stdio", "--launcher", "--pair", "w.apk", "--adb")
     assertEquals(emptyList(), CliFlagValidation.unknownFlags("launch", argv))
     assertEquals(emptyList(), CliFlagValidation.unknownFlags("android-simulator", argv))
@@ -271,8 +255,7 @@ class CliRouterTest {
     )
   }
 
-  @Test
-  fun `unknown valued flag before a command still routes to that command for validation`() {
+  test("unknown valued flag before a command still routes to that command for validation") {
     assertEquals(
       CliRouter.Route.Run("render", listOf("--fitler", "Button")),
       CliRouter.route(arrayOf("--fitler", "Button", "render")),
@@ -288,16 +271,14 @@ class CliRouterTest {
     )
   }
 
-  @Test
-  fun `ordinary unknown first positional stays an unknown command`() {
+  test("ordinary unknown first positional stays an unknown command") {
     assertEquals(
       CliRouter.Route.Unknown("frobnicate"),
       CliRouter.route(arrayOf("frobnicate", "render")),
     )
   }
 
-  @Test
-  fun `group named alone or with an unknown subcommand prints its listing`() {
+  test("group named alone or with an unknown subcommand prints its listing") {
     assertEquals(
       CliRouter.Route.GroupUsage("inspect", isError = false),
       CliRouter.route(arrayOf("inspect")),
@@ -308,23 +289,20 @@ class CliRouterTest {
     )
   }
 
-  @Test
-  fun `unknown command and no command are distinguished`() {
+  test("unknown command and no command are distinguished") {
     assertEquals(CliRouter.Route.Unknown("frobnicate"), CliRouter.route(arrayOf("frobnicate")))
     assertEquals(CliRouter.Route.NoCommand, CliRouter.route(arrayOf("--json")))
     assertEquals(CliRouter.Route.TopUsage(full = false), CliRouter.route(arrayOf("--help")))
     assertEquals(CliRouter.Route.TopUsage(full = true), CliRouter.route(arrayOf("--help", "--all")))
   }
 
-  @Test
-  fun `every non-core, non-meta command lives in exactly one group`() {
+  test("every non-core, non-meta command lives in exactly one group") {
     val ungrouped = (COMMANDS.keys - CliRouter.CORE.toSet() - CliRouter.META.toSet())
     val grouped = CliRouter.GROUPS.values.flatten().toSet()
     assertEquals(grouped, ungrouped, "commands missing from a group (or grouped but undispatched)")
   }
 
-  @Test
-  fun `the compose-render surface verbs route to the existing commands`() {
+  test("the compose-render surface verbs route to the existing commands") {
     fun r(vararg args: String) = CliRouter.route(arrayOf(*args))
     assertEquals(CliRouter.Route.Run("a11y", listOf("--json")), r("check", "a11y", "--json"))
     assertEquals(
@@ -351,8 +329,7 @@ class CliRouterTest {
     assertEquals(CliRouter.Route.GroupUsage("share", isError = false), r("share"))
   }
 
-  @Test
-  fun `the surface verbs collide with no command`() {
+  test("the surface verbs collide with no command") {
     val verbs = CliRouter.SURFACE_GROUPS.keys + CliRouter.SURFACE_RENAMES.keys
     assertTrue((verbs intersect CliRouter.KNOWN_FLAT).isEmpty())
     assertTrue((verbs intersect CliRouter.GROUP_NAMES).isEmpty())
@@ -360,8 +337,7 @@ class CliRouterTest {
     assertTrue(CliRouter.LIST_KINDS.values.all { it in CliRouter.KNOWN_FLAT })
   }
 
-  @Test
-  fun `the compose-render help names only commands that route`() {
+  test("the compose-render help names only commands that route") {
     val commands =
       COMPOSE_RENDER_USAGE.lineSequence()
         .dropWhile { it.trim() != "Commands:" }

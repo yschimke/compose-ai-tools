@@ -1,8 +1,8 @@
 package ee.schimke.composeai.wear.preview
 
 import com.google.common.truth.Truth.assertThat
+import de.infix.testBalloon.framework.core.testSuite
 import java.net.URLClassLoader
-import org.junit.Test
 
 /**
  * Pins the embedded-player availability gate the CMP lane asks before calling.
@@ -14,10 +14,8 @@ import org.junit.Test
  * dependency bump. Resolving the real facade off the test classpath is what makes that a failing
  * test instead.
  */
-class EmbeddedWearWidgetPlayerTest {
-
-  @Test
-  fun `the pinned entry point describes the real facade`() {
+val EmbeddedWearWidgetPlayerTest by testSuite {
+  test("the pinned entry point describes the real facade") {
     val facade = Class.forName(EMBEDDED_PLAYER_FACADE)
     val overloads =
       facade.declaredMethods
@@ -28,21 +26,18 @@ class EmbeddedWearWidgetPlayerTest {
     assertThat(declaresEntryPoint(facade, EMBEDDED_PLAYER_ENTRY_POINT_PARAMETERS)).isTrue()
   }
 
-  @Test
-  fun `the player on this classpath is available`() {
-    assertThat(embeddedPlayerEntryPointPresent(javaClass.classLoader)).isTrue()
+  test("the player on this classpath is available") {
+    assertThat(embeddedPlayerEntryPointPresent(object {}.javaClass.classLoader)).isTrue()
   }
 
-  @Test
-  fun `an absent player is unavailable rather than an error`() {
+  test("an absent player is unavailable rather than an error") {
     // "the consumer doesn't ship the embedded player at all" — the case that has to degrade to
     // upstream `WearWidgetPreview` rather than throw.
     assertThat(embeddedPlayerEntryPointPresent(URLClassLoader(emptyArray(), null))).isFalse()
     assertThat(embeddedPlayerEntryPointPresent(null)).isFalse()
   }
 
-  @Test
-  fun `a facade whose entry point drifted is unavailable`() {
+  test("a facade whose entry point drifted is unavailable") {
     val facade = Class.forName(EMBEDDED_PLAYER_FACADE)
     assertThat(declaresEntryPoint(facade, EMBEDDED_PLAYER_ENTRY_POINT_PARAMETERS + "boolean"))
       .isFalse()

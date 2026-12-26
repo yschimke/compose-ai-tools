@@ -1,6 +1,7 @@
 package ee.schimke.composeai.rcjvm
 
 import com.google.common.truth.Truth.assertThat
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.bundle.WatchFaceComplicationsPayload
 import ee.schimke.composeai.bundle.WatchFaceComplicationsProduct
 import ee.schimke.composeai.daemon.protocol.AmbientOverride
@@ -27,7 +28,6 @@ import java.nio.file.Files
 import java.security.MessageDigest
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
-import kotlin.test.Test
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -40,14 +40,462 @@ import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 
-class DwfDaemonMainTest {
+val DwfDaemonMainTest by testSuite {
+  testFixture {
+    DwfDaemonMainFixture()
+  }
+    .asContextForEach {
+      test("daemon supports complication discovery overrides and semantics") {
+        val root = Files.createTempDirectory("dwf-daemon-test-").toFile()
+        try {
+          val resDir = File(root, "src/main/res").apply { mkdirs() }
+          val rawDir = File(resDir, "raw").apply { mkdirs() }
+          File(rawDir, "watchface.xml").writeText(sampleWatchFaceXml)
 
-  private val json = Json {
+          val previewsDir = File(root, "build/compose-previews").apply { mkdirs() }
+          val outputDir = File(previewsDir, "dwf-renders").apply { mkdirs() }
+          val previewsJson = File(previewsDir, "previews.json")
+          previewsJson.writeText(
+            """
+            {
+              "previews": [
+                {
+                  "id": "dwf__raw_watchface",
+                  "functionName": "watchface",
+                  "params": {
+                    "name": "SampleWatchFace",
+                    "widthDp": 450,
+                    "heightDp": 450,
+                    "density": 1.0,
+                    "dwfAssetPath": "raw/watchface.xml"
+                  },
+                  "captures": [
+                    { "renderOutput": "dwf-renders/dwf__raw_watchface_0.png" }
+                  ]
+                }
+              ]
+            }
+            """
+              .trimIndent(),
+          )
+
+          val harness =
+            DaemonHarness(
+              DwfDaemonConfig(
+                previewsJson = previewsJson,
+                outputDir = outputDir,
+                resourceDirs = listOf(resDir),
+                moduleProjectDir = root,
+              ),
+            )
+          try {
+            val initRes =
+              json.decodeFromJsonElement(
+                InitializeResult.serializer(),
+                harness.request("initialize", buildJsonObject { put("protocolVersion", 2) }),
+              )
+            assertThat(initRes.manifest.previewCount).isEqualTo(1)
+            assertThat(initRes.capabilities.dataProducts.map { it.kind })
+              .containsAtLeast(
+                RemoteComposeProduct.KIND,
+                ComposeSemanticsProduct.KIND,
+                WatchFaceComplicationsProduct.KIND,
+              )
+            assertThat(initRes.capabilities.supportedOverrides)
+              .containsAtLeast("ambient", "remoteCompose", "widthPx", "heightPx")
+
+            // 1. Default render + fetch watchface/complications & compose/semantics
+            val defaultHash = harness.renderAndHash("dwf__raw_watchface", null)
+
+            // A failed render reports its reason as `RenderFailedParams.error`, which is what the
+            // host
+            // reads; a text value on an int variable fails inside the player.
+            val failure =
+              harness.renderExpectingFailure(
+                "dwf__raw_watchface",
+                namedOverrides(
+                  DwfVariables.complicationTypeKey(1) to RemoteNamedValue.StringValue("not-an-int"),
+                ),
+              )
+            assertThat(failure.id).isEqualTo("dwf__raw_watchface")
+            assertThat(failure.error.message).contains("dwf.complication.1.type")
+            val defaultCompPayload = harness.fetchComplications("dwf__raw_watchface")
+            assertThat(defaultCompPayload.slots).hasSize(2)
+            assertThat(defaultCompPayload.slots[0].slotId).isEqualTo(1)
+            assertThat(defaultCompPayload.slots[0].supportedTypes)
+              .containsExactly(
+                "SHORT_TEXT",
+                "RANGED_VALUE",
+                "GOAL_PROGRESS",
+                "WEIGHTED_ELEMENTS",
+                "MONOCHROMATIC_IMAGE",
+                "SMALL_IMAGE",
+              )
+            assertThat(defaultCompPayload.slots[1].slotId).isEqualTo(2)
+
+            val defaultSemantics = harness.fetchSemantics("dwf__raw_watchface")
+            val slotTags = collectTestTags(defaultSemantics.root)
+            assertThat(slotTags)
+              .containsAtLeast("watchface_root", "complication_slot_1", "complication_slot_2")
+
+            // 2. Switch slot 1 to SHORT_TEXT (text-only vs icon+title+text)
+            val shortTextOverrides =
+              namedOverrides(
+                DwfVariables.complicationTypeKey(1) to
+                  RemoteNamedValue.IntValue(DwfVariables.COMPLICATION_TYPE_SHORT_TEXT),
+                DwfVariables.complicationTitleKey(1) to RemoteNamedValue.StringValue(""),
+                DwfVariables.complicationTextKey(1) to RemoteNamedValue.StringValue("72 BPM"),
+                DwfVariables.complicationHasMonoImageKey(1) to RemoteNamedValue.BooleanValue(false),
+              )
+            val shortTextHash = harness.renderAndHash("dwf__raw_watchface", shortTextOverrides)
+            assertThat(shortTextHash).isNotEqualTo(defaultHash)
+
+            val shortTextWithIconOverrides =
+              namedOverrides(
+                DwfVariables.complicationTypeKey(1) to
+                  RemoteNamedValue.IntValue(DwfVariables.COMPLICATION_TYPE_SHORT_TEXT),
+                DwfVariables.complicationTitleKey(1) to RemoteNamedValue.StringValue("HEART"),
+                DwfVariables.complicationTextKey(1) to RemoteNamedValue.StringValue("138 BPM"),
+                DwfVariables.complicationHasMonoImageKey(1) to RemoteNamedValue.BooleanValue(true),
+                DwfVariables.complicationImageColorKey(1) to
+                  RemoteNamedValue.ColorValue("#FFFF5252"),
+              )
+            val shortTextWithIconHash =
+              harness.renderAndHash("dwf__raw_watchface", shortTextWithIconOverrides)
+            assertThat(shortTextWithIconHash).isNotEqualTo(shortTextHash)
+
+            val updatedComp = harness.fetchComplications("dwf__raw_watchface")
+            assertThat(updatedComp.slots[0].activeState.type).isEqualTo("SHORT_TEXT")
+            assertThat(updatedComp.slots[0].activeState.title).isEqualTo("HEART")
+            assertThat(updatedComp.slots[0].activeState.text).isEqualTo("138 BPM")
+            assertThat(updatedComp.slots[0].activeState.hasMonochromaticImage).isTrue()
+
+            val updatedSem = harness.fetchSemantics("dwf__raw_watchface")
+            val slot1Node = findByTestTag(updatedSem.root, "complication_slot_1")
+            assertThat(slot1Node).isNotNull()
+            assertThat(slot1Node!!.label).contains("138 BPM")
+
+            // 3. Switch slot 1 to RANGED_VALUE with custom color ramp (discrete vs interpolated)
+            val rangedOverrides =
+              namedOverrides(
+                DwfVariables.complicationTypeKey(1) to
+                  RemoteNamedValue.IntValue(DwfVariables.COMPLICATION_TYPE_RANGED_VALUE),
+                DwfVariables.complicationValueKey(1) to RemoteNamedValue.FloatValue(82f),
+                DwfVariables.complicationMinKey(1) to RemoteNamedValue.FloatValue(0f),
+                DwfVariables.complicationMaxKey(1) to RemoteNamedValue.FloatValue(100f),
+                DwfVariables.complicationTextKey(1) to RemoteNamedValue.StringValue("82%"),
+                DwfVariables.complicationHasRangedColorsKey(1) to
+                  RemoteNamedValue.BooleanValue(true),
+                DwfVariables.complicationRangedInterpolateKey(1) to
+                  RemoteNamedValue.BooleanValue(true),
+                DwfVariables.complicationColorCountKey(1) to RemoteNamedValue.IntValue(2),
+                DwfVariables.complicationColorStopKey(1, 0) to
+                  RemoteNamedValue.ColorValue("#FF00E676"),
+                DwfVariables.complicationColorStopKey(1, 1) to
+                  RemoteNamedValue.ColorValue("#FFFFEA00"),
+              )
+            val rangedHash = harness.renderAndHash("dwf__raw_watchface", rangedOverrides)
+            assertThat(rangedHash).isNotEqualTo(shortTextWithIconHash)
+
+            // 4. Switch slot 1 to WEIGHTED_ELEMENTS with custom weights + colors
+            val weightedOverrides =
+              namedOverrides(
+                DwfVariables.complicationTypeKey(1) to
+                  RemoteNamedValue.IntValue(DwfVariables.COMPLICATION_TYPE_WEIGHTED_ELEMENTS),
+                DwfVariables.complicationHasWeightedElementsKey(1) to
+                  RemoteNamedValue.BooleanValue(true),
+                DwfVariables.complicationColorCountKey(1) to RemoteNamedValue.IntValue(3),
+                DwfVariables.complicationColorStopKey(1, 0) to
+                  RemoteNamedValue.ColorValue("#FF2979FF"),
+                DwfVariables.complicationColorStopKey(1, 1) to
+                  RemoteNamedValue.ColorValue("#FF00E5FF"),
+                DwfVariables.complicationColorStopKey(1, 2) to
+                  RemoteNamedValue.ColorValue("#FFFF4081"),
+                DwfVariables.complicationWeightKey(1, 0) to RemoteNamedValue.FloatValue(60f),
+                DwfVariables.complicationWeightKey(1, 1) to RemoteNamedValue.FloatValue(25f),
+                DwfVariables.complicationWeightKey(1, 2) to RemoteNamedValue.FloatValue(15f),
+                DwfVariables.complicationWeightKey(1, 3) to RemoteNamedValue.FloatValue(0f),
+              )
+            val weightedHash = harness.renderAndHash("dwf__raw_watchface", weightedOverrides)
+            assertThat(weightedHash).isNotEqualTo(rangedHash)
+
+            // 5. Switch slot 1 to SMALL_IMAGE and slot 2 to PHOTO_IMAGE
+            val imageOverrides =
+              namedOverrides(
+                DwfVariables.complicationTypeKey(1) to
+                  RemoteNamedValue.IntValue(DwfVariables.COMPLICATION_TYPE_SMALL_IMAGE),
+                DwfVariables.complicationHasSmallImageKey(1) to RemoteNamedValue.BooleanValue(true),
+                DwfVariables.complicationAccentColorKey(1) to
+                  RemoteNamedValue.ColorValue("#FF7C4DFF"),
+                DwfVariables.complicationImageColorKey(1) to
+                  RemoteNamedValue.ColorValue("#FFFFFFFF"),
+                DwfVariables.complicationTypeKey(2) to
+                  RemoteNamedValue.IntValue(DwfVariables.COMPLICATION_TYPE_PHOTO_IMAGE),
+                DwfVariables.complicationHasPhotoImageKey(2) to RemoteNamedValue.BooleanValue(true),
+                DwfVariables.complicationAccentColorKey(2) to
+                  RemoteNamedValue.ColorValue("#FFFF6D00"),
+                DwfVariables.complicationImageColorKey(2) to
+                  RemoteNamedValue.ColorValue("#FFFFD180"),
+              )
+            val imageHash = harness.renderAndHash("dwf__raw_watchface", imageOverrides)
+            assertThat(imageHash).isNotEqualTo(weightedHash)
+
+            // 6. Switch both slots to EMPTY + ambient mode
+            val emptyAmbientOverrides =
+              PreviewOverrides(
+                ambient = AmbientOverride(state = AmbientStateOverride.AMBIENT),
+                remoteCompose =
+                  RemoteComposeOverride.Builder()
+                    .apply {
+                      namedValues =
+                        mapOf(
+                          DwfVariables.complicationTypeKey(1) to
+                            RemoteNamedValue.IntValue(DwfVariables.COMPLICATION_TYPE_EMPTY),
+                          DwfVariables.complicationTypeKey(2) to
+                            RemoteNamedValue.IntValue(DwfVariables.COMPLICATION_TYPE_EMPTY),
+                        )
+                    }
+                    .build(),
+              )
+            val emptyHash = harness.renderAndHash("dwf__raw_watchface", emptyAmbientOverrides)
+            assertThat(emptyHash).isNotEqualTo(imageHash)
+            val emptyComp = harness.fetchComplications("dwf__raw_watchface")
+            assertThat(emptyComp.isAmbient).isTrue()
+            assertThat(emptyComp.slots[0].activeState.type).isEqualTo("EMPTY")
+            assertThat(emptyComp.slots[1].activeState.type).isEqualTo("EMPTY")
+
+            // 7. Fetch compose/remotecompose live knob state and verify sidecars on disk
+            val rcData = harness.fetchRemoteCompose("dwf__raw_watchface")
+            assertThat(rcData.declarations).isNotEmpty()
+            assertThat(rcData.namedValues).containsKey(DwfVariables.complicationTypeKey(1))
+            assertThat(File(outputDir, "dwf__raw_watchface_0.watchface.json").isFile).isTrue()
+            assertThat(
+                File(previewsDir, "data/dwf__raw_watchface/compose-semantics.json").isFile,
+              )
+              .isTrue()
+
+            // 8. Renderer-neutral wf.* namedOverrides + clockEpochMillis
+            val clockA =
+              PreviewOverrides(
+                clockEpochMillis = 1763460630000L, // 10:10:30 UTC
+                namedOverrides =
+                  mapOf(
+                    "wf.slot.1.type" to PreviewOverrideValue.StringValue("SHORT_TEXT"),
+                    "wf.slot.1.text" to PreviewOverrideValue.StringValue("99 BPM"),
+                  ),
+              )
+            val clockB = clockA.copy(clockEpochMillis = 1763476500000L) // 14:35:00 UTC
+            val hashClockA = harness.renderAndHash("dwf__raw_watchface", clockA)
+            val hashClockB = harness.renderAndHash("dwf__raw_watchface", clockB)
+            assertThat(hashClockB).isNotEqualTo(hashClockA)
+            assertThat(harness.fetchComplications("dwf__raw_watchface").slots[0].activeState.text)
+              .isEqualTo("99 BPM")
+
+            // 9. Editing XML invalidates cached latestRenders on data/fetch
+            val updatedXml = sampleWatchFaceXml.replace("show_seconds", "show_date")
+            val xmlFile = File(rawDir, "watchface.xml")
+            xmlFile.writeText(updatedXml)
+            xmlFile.setLastModified(System.currentTimeMillis() + 5_000L)
+            val invalidatedComp = harness.fetchComplications("dwf__raw_watchface")
+            assertThat(invalidatedComp.userConfigurations.map { it.id })
+              .containsExactly("show_date")
+
+            // 10. Malformed XML returns structured JSON-RPC error (-32022) and keeps daemon alive
+            xmlFile.writeText("<WatchFace><Unclosed")
+            xmlFile.setLastModified(System.currentTimeMillis() + 10_000L)
+            val errResp =
+              harness.requestRaw(
+                "data/fetch",
+                buildJsonObject {
+                  put("previewId", "dwf__raw_watchface")
+                  put("kind", WatchFaceComplicationsProduct.KIND)
+                  put("inline", true)
+                },
+              )
+            val errCode = errResp["error"]?.jsonObject?.get("code")?.jsonPrimitive?.longOrNull
+            assertThat(errCode).isEqualTo(-32022L)
+
+            // Restoring valid XML recovers immediately without restarting the daemon
+            xmlFile.writeText(sampleWatchFaceXml)
+            xmlFile.setLastModified(System.currentTimeMillis() + 15_000L)
+            assertThat(harness.fetchComplications("dwf__raw_watchface").slots).hasSize(2)
+          } finally {
+            harness.close()
+          }
+        } finally {
+          root.deleteRecursively()
+        }
+      }
+
+      test("variant authored complication colors survive default ranged seed") {
+        val root = Files.createTempDirectory("dwf-variant-palette-").toFile()
+        try {
+          val resDir = File(root, "src/main/res").apply { mkdirs() }
+          val rawDir = File(resDir, "raw").apply { mkdirs() }
+          val xml =
+            """
+            <WatchFace width="400" height="400" clipShape="CIRCLE">
+              <UserConfigurations>
+                <ColorConfiguration id="accent" displayName="Accent" defaultValue="0">
+                  <ColorOption id="crimson" displayName="Crimson" colors="#FFFF1744 #FFFF5252" />
+                  <ColorOption id="cobalt" displayName="Cobalt" colors="#FF2979FF #FF448AFF" />
+                </ColorConfiguration>
+              </UserConfigurations>
+              <Scene backgroundColor="#FF000000">
+                <ComplicationSlot slotId="1" x="50" y="50" width="300" height="300"
+                    supportedTypes="RANGED_VALUE" defaultSystemProvider="WATCH_BATTERY"
+                    defaultSystemProviderType="RANGED_VALUE">
+                  <BoundingOval x="0" y="0" width="300" height="300" />
+                  <Complication type="RANGED_VALUE">
+                    <PartDraw x="0" y="0" width="300" height="300">
+                      <Variant mode="AMBIENT" target="alpha" value="128" />
+                      <Arc centerX="150" centerY="150" width="260" height="260" startAngle="0" endAngle="270">
+                        <WeightedStroke colors="[CONFIGURATION.accent.0] [CONFIGURATION.accent.1]" thickness="24" cap="ROUND" />
+                      </Arc>
+                    </PartDraw>
+                  </Complication>
+                </ComplicationSlot>
+              </Scene>
+            </WatchFace>
+            """
+              .trimIndent()
+          File(rawDir, "watchface.xml").writeText(xml)
+          val previewsDir = File(root, "build/compose-previews").apply { mkdirs() }
+          val outputDir = File(previewsDir, "dwf-renders").apply { mkdirs() }
+          val previewsJson = File(previewsDir, "previews.json")
+          previewsJson.writeText(
+            """{"previews":[{"id":"wf","functionName":"watchface","params":{"widthDp":400,"heightDp":400,"density":1.0,"dwfAssetPath":"raw/watchface.xml"},"captures":[{"renderOutput":"dwf-renders/wf.png"}]}]}""",
+          )
+          val harness =
+            DaemonHarness(
+              DwfDaemonConfig(
+                previewsJson = previewsJson,
+                outputDir = outputDir,
+                resourceDirs = listOf(resDir),
+                moduleProjectDir = root,
+              ),
+            )
+          try {
+            harness.request("initialize", buildJsonObject { put("protocolVersion", 2) })
+            val crimsonHash =
+              harness.renderAndHash(
+                "wf",
+                PreviewOverrides(
+                  namedOverrides =
+                    mapOf("wf.config.accent" to PreviewOverrideValue.StringValue("crimson")),
+                ),
+              )
+            val cobaltHash =
+              harness.renderAndHash(
+                "wf",
+                PreviewOverrides(
+                  namedOverrides =
+                    mapOf("wf.config.accent" to PreviewOverrideValue.StringValue("cobalt")),
+                ),
+              )
+            assertThat(cobaltHash).isNotEqualTo(crimsonHash)
+          } finally {
+            harness.close()
+          }
+        } finally {
+          root.deleteRecursively()
+        }
+      }
+
+      test("a requested flavor applies its configurations, under explicit config overrides") {
+        val doc = ee.schimke.composeai.rccreation.dwf.DwfParser.parse(flavorWatchFaceXml)
+        val seeded = LinkedHashMap<String, RemoteNamedValue>()
+        applyDwfFlavor(doc, "alarm", seeded)
+        assertThat(seeded).containsExactly("dwf.config.bg", RemoteNamedValue.StringValue("1"))
+        // Unknown flavor and no flavor change nothing.
+        val untouched = LinkedHashMap<String, RemoteNamedValue>()
+        applyDwfFlavor(doc, "nope", untouched)
+        applyDwfFlavor(doc, null, untouched)
+        assertThat(untouched).isEmpty()
+
+        assertThat(
+            requestedFlavorId(
+              PreviewOverrides(
+                namedOverrides = mapOf("wf.flavor" to PreviewOverrideValue.StringValue("alarm")),
+              ),
+            ),
+          )
+          .isEqualTo("alarm")
+        assertThat(
+            requestedFlavorId(
+              namedOverrides("dwf.flavor" to RemoteNamedValue.StringValue("alarm")),
+            ),
+          )
+          .isEqualTo("alarm")
+        assertThat(requestedFlavorId(null)).isNull()
+
+        val root = Files.createTempDirectory("dwf-daemon-flavor-").toFile()
+        try {
+          val resDir = File(root, "src/main/res").apply { mkdirs() }
+          File(resDir, "raw")
+            .apply { mkdirs() }
+            .resolve("watchface.xml")
+            .writeText(flavorWatchFaceXml)
+          val previewsDir = File(root, "build/compose-previews").apply { mkdirs() }
+          val outputDir = File(previewsDir, "dwf-renders").apply { mkdirs() }
+          val previewsJson = File(previewsDir, "previews.json")
+          previewsJson.writeText(
+            """
+            {"previews": [{"id": "dwf__raw_watchface", "functionName": "watchface",
+              "params": {"name": "FlavorFace", "widthDp": 200, "heightDp": 200, "density": 1.0,
+                         "dwfAssetPath": "raw/watchface.xml"},
+              "captures": [{"renderOutput": "dwf-renders/dwf__raw_watchface_0.png"}]}]}
+            """
+              .trimIndent(),
+          )
+          val harness =
+            DaemonHarness(
+              DwfDaemonConfig(
+                previewsJson = previewsJson,
+                outputDir = outputDir,
+                resourceDirs = listOf(resDir),
+                moduleProjectDir = root,
+              ),
+            )
+          try {
+            harness.request("initialize", buildJsonObject { put("protocolVersion", 2) })
+            fun wf(vararg pairs: Pair<String, String>) =
+              PreviewOverrides(
+                namedOverrides =
+                  pairs.associate { (k, v) -> k to PreviewOverrideValue.StringValue(v) },
+              )
+            val default = harness.renderAndHash("dwf__raw_watchface", null)
+            val alarm = harness.renderAndHash("dwf__raw_watchface", wf("wf.flavor" to "alarm"))
+            val red = harness.renderAndHash("dwf__raw_watchface", wf("wf.config.bg" to "1"))
+            val calm = harness.renderAndHash("dwf__raw_watchface", wf("wf.flavor" to "calm"))
+            val alarmButGreen =
+              harness.renderAndHash(
+                "dwf__raw_watchface",
+                wf("wf.flavor" to "alarm", "wf.config.bg" to "2"),
+              )
+            val green = harness.renderAndHash("dwf__raw_watchface", wf("wf.config.bg" to "2"))
+
+            assertThat(alarm).isNotEqualTo(default)
+            assertThat(alarm).isEqualTo(red)
+            assertThat(calm).isEqualTo(default)
+            assertThat(alarmButGreen).isEqualTo(green)
+          } finally {
+            harness.close()
+          }
+        } finally {
+          root.deleteRecursively()
+        }
+      }
+    }
+}
+
+private class DwfDaemonMainFixture {
+  val json = Json {
     ignoreUnknownKeys = true
     encodeDefaults = false
   }
 
-  private val sampleWatchFaceXml =
+  val sampleWatchFaceXml =
     """
     <WatchFace width="450" height="450" clipShape="CIRCLE">
       <Metadata key="PREVIEW_TIME" value="10:08:30" />
@@ -169,353 +617,8 @@ class DwfDaemonMainTest {
     """
       .trimIndent()
 
-  @Test
-  fun daemonSupportsComplicationDiscoveryOverridesAndSemantics() {
-    val root = Files.createTempDirectory("dwf-daemon-test-").toFile()
-    try {
-      val resDir = File(root, "src/main/res").apply { mkdirs() }
-      val rawDir = File(resDir, "raw").apply { mkdirs() }
-      File(rawDir, "watchface.xml").writeText(sampleWatchFaceXml)
-
-      val previewsDir = File(root, "build/compose-previews").apply { mkdirs() }
-      val outputDir = File(previewsDir, "dwf-renders").apply { mkdirs() }
-      val previewsJson = File(previewsDir, "previews.json")
-      previewsJson.writeText(
-        """
-        {
-          "previews": [
-            {
-              "id": "dwf__raw_watchface",
-              "functionName": "watchface",
-              "params": {
-                "name": "SampleWatchFace",
-                "widthDp": 450,
-                "heightDp": 450,
-                "density": 1.0,
-                "dwfAssetPath": "raw/watchface.xml"
-              },
-              "captures": [
-                { "renderOutput": "dwf-renders/dwf__raw_watchface_0.png" }
-              ]
-            }
-          ]
-        }
-        """
-          .trimIndent(),
-      )
-
-      val harness =
-        DaemonHarness(
-          DwfDaemonConfig(
-            previewsJson = previewsJson,
-            outputDir = outputDir,
-            resourceDirs = listOf(resDir),
-            moduleProjectDir = root,
-          ),
-        )
-      try {
-        val initRes =
-          json.decodeFromJsonElement(
-            InitializeResult.serializer(),
-            harness.request("initialize", buildJsonObject { put("protocolVersion", 2) }),
-          )
-        assertThat(initRes.manifest.previewCount).isEqualTo(1)
-        assertThat(initRes.capabilities.dataProducts.map { it.kind })
-          .containsAtLeast(
-            RemoteComposeProduct.KIND,
-            ComposeSemanticsProduct.KIND,
-            WatchFaceComplicationsProduct.KIND,
-          )
-        assertThat(initRes.capabilities.supportedOverrides)
-          .containsAtLeast("ambient", "remoteCompose", "widthPx", "heightPx")
-
-        // 1. Default render + fetch watchface/complications & compose/semantics
-        val defaultHash = harness.renderAndHash("dwf__raw_watchface", null)
-
-        // A failed render reports its reason as `RenderFailedParams.error`, which is what the host
-        // reads; a text value on an int variable fails inside the player.
-        val failure =
-          harness.renderExpectingFailure(
-            "dwf__raw_watchface",
-            namedOverrides(
-              DwfVariables.complicationTypeKey(1) to RemoteNamedValue.StringValue("not-an-int"),
-            ),
-          )
-        assertThat(failure.id).isEqualTo("dwf__raw_watchface")
-        assertThat(failure.error.message).contains("dwf.complication.1.type")
-        val defaultCompPayload = harness.fetchComplications("dwf__raw_watchface")
-        assertThat(defaultCompPayload.slots).hasSize(2)
-        assertThat(defaultCompPayload.slots[0].slotId).isEqualTo(1)
-        assertThat(defaultCompPayload.slots[0].supportedTypes)
-          .containsExactly(
-            "SHORT_TEXT",
-            "RANGED_VALUE",
-            "GOAL_PROGRESS",
-            "WEIGHTED_ELEMENTS",
-            "MONOCHROMATIC_IMAGE",
-            "SMALL_IMAGE",
-          )
-        assertThat(defaultCompPayload.slots[1].slotId).isEqualTo(2)
-
-        val defaultSemantics = harness.fetchSemantics("dwf__raw_watchface")
-        val slotTags = collectTestTags(defaultSemantics.root)
-        assertThat(slotTags)
-          .containsAtLeast("watchface_root", "complication_slot_1", "complication_slot_2")
-
-        // 2. Switch slot 1 to SHORT_TEXT (text-only vs icon+title+text)
-        val shortTextOverrides =
-          namedOverrides(
-            DwfVariables.complicationTypeKey(1) to
-              RemoteNamedValue.IntValue(DwfVariables.COMPLICATION_TYPE_SHORT_TEXT),
-            DwfVariables.complicationTitleKey(1) to RemoteNamedValue.StringValue(""),
-            DwfVariables.complicationTextKey(1) to RemoteNamedValue.StringValue("72 BPM"),
-            DwfVariables.complicationHasMonoImageKey(1) to RemoteNamedValue.BooleanValue(false),
-          )
-        val shortTextHash = harness.renderAndHash("dwf__raw_watchface", shortTextOverrides)
-        assertThat(shortTextHash).isNotEqualTo(defaultHash)
-
-        val shortTextWithIconOverrides =
-          namedOverrides(
-            DwfVariables.complicationTypeKey(1) to
-              RemoteNamedValue.IntValue(DwfVariables.COMPLICATION_TYPE_SHORT_TEXT),
-            DwfVariables.complicationTitleKey(1) to RemoteNamedValue.StringValue("HEART"),
-            DwfVariables.complicationTextKey(1) to RemoteNamedValue.StringValue("138 BPM"),
-            DwfVariables.complicationHasMonoImageKey(1) to RemoteNamedValue.BooleanValue(true),
-            DwfVariables.complicationImageColorKey(1) to RemoteNamedValue.ColorValue("#FFFF5252"),
-          )
-        val shortTextWithIconHash =
-          harness.renderAndHash("dwf__raw_watchface", shortTextWithIconOverrides)
-        assertThat(shortTextWithIconHash).isNotEqualTo(shortTextHash)
-
-        val updatedComp = harness.fetchComplications("dwf__raw_watchface")
-        assertThat(updatedComp.slots[0].activeState.type).isEqualTo("SHORT_TEXT")
-        assertThat(updatedComp.slots[0].activeState.title).isEqualTo("HEART")
-        assertThat(updatedComp.slots[0].activeState.text).isEqualTo("138 BPM")
-        assertThat(updatedComp.slots[0].activeState.hasMonochromaticImage).isTrue()
-
-        val updatedSem = harness.fetchSemantics("dwf__raw_watchface")
-        val slot1Node = findByTestTag(updatedSem.root, "complication_slot_1")
-        assertThat(slot1Node).isNotNull()
-        assertThat(slot1Node!!.label).contains("138 BPM")
-
-        // 3. Switch slot 1 to RANGED_VALUE with custom color ramp (discrete vs interpolated)
-        val rangedOverrides =
-          namedOverrides(
-            DwfVariables.complicationTypeKey(1) to
-              RemoteNamedValue.IntValue(DwfVariables.COMPLICATION_TYPE_RANGED_VALUE),
-            DwfVariables.complicationValueKey(1) to RemoteNamedValue.FloatValue(82f),
-            DwfVariables.complicationMinKey(1) to RemoteNamedValue.FloatValue(0f),
-            DwfVariables.complicationMaxKey(1) to RemoteNamedValue.FloatValue(100f),
-            DwfVariables.complicationTextKey(1) to RemoteNamedValue.StringValue("82%"),
-            DwfVariables.complicationHasRangedColorsKey(1) to RemoteNamedValue.BooleanValue(true),
-            DwfVariables.complicationRangedInterpolateKey(1) to RemoteNamedValue.BooleanValue(true),
-            DwfVariables.complicationColorCountKey(1) to RemoteNamedValue.IntValue(2),
-            DwfVariables.complicationColorStopKey(1, 0) to RemoteNamedValue.ColorValue("#FF00E676"),
-            DwfVariables.complicationColorStopKey(1, 1) to RemoteNamedValue.ColorValue("#FFFFEA00"),
-          )
-        val rangedHash = harness.renderAndHash("dwf__raw_watchface", rangedOverrides)
-        assertThat(rangedHash).isNotEqualTo(shortTextWithIconHash)
-
-        // 4. Switch slot 1 to WEIGHTED_ELEMENTS with custom weights + colors
-        val weightedOverrides =
-          namedOverrides(
-            DwfVariables.complicationTypeKey(1) to
-              RemoteNamedValue.IntValue(DwfVariables.COMPLICATION_TYPE_WEIGHTED_ELEMENTS),
-            DwfVariables.complicationHasWeightedElementsKey(1) to
-              RemoteNamedValue.BooleanValue(true),
-            DwfVariables.complicationColorCountKey(1) to RemoteNamedValue.IntValue(3),
-            DwfVariables.complicationColorStopKey(1, 0) to RemoteNamedValue.ColorValue("#FF2979FF"),
-            DwfVariables.complicationColorStopKey(1, 1) to RemoteNamedValue.ColorValue("#FF00E5FF"),
-            DwfVariables.complicationColorStopKey(1, 2) to RemoteNamedValue.ColorValue("#FFFF4081"),
-            DwfVariables.complicationWeightKey(1, 0) to RemoteNamedValue.FloatValue(60f),
-            DwfVariables.complicationWeightKey(1, 1) to RemoteNamedValue.FloatValue(25f),
-            DwfVariables.complicationWeightKey(1, 2) to RemoteNamedValue.FloatValue(15f),
-            DwfVariables.complicationWeightKey(1, 3) to RemoteNamedValue.FloatValue(0f),
-          )
-        val weightedHash = harness.renderAndHash("dwf__raw_watchface", weightedOverrides)
-        assertThat(weightedHash).isNotEqualTo(rangedHash)
-
-        // 5. Switch slot 1 to SMALL_IMAGE and slot 2 to PHOTO_IMAGE
-        val imageOverrides =
-          namedOverrides(
-            DwfVariables.complicationTypeKey(1) to
-              RemoteNamedValue.IntValue(DwfVariables.COMPLICATION_TYPE_SMALL_IMAGE),
-            DwfVariables.complicationHasSmallImageKey(1) to RemoteNamedValue.BooleanValue(true),
-            DwfVariables.complicationAccentColorKey(1) to RemoteNamedValue.ColorValue("#FF7C4DFF"),
-            DwfVariables.complicationImageColorKey(1) to RemoteNamedValue.ColorValue("#FFFFFFFF"),
-            DwfVariables.complicationTypeKey(2) to
-              RemoteNamedValue.IntValue(DwfVariables.COMPLICATION_TYPE_PHOTO_IMAGE),
-            DwfVariables.complicationHasPhotoImageKey(2) to RemoteNamedValue.BooleanValue(true),
-            DwfVariables.complicationAccentColorKey(2) to RemoteNamedValue.ColorValue("#FFFF6D00"),
-            DwfVariables.complicationImageColorKey(2) to RemoteNamedValue.ColorValue("#FFFFD180"),
-          )
-        val imageHash = harness.renderAndHash("dwf__raw_watchface", imageOverrides)
-        assertThat(imageHash).isNotEqualTo(weightedHash)
-
-        // 6. Switch both slots to EMPTY + ambient mode
-        val emptyAmbientOverrides =
-          PreviewOverrides(
-            ambient = AmbientOverride(state = AmbientStateOverride.AMBIENT),
-            remoteCompose =
-              RemoteComposeOverride.Builder()
-                .apply {
-                  namedValues =
-                    mapOf(
-                      DwfVariables.complicationTypeKey(1) to
-                        RemoteNamedValue.IntValue(DwfVariables.COMPLICATION_TYPE_EMPTY),
-                      DwfVariables.complicationTypeKey(2) to
-                        RemoteNamedValue.IntValue(DwfVariables.COMPLICATION_TYPE_EMPTY),
-                    )
-                }
-                .build(),
-          )
-        val emptyHash = harness.renderAndHash("dwf__raw_watchface", emptyAmbientOverrides)
-        assertThat(emptyHash).isNotEqualTo(imageHash)
-        val emptyComp = harness.fetchComplications("dwf__raw_watchface")
-        assertThat(emptyComp.isAmbient).isTrue()
-        assertThat(emptyComp.slots[0].activeState.type).isEqualTo("EMPTY")
-        assertThat(emptyComp.slots[1].activeState.type).isEqualTo("EMPTY")
-
-        // 7. Fetch compose/remotecompose live knob state and verify sidecars on disk
-        val rcData = harness.fetchRemoteCompose("dwf__raw_watchface")
-        assertThat(rcData.declarations).isNotEmpty()
-        assertThat(rcData.namedValues).containsKey(DwfVariables.complicationTypeKey(1))
-        assertThat(File(outputDir, "dwf__raw_watchface_0.watchface.json").isFile).isTrue()
-        assertThat(
-            File(previewsDir, "data/dwf__raw_watchface/compose-semantics.json").isFile,
-          )
-          .isTrue()
-
-        // 8. Renderer-neutral wf.* namedOverrides + clockEpochMillis
-        val clockA =
-          PreviewOverrides(
-            clockEpochMillis = 1763460630000L, // 10:10:30 UTC
-            namedOverrides =
-              mapOf(
-                "wf.slot.1.type" to PreviewOverrideValue.StringValue("SHORT_TEXT"),
-                "wf.slot.1.text" to PreviewOverrideValue.StringValue("99 BPM"),
-              ),
-          )
-        val clockB = clockA.copy(clockEpochMillis = 1763476500000L) // 14:35:00 UTC
-        val hashClockA = harness.renderAndHash("dwf__raw_watchface", clockA)
-        val hashClockB = harness.renderAndHash("dwf__raw_watchface", clockB)
-        assertThat(hashClockB).isNotEqualTo(hashClockA)
-        assertThat(harness.fetchComplications("dwf__raw_watchface").slots[0].activeState.text)
-          .isEqualTo("99 BPM")
-
-        // 9. Editing XML invalidates cached latestRenders on data/fetch
-        val updatedXml = sampleWatchFaceXml.replace("show_seconds", "show_date")
-        val xmlFile = File(rawDir, "watchface.xml")
-        xmlFile.writeText(updatedXml)
-        xmlFile.setLastModified(System.currentTimeMillis() + 5_000L)
-        val invalidatedComp = harness.fetchComplications("dwf__raw_watchface")
-        assertThat(invalidatedComp.userConfigurations.map { it.id }).containsExactly("show_date")
-
-        // 10. Malformed XML returns structured JSON-RPC error (-32022) and keeps daemon alive
-        xmlFile.writeText("<WatchFace><Unclosed")
-        xmlFile.setLastModified(System.currentTimeMillis() + 10_000L)
-        val errResp =
-          harness.requestRaw(
-            "data/fetch",
-            buildJsonObject {
-              put("previewId", "dwf__raw_watchface")
-              put("kind", WatchFaceComplicationsProduct.KIND)
-              put("inline", true)
-            },
-          )
-        val errCode = errResp["error"]?.jsonObject?.get("code")?.jsonPrimitive?.longOrNull
-        assertThat(errCode).isEqualTo(-32022L)
-
-        // Restoring valid XML recovers immediately without restarting the daemon
-        xmlFile.writeText(sampleWatchFaceXml)
-        xmlFile.setLastModified(System.currentTimeMillis() + 15_000L)
-        assertThat(harness.fetchComplications("dwf__raw_watchface").slots).hasSize(2)
-      } finally {
-        harness.close()
-      }
-    } finally {
-      root.deleteRecursively()
-    }
-  }
-
-  @Test
-  fun variantAuthoredComplicationColorsSurviveDefaultRangedSeed() {
-    val root = Files.createTempDirectory("dwf-variant-palette-").toFile()
-    try {
-      val resDir = File(root, "src/main/res").apply { mkdirs() }
-      val rawDir = File(resDir, "raw").apply { mkdirs() }
-      val xml =
-        """
-        <WatchFace width="400" height="400" clipShape="CIRCLE">
-          <UserConfigurations>
-            <ColorConfiguration id="accent" displayName="Accent" defaultValue="0">
-              <ColorOption id="crimson" displayName="Crimson" colors="#FFFF1744 #FFFF5252" />
-              <ColorOption id="cobalt" displayName="Cobalt" colors="#FF2979FF #FF448AFF" />
-            </ColorConfiguration>
-          </UserConfigurations>
-          <Scene backgroundColor="#FF000000">
-            <ComplicationSlot slotId="1" x="50" y="50" width="300" height="300"
-                supportedTypes="RANGED_VALUE" defaultSystemProvider="WATCH_BATTERY"
-                defaultSystemProviderType="RANGED_VALUE">
-              <BoundingOval x="0" y="0" width="300" height="300" />
-              <Complication type="RANGED_VALUE">
-                <PartDraw x="0" y="0" width="300" height="300">
-                  <Variant mode="AMBIENT" target="alpha" value="128" />
-                  <Arc centerX="150" centerY="150" width="260" height="260" startAngle="0" endAngle="270">
-                    <WeightedStroke colors="[CONFIGURATION.accent.0] [CONFIGURATION.accent.1]" thickness="24" cap="ROUND" />
-                  </Arc>
-                </PartDraw>
-              </Complication>
-            </ComplicationSlot>
-          </Scene>
-        </WatchFace>
-        """
-          .trimIndent()
-      File(rawDir, "watchface.xml").writeText(xml)
-      val previewsDir = File(root, "build/compose-previews").apply { mkdirs() }
-      val outputDir = File(previewsDir, "dwf-renders").apply { mkdirs() }
-      val previewsJson = File(previewsDir, "previews.json")
-      previewsJson.writeText(
-        """{"previews":[{"id":"wf","functionName":"watchface","params":{"widthDp":400,"heightDp":400,"density":1.0,"dwfAssetPath":"raw/watchface.xml"},"captures":[{"renderOutput":"dwf-renders/wf.png"}]}]}""",
-      )
-      val harness =
-        DaemonHarness(
-          DwfDaemonConfig(
-            previewsJson = previewsJson,
-            outputDir = outputDir,
-            resourceDirs = listOf(resDir),
-            moduleProjectDir = root,
-          ),
-        )
-      try {
-        harness.request("initialize", buildJsonObject { put("protocolVersion", 2) })
-        val crimsonHash =
-          harness.renderAndHash(
-            "wf",
-            PreviewOverrides(
-              namedOverrides =
-                mapOf("wf.config.accent" to PreviewOverrideValue.StringValue("crimson")),
-            ),
-          )
-        val cobaltHash =
-          harness.renderAndHash(
-            "wf",
-            PreviewOverrides(
-              namedOverrides =
-                mapOf("wf.config.accent" to PreviewOverrideValue.StringValue("cobalt")),
-            ),
-          )
-        assertThat(cobaltHash).isNotEqualTo(crimsonHash)
-      } finally {
-        harness.close()
-      }
-    } finally {
-      root.deleteRecursively()
-    }
-  }
-
   /** An original face whose background is a colour configuration, with two flavors over it. */
-  private val flavorWatchFaceXml =
+  val flavorWatchFaceXml =
     """
     <WatchFace width="200" height="200" clipShape="CIRCLE">
       <UserConfigurations>
@@ -538,112 +641,7 @@ class DwfDaemonMainTest {
     """
       .trimIndent()
 
-  @Test
-  fun `a requested flavor applies its configurations, under explicit config overrides`() {
-    val doc = ee.schimke.composeai.rccreation.dwf.DwfParser.parse(flavorWatchFaceXml)
-    val seeded = LinkedHashMap<String, RemoteNamedValue>()
-    applyDwfFlavor(doc, "alarm", seeded)
-    assertThat(seeded).containsExactly("dwf.config.bg", RemoteNamedValue.StringValue("1"))
-    // Unknown flavor and no flavor change nothing.
-    val untouched = LinkedHashMap<String, RemoteNamedValue>()
-    applyDwfFlavor(doc, "nope", untouched)
-    applyDwfFlavor(doc, null, untouched)
-    assertThat(untouched).isEmpty()
-
-    assertThat(
-        requestedFlavorId(
-          PreviewOverrides(
-            namedOverrides = mapOf("wf.flavor" to PreviewOverrideValue.StringValue("alarm")),
-          ),
-        ),
-      )
-      .isEqualTo("alarm")
-    assertThat(
-        requestedFlavorId(namedOverrides("dwf.flavor" to RemoteNamedValue.StringValue("alarm"))),
-      )
-      .isEqualTo("alarm")
-    assertThat(requestedFlavorId(null)).isNull()
-
-    val root = Files.createTempDirectory("dwf-daemon-flavor-").toFile()
-    try {
-      val resDir = File(root, "src/main/res").apply { mkdirs() }
-      File(resDir, "raw").apply { mkdirs() }.resolve("watchface.xml").writeText(flavorWatchFaceXml)
-      val previewsDir = File(root, "build/compose-previews").apply { mkdirs() }
-      val outputDir = File(previewsDir, "dwf-renders").apply { mkdirs() }
-      val previewsJson = File(previewsDir, "previews.json")
-      previewsJson.writeText(
-        """
-        {"previews": [{"id": "dwf__raw_watchface", "functionName": "watchface",
-          "params": {"name": "FlavorFace", "widthDp": 200, "heightDp": 200, "density": 1.0,
-                     "dwfAssetPath": "raw/watchface.xml"},
-          "captures": [{"renderOutput": "dwf-renders/dwf__raw_watchface_0.png"}]}]}
-        """
-          .trimIndent(),
-      )
-      val harness =
-        DaemonHarness(
-          DwfDaemonConfig(
-            previewsJson = previewsJson,
-            outputDir = outputDir,
-            resourceDirs = listOf(resDir),
-            moduleProjectDir = root,
-          ),
-        )
-      try {
-        harness.request("initialize", buildJsonObject { put("protocolVersion", 2) })
-        fun wf(vararg pairs: Pair<String, String>) =
-          PreviewOverrides(
-            namedOverrides = pairs.associate { (k, v) -> k to PreviewOverrideValue.StringValue(v) },
-          )
-        val default = harness.renderAndHash("dwf__raw_watchface", null)
-        val alarm = harness.renderAndHash("dwf__raw_watchface", wf("wf.flavor" to "alarm"))
-        val red = harness.renderAndHash("dwf__raw_watchface", wf("wf.config.bg" to "1"))
-        val calm = harness.renderAndHash("dwf__raw_watchface", wf("wf.flavor" to "calm"))
-        val alarmButGreen =
-          harness.renderAndHash(
-            "dwf__raw_watchface",
-            wf("wf.flavor" to "alarm", "wf.config.bg" to "2"),
-          )
-        val green = harness.renderAndHash("dwf__raw_watchface", wf("wf.config.bg" to "2"))
-
-        assertThat(alarm).isNotEqualTo(default)
-        assertThat(alarm).isEqualTo(red)
-        assertThat(calm).isEqualTo(default)
-        assertThat(alarmButGreen).isEqualTo(green)
-      } finally {
-        harness.close()
-      }
-    } finally {
-      root.deleteRecursively()
-    }
-  }
-
-  private fun namedOverrides(vararg pairs: Pair<String, RemoteNamedValue>): PreviewOverrides =
-    PreviewOverrides(
-      remoteCompose = RemoteComposeOverride.Builder().apply { namedValues = mapOf(*pairs) }.build(),
-    )
-
-  private fun collectTestTags(node: ComposeSemanticsNode): Set<String> {
-    val out = LinkedHashSet<String>()
-    fun walk(n: ComposeSemanticsNode) {
-      n.testTag?.let { out.add(it) }
-      n.children.forEach(::walk)
-    }
-    walk(node)
-    return out
-  }
-
-  private fun findByTestTag(node: ComposeSemanticsNode, tag: String): ComposeSemanticsNode? {
-    if (node.testTag == tag) return node
-    for (child in node.children) {
-      findByTestTag(child, tag)?.let {
-        return it
-      }
-    }
-    return null
-  }
-
-  private inner class DaemonHarness(config: DwfDaemonConfig) {
+  inner class DaemonHarness(config: DwfDaemonConfig) {
     private val clientToDaemon = PipedOutputStream()
     private val daemonIn = PipedInputStream(clientToDaemon, 256 * 1024)
     private val daemonToClient = PipedOutputStream()
@@ -853,5 +851,30 @@ class DwfDaemonMainTest {
         buf.write(b)
       }
     }
+  }
+
+  fun namedOverrides(vararg pairs: Pair<String, RemoteNamedValue>): PreviewOverrides =
+    PreviewOverrides(
+      remoteCompose = RemoteComposeOverride.Builder().apply { namedValues = mapOf(*pairs) }.build(),
+    )
+
+  fun collectTestTags(node: ComposeSemanticsNode): Set<String> {
+    val out = LinkedHashSet<String>()
+    fun walk(n: ComposeSemanticsNode) {
+      n.testTag?.let { out.add(it) }
+      n.children.forEach(::walk)
+    }
+    walk(node)
+    return out
+  }
+
+  fun findByTestTag(node: ComposeSemanticsNode, tag: String): ComposeSemanticsNode? {
+    if (node.testTag == tag) return node
+    for (child in node.children) {
+      findByTestTag(child, tag)?.let {
+        return it
+      }
+    }
+    return null
   }
 }

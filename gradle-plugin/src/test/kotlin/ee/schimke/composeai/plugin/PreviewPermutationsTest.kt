@@ -1,17 +1,15 @@
 package ee.schimke.composeai.plugin
 
 import com.google.common.truth.Truth.assertThat
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.discovery.Capture
 import ee.schimke.composeai.discovery.PreviewDataProduct
 import ee.schimke.composeai.discovery.PreviewInfo
 import ee.schimke.composeai.discovery.PreviewKind
 import ee.schimke.composeai.discovery.PreviewParams
-import org.junit.Test
 
-class PreviewPermutationsTest {
-
-  @Test
-  fun `accessibility expands compose previews to dark rtl and large font siblings`() {
+val PreviewPermutationsTest by testSuite {
+  test("accessibility expands compose previews to dark rtl and large font siblings") {
     val preview =
       PreviewInfo(
         id = "ButtonPreview",
@@ -49,8 +47,7 @@ class PreviewPermutationsTest {
       .isEqualTo("data/scroll/ButtonPreview_fontscale-2x.png")
   }
 
-  @Test
-  fun `a Glance Wear widget's large font sibling uses the Wear check scale`() {
+  test("a Glance Wear widget's large font sibling uses the Wear check scale") {
     val widget =
       PreviewInfo(
         id = "WeatherWidgetRoundPreview",
@@ -73,8 +70,7 @@ class PreviewPermutationsTest {
       .isEqualTo("renders/WeatherWidgetRoundPreview_fontscale-1.24x.png")
   }
 
-  @Test
-  fun `accessibility leaves non compose preview kinds alone`() {
+  test("accessibility leaves non compose preview kinds alone") {
     val lottie =
       PreviewInfo(
         id = "Anim",
@@ -87,8 +83,7 @@ class PreviewPermutationsTest {
       .containsExactly(lottie)
   }
 
-  @Test
-  fun `blank or unknown permutations are a no-op`() {
+  test("blank or unknown permutations are a no-op") {
     val preview = PreviewInfo(id = "ButtonPreview", functionName = "ButtonPreview", className = "C")
 
     assertThat(PreviewPermutations.expand(listOf(preview), listOf(" ", "contrast")))

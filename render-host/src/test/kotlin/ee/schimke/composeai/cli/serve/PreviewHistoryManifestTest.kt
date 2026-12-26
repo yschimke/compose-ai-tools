@@ -1,46 +1,14 @@
 package ee.schimke.composeai.cli.serve
 
-import kotlin.test.Test
+import de.infix.testBalloon.framework.core.testSuite
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-class PreviewHistoryManifestTest {
-
-  private val a = "a".repeat(40)
-  private val b = "b".repeat(40)
-
-  private fun gitLog(vararg entries: Pair<String, List<Pair<String, String>>>): String =
-    buildString {
-      entries.forEach { (subject, files) ->
-        val sha = subject.hashCode().toUInt().toString(16).padStart(40, '0')
-        append("\u0001").append(sha).append("\u001F").append("2026-08-06T10:00:00+00:00")
-        append("\u001F").append(subject).append("\n\n")
-        files.forEach { (path, blob) ->
-          append(":100644 100644 ").append(b).append(' ').append(blob).append(" M\t").append(path)
-          append('\n')
-        }
-      }
-    }
-
-  private fun timelines(log: String) = PreviewHistory.collapse(PreviewHistory.parseGitLog(log))
-
-  private val baselines =
-    """
-    {
-      "samples:wear/com.example.PreviewsKt.Foo_Large Round": {
-        "module": "samples:wear",
-        "renderBasename": "Foo_Large_Round.png",
-        "sha256": "irrelevant"
-      }
-    }
-    """
-      .trimIndent()
-
-  @Test
-  fun `baselines entries reverse into a render-path lookup`() {
+val PreviewHistoryManifestTest by testSuite {
+  test("baselines entries reverse into a render-path lookup") {
     val lookup = PreviewHistoryManifest.renderPathsToPreviewIds(baselines)
 
     assertEquals(
@@ -52,8 +20,7 @@ class PreviewHistoryManifestTest {
     )
   }
 
-  @Test
-  fun `entries missing module or basename are skipped rather than guessed`() {
+  test("entries missing module or basename are skipped rather than guessed") {
     val partial =
       """
       {
@@ -71,13 +38,11 @@ class PreviewHistoryManifestTest {
     assertEquals(mapOf("renders/m/Foo.png" to "good"), lookup)
   }
 
-  @Test
-  fun `malformed baselines yield an empty lookup instead of throwing`() {
+  test("malformed baselines yield an empty lookup instead of throwing") {
     assertEquals(emptyMap(), PreviewHistoryManifest.renderPathsToPreviewIds("{not json"))
   }
 
-  @Test
-  fun `the manifest is keyed by preview id and carries the render path`() {
+  test("the manifest is keyed by preview id and carries the render path") {
     val log =
       gitLog(
         "Update preview baselines from 27ea28c1" to
@@ -98,8 +63,7 @@ class PreviewHistoryManifestTest {
     assertEquals("tip", manifest.generatedFrom)
   }
 
-  @Test
-  fun `a render with no preview id is dropped`() {
+  test("a render with no preview id is dropped") {
     // The normal fate of a deleted or renamed preview: still has branch commits, but nothing in
     // baselines.json addresses it, so no viewer could ask for it.
     val log = gitLog("publish" to listOf("renders/samples:wear/Orphaned.png" to a))
@@ -114,8 +78,7 @@ class PreviewHistoryManifestTest {
     assertTrue(manifest.previews.isEmpty())
   }
 
-  @Test
-  fun `an unstable preview is marked and carries its trimmed versions`() {
+  test("an unstable preview is marked and carries its trimmed versions") {
     val path = "renders/samples:wear/Foo_Large_Round.png"
     val log = gitLog(*Array(8) { i -> "publish $i" to listOf(path to if (i % 2 == 0) a else b) })
 
@@ -136,8 +99,7 @@ class PreviewHistoryManifestTest {
     assertEquals(4, entry.versions.first().occurrences)
   }
 
-  @Test
-  fun `occurrences is omitted for the ordinary single-run version`() {
+  test("occurrences is omitted for the ordinary single-run version") {
     val log = gitLog("publish" to listOf("renders/samples:wear/Foo_Large_Round.png" to a))
 
     val manifest =
@@ -152,8 +114,7 @@ class PreviewHistoryManifestTest {
     assertFalse(encoded.contains("occurrences"), "no redundant field on every stable entry")
   }
 
-  @Test
-  fun `sinceCommit is omitted when it would repeat commit`() {
+  test("sinceCommit is omitted when it would repeat commit") {
     val log = gitLog("publish" to listOf("renders/samples:wear/Foo_Large_Round.png" to a))
 
     val manifest =
@@ -169,8 +130,7 @@ class PreviewHistoryManifestTest {
     assertFalse(PreviewHistoryManifest.encode(manifest).contains("sinceCommit"))
   }
 
-  @Test
-  fun `sinceCommit is kept when a version spans several publishes`() {
+  test("sinceCommit is kept when a version spans several publishes") {
     val path = "renders/samples:wear/Foo_Large_Round.png"
     val log = gitLog("newest" to listOf(path to a), "oldest" to listOf(path to a))
 
@@ -191,8 +151,7 @@ class PreviewHistoryManifestTest {
     assertTrue(version.sinceCommit != version.commit, "spans two distinct commits")
   }
 
-  @Test
-  fun `regenerating an unchanged branch produces a byte-identical file`() {
+  test("regenerating an unchanged branch produces a byte-identical file") {
     // Otherwise every publish would show a spurious history.json diff on the delivery branch.
     val log =
       gitLog(
@@ -211,8 +170,7 @@ class PreviewHistoryManifestTest {
     assertEquals(listOf("m/A", "m/B", "m/C"), order, "sorted, not git's discovery order")
   }
 
-  @Test
-  fun `the format version is always written to the wire`() {
+  test("the format version is always written to the wire") {
     // Regression: formatVersion is a defaulted field and the encoder sets encodeDefaults = false
     // to keep redundant fields off the wire, which silently dropped the one discriminator a viewer
     // needs to reject an incompatible manifest. A round-trip assertion cannot catch this — decode
@@ -234,8 +192,7 @@ class PreviewHistoryManifestTest {
     )
   }
 
-  @Test
-  fun `a manifest missing the format version still decodes`() {
+  test("a manifest missing the format version still decodes") {
     // It is always written now, but keeping it a defaulted field means an older or hand-edited
     // file is still readable rather than a hard parse failure.
     val text =
@@ -252,8 +209,7 @@ class PreviewHistoryManifestTest {
     assertEquals(PreviewHistoryManifest.FORMAT_VERSION, decoded.formatVersion)
   }
 
-  @Test
-  fun `the encoded manifest round-trips`() {
+  test("the encoded manifest round-trips") {
     val log =
       gitLog("publish from 1a2b3c4d" to listOf("renders/samples:wear/Foo_Large_Round.png" to a))
     val manifest =
@@ -268,8 +224,7 @@ class PreviewHistoryManifestTest {
     assertEquals(manifest, assertNotNull(decoded))
   }
 
-  @Test
-  fun `a manifest with unknown fields still decodes`() {
+  test("a manifest with unknown fields still decodes") {
     // Forward-compat: a branch written by a newer CLI must not break an older viewer.
     val text =
       """
@@ -297,8 +252,37 @@ class PreviewHistoryManifestTest {
     assertEquals("renders/m/A.png", decoded.previews.getValue("m/A").path)
   }
 
-  @Test
-  fun `undecodable text yields null rather than throwing`() {
+  test("undecodable text yields null rather than throwing") {
     assertNull(PreviewHistoryManifest.decode("{not json"))
   }
 }
+
+private val a = "a".repeat(40)
+
+private val b = "b".repeat(40)
+
+private val baselines =
+  """
+  {
+    "samples:wear/com.example.PreviewsKt.Foo_Large Round": {
+      "module": "samples:wear",
+      "renderBasename": "Foo_Large_Round.png",
+      "sha256": "irrelevant"
+    }
+  }
+  """
+    .trimIndent()
+
+private fun gitLog(vararg entries: Pair<String, List<Pair<String, String>>>): String = buildString {
+  entries.forEach { (subject, files) ->
+    val sha = subject.hashCode().toUInt().toString(16).padStart(40, '0')
+    append("\u0001").append(sha).append("\u001F").append("2026-08-06T10:00:00+00:00")
+    append("\u001F").append(subject).append("\n\n")
+    files.forEach { (path, blob) ->
+      append(":100644 100644 ").append(b).append(' ').append(blob).append(" M\t").append(path)
+      append('\n')
+    }
+  }
+}
+
+private fun timelines(log: String) = PreviewHistory.collapse(PreviewHistory.parseGitLog(log))

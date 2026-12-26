@@ -1,5 +1,6 @@
 package ee.schimke.composeai.cli
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.daemon.client.DaemonClient
 import ee.schimke.composeai.daemon.client.DaemonClientFactory
 import ee.schimke.composeai.daemon.client.DaemonSpawn
@@ -12,8 +13,6 @@ import java.io.PipedOutputStream
 import java.nio.file.Files
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
-import kotlin.test.AfterTest
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
@@ -28,28 +27,25 @@ import kotlinx.serialization.json.long
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
 
-class DaemonSmokeCheckTest {
-  private val tempDirs = mutableListOf<File>()
+val DaemonSmokeCheckTest by testSuite {
+  testFixture {
+    object {
+      val tempDirs = mutableListOf<File>()
 
-  @AfterTest
-  fun cleanup() {
-    tempDirs.forEach { it.deleteRecursively() }
-  }
+      fun newTempDir(): File {
+        val dir = Files.createTempDirectory("daemon-smoke-test").toFile()
+        tempDirs += dir
+        return dir
+      }
 
-  private fun newTempDir(): File {
-    val dir = Files.createTempDirectory("daemon-smoke-test").toFile()
-    tempDirs += dir
-    return dir
-  }
+      fun writeDescriptor(modulePath: String, dir: File, body: String): File {
+        val moduleDir = File(dir, modulePath.trimStart(':').replace(':', File.separatorChar))
+        val descriptorDir = File(moduleDir, "build/compose-previews").apply { mkdirs() }
+        return File(descriptorDir, "daemon-launch.json").apply { writeText(body) }
+      }
 
-  private fun writeDescriptor(modulePath: String, dir: File, body: String): File {
-    val moduleDir = File(dir, modulePath.trimStart(':').replace(':', File.separatorChar))
-    val descriptorDir = File(moduleDir, "build/compose-previews").apply { mkdirs() }
-    return File(descriptorDir, "daemon-launch.json").apply { writeText(body) }
-  }
-
-  private fun defaultDescriptorJson(modulePath: String, enabled: Boolean = true): String =
-    """
+      fun defaultDescriptorJson(modulePath: String, enabled: Boolean = true): String =
+        """
     {
       "schemaVersion": 1,
       "modulePath": "$modulePath",
@@ -63,183 +59,179 @@ class DaemonSmokeCheckTest {
       "manifestPath": ""
     }
     """
-      .trimIndent()
-
-  // -- Pure interpretation tests --------------------------------------------
-
-  @Test
-  fun `descriptor missing maps to error with mcp install remediation`() {
-    val outcome = DaemonSmokeOutcome.DescriptorMissing(File("/some/path/daemon-launch.json"))
-    val check = interpretDaemonSmoke(":app", outcome)
-
-    assertEquals("project.app.daemon-smoke", check.id)
-    assertEquals("error", check.status)
-    assertTrue(check.message.contains("daemon descriptor missing"))
-    assertTrue(check.detail!!.contains("/some/path/daemon-launch.json"))
-    assertEquals("compose-preview mcp install", check.remediation?.commands?.single())
-  }
-
-  @Test
-  fun `descriptor unreadable maps to error with reason in detail`() {
-    val outcome =
-      DaemonSmokeOutcome.DescriptorUnreadable(File("/x/daemon-launch.json"), "bad JSON at line 4")
-    val check = interpretDaemonSmoke(":app", outcome)
-
-    assertEquals("error", check.status)
-    assertTrue(check.detail!!.contains("bad JSON at line 4"))
-  }
-
-  @Test
-  fun `descriptor disabled maps to error with mcp install remediation`() {
-    val outcome = DaemonSmokeOutcome.DescriptorDisabled(File("/x/daemon-launch.json"))
-    val check = interpretDaemonSmoke(":auth:composables", outcome)
-
-    assertEquals("project.auth:composables.daemon-smoke", check.id)
-    assertEquals("error", check.status)
-    assertTrue(check.message.contains("enabled=false"))
-    assertEquals("compose-preview mcp install", check.remediation?.commands?.single())
-  }
-
-  @Test
-  fun `spawn failure surfaces with composePreviewDaemonStart remediation`() {
-    val outcome = DaemonSmokeOutcome.SpawnFailed("Cannot run program 'java': not found")
-    val check = interpretDaemonSmoke(":app", outcome)
-
-    assertEquals("error", check.status)
-    assertTrue(check.message.contains("daemon JVM failed to spawn"))
-    val remediation = check.remediation
-    assertNotNull(remediation)
-    assertTrue(remediation.commands.any { it.contains("composePreviewDaemonStart") })
-  }
-
-  @Test
-  fun `initialize failure shows elapsed ms and re-bootstrap remediation`() {
-    val outcome =
-      DaemonSmokeOutcome.InitializeFailed(elapsedMs = 1234, reason = "timeout after 30s")
-    val check = interpretDaemonSmoke(":app", outcome)
-
-    assertEquals("error", check.status)
-    assertTrue(check.message.contains("1234ms"))
-    assertTrue(check.detail!!.contains("timeout after 30s"))
-    assertTrue(check.remediation!!.commands.any { it.contains("composePreviewDiscover") })
-  }
-
-  @Test
-  fun `ok outcome shows latency version and pid`() {
-    val outcome =
-      DaemonSmokeOutcome.Ok(elapsedMs = 580, daemonVersion = "1.2.3", pid = 42, protocolVersion = 2)
-    val check = interpretDaemonSmoke(":app", outcome)
-
-    assertEquals("ok", check.status)
-    assertTrue(check.message.contains("580ms"))
-    assertTrue(check.message.contains("v1.2.3"))
-    assertTrue(check.message.contains("pid 42"))
-    assertEquals("protocol v2", check.detail)
-  }
-
-  @Test
-  fun `root module path maps to project root daemon-smoke id`() {
-    val outcome =
-      DaemonSmokeOutcome.Ok(elapsedMs = 1, daemonVersion = "x", pid = 1, protocolVersion = 2)
-    val check = interpretDaemonSmoke(":", outcome)
-    assertEquals("project.root.daemon-smoke", check.id)
-  }
-
-  // -- daemonDescriptorFile path resolution ---------------------------------
-
-  @Test
-  fun `descriptor path mirrors gradle to filesystem convention`() {
-    val root = newTempDir()
-    assertEquals(
-      File(root, "auth/composables/build/compose-previews/daemon-launch.json"),
-      daemonDescriptorFile(root, ":auth:composables"),
-    )
-    assertEquals(
-      File(root, "app/build/compose-previews/daemon-launch.json"),
-      daemonDescriptorFile(root, "app"),
-    )
-    assertEquals(
-      File(root, "build/compose-previews/daemon-launch.json"),
-      daemonDescriptorFile(root, ":"),
-    )
-  }
-
-  // -- runDaemonSmokeTest descriptor branches -------------------------------
-
-  @Test
-  fun `runDaemonSmokeTest returns DescriptorMissing when file is absent`() {
-    val outcome = runDaemonSmokeTest(projectDir = newTempDir(), modulePath = ":app")
-    assertTrue(outcome is DaemonSmokeOutcome.DescriptorMissing)
-  }
-
-  @Test
-  fun `runDaemonSmokeTest returns DescriptorUnreadable on malformed JSON`() {
-    val dir = newTempDir()
-    writeDescriptor(":app", dir, "{ not valid json")
-
-    val factory = DaemonClientFactory { _, _ -> error("factory should not be called") }
-    val outcome = runDaemonSmokeTest(projectDir = dir, modulePath = ":app", factory = factory)
-    assertTrue(outcome is DaemonSmokeOutcome.DescriptorUnreadable)
-  }
-
-  @Test
-  fun `runDaemonSmokeTest short-circuits when enabled=false`() {
-    val dir = newTempDir()
-    writeDescriptor(":app", dir, defaultDescriptorJson(":app", enabled = false))
-
-    val factory = DaemonClientFactory { _, _ -> error("factory should not be called") }
-    val outcome = runDaemonSmokeTest(projectDir = dir, modulePath = ":app", factory = factory)
-    assertTrue(outcome is DaemonSmokeOutcome.DescriptorDisabled)
-  }
-
-  @Test
-  fun `runDaemonSmokeTest maps factory exceptions to SpawnFailed`() {
-    val dir = newTempDir()
-    writeDescriptor(":app", dir, defaultDescriptorJson(":app"))
-
-    val factory = DaemonClientFactory { _, _ -> throw RuntimeException("no /bin/java here") }
-    val outcome = runDaemonSmokeTest(projectDir = dir, modulePath = ":app", factory = factory)
-    val failed = outcome as DaemonSmokeOutcome.SpawnFailed
-    assertTrue(failed.reason.contains("no /bin/java here"))
-  }
-
-  // -- runDaemonSmokeTest end-to-end against a piped fake -------------------
-
-  @Test
-  fun `runDaemonSmokeTest reports Ok when fake daemon answers initialize`() {
-    val dir = newTempDir()
-    writeDescriptor(":app", dir, defaultDescriptorJson(":app"))
-
-    val fake = StubDaemonSpawn().also { it.start() }
-    try {
-      val factory = DaemonClientFactory { _, _ -> fake }
-      val outcome = runDaemonSmokeTest(projectDir = dir, modulePath = ":app", factory = factory)
-      val ok = outcome as DaemonSmokeOutcome.Ok
-      assertEquals("1.2.3-stub", ok.daemonVersion)
-      assertEquals(4321L, ok.pid)
-      assertEquals(2, ok.protocolVersion)
-      assertTrue(ok.elapsedMs >= 0)
-      assertEquals(1, fake.initializeCount.get())
-    } finally {
-      fake.shutdown()
+          .trimIndent()
     }
   }
-
-  @Test
-  fun `runDaemonSmokeTest reports InitializeFailed when fake returns an error response`() {
-    val dir = newTempDir()
-    writeDescriptor(":app", dir, defaultDescriptorJson(":app"))
-
-    val fake = StubDaemonSpawn(initializeError = "boom").also { it.start() }
-    try {
-      val factory = DaemonClientFactory { _, _ -> fake }
-      val outcome = runDaemonSmokeTest(projectDir = dir, modulePath = ":app", factory = factory)
-      val failed = outcome as DaemonSmokeOutcome.InitializeFailed
-      assertTrue(failed.reason.contains("boom"))
-    } finally {
-      fake.shutdown()
+    .closeWith {
+      tempDirs.forEach { it.deleteRecursively() }
     }
-  }
+    .asContextForEach {
+      // -- Pure interpretation tests --------------------------------------------
+      test("descriptor missing maps to error with mcp install remediation") {
+        val outcome = DaemonSmokeOutcome.DescriptorMissing(File("/some/path/daemon-launch.json"))
+        val check = interpretDaemonSmoke(":app", outcome)
+
+        assertEquals("project.app.daemon-smoke", check.id)
+        assertEquals("error", check.status)
+        assertTrue(check.message.contains("daemon descriptor missing"))
+        assertTrue(check.detail!!.contains("/some/path/daemon-launch.json"))
+        assertEquals("compose-preview mcp install", check.remediation?.commands?.single())
+      }
+
+      test("descriptor unreadable maps to error with reason in detail") {
+        val outcome =
+          DaemonSmokeOutcome.DescriptorUnreadable(
+            File("/x/daemon-launch.json"),
+            "bad JSON at line 4",
+          )
+        val check = interpretDaemonSmoke(":app", outcome)
+
+        assertEquals("error", check.status)
+        assertTrue(check.detail!!.contains("bad JSON at line 4"))
+      }
+
+      test("descriptor disabled maps to error with mcp install remediation") {
+        val outcome = DaemonSmokeOutcome.DescriptorDisabled(File("/x/daemon-launch.json"))
+        val check = interpretDaemonSmoke(":auth:composables", outcome)
+
+        assertEquals("project.auth:composables.daemon-smoke", check.id)
+        assertEquals("error", check.status)
+        assertTrue(check.message.contains("enabled=false"))
+        assertEquals("compose-preview mcp install", check.remediation?.commands?.single())
+      }
+
+      test("spawn failure surfaces with composePreviewDaemonStart remediation") {
+        val outcome = DaemonSmokeOutcome.SpawnFailed("Cannot run program 'java': not found")
+        val check = interpretDaemonSmoke(":app", outcome)
+
+        assertEquals("error", check.status)
+        assertTrue(check.message.contains("daemon JVM failed to spawn"))
+        val remediation = check.remediation
+        assertNotNull(remediation)
+        assertTrue(remediation.commands.any { it.contains("composePreviewDaemonStart") })
+      }
+
+      test("initialize failure shows elapsed ms and re-bootstrap remediation") {
+        val outcome =
+          DaemonSmokeOutcome.InitializeFailed(elapsedMs = 1234, reason = "timeout after 30s")
+        val check = interpretDaemonSmoke(":app", outcome)
+
+        assertEquals("error", check.status)
+        assertTrue(check.message.contains("1234ms"))
+        assertTrue(check.detail!!.contains("timeout after 30s"))
+        assertTrue(check.remediation!!.commands.any { it.contains("composePreviewDiscover") })
+      }
+
+      test("ok outcome shows latency version and pid") {
+        val outcome =
+          DaemonSmokeOutcome.Ok(
+            elapsedMs = 580,
+            daemonVersion = "1.2.3",
+            pid = 42,
+            protocolVersion = 2,
+          )
+        val check = interpretDaemonSmoke(":app", outcome)
+
+        assertEquals("ok", check.status)
+        assertTrue(check.message.contains("580ms"))
+        assertTrue(check.message.contains("v1.2.3"))
+        assertTrue(check.message.contains("pid 42"))
+        assertEquals("protocol v2", check.detail)
+      }
+
+      test("root module path maps to project root daemon-smoke id") {
+        val outcome =
+          DaemonSmokeOutcome.Ok(elapsedMs = 1, daemonVersion = "x", pid = 1, protocolVersion = 2)
+        val check = interpretDaemonSmoke(":", outcome)
+        assertEquals("project.root.daemon-smoke", check.id)
+      }
+
+      // -- daemonDescriptorFile path resolution ---------------------------------
+      test("descriptor path mirrors gradle to filesystem convention") {
+        val root = newTempDir()
+        assertEquals(
+          File(root, "auth/composables/build/compose-previews/daemon-launch.json"),
+          daemonDescriptorFile(root, ":auth:composables"),
+        )
+        assertEquals(
+          File(root, "app/build/compose-previews/daemon-launch.json"),
+          daemonDescriptorFile(root, "app"),
+        )
+        assertEquals(
+          File(root, "build/compose-previews/daemon-launch.json"),
+          daemonDescriptorFile(root, ":"),
+        )
+      }
+
+      // -- runDaemonSmokeTest descriptor branches -------------------------------
+      test("runDaemonSmokeTest returns DescriptorMissing when file is absent") {
+        val outcome = runDaemonSmokeTest(projectDir = newTempDir(), modulePath = ":app")
+        assertTrue(outcome is DaemonSmokeOutcome.DescriptorMissing)
+      }
+
+      test("runDaemonSmokeTest returns DescriptorUnreadable on malformed JSON") {
+        val dir = newTempDir()
+        writeDescriptor(":app", dir, "{ not valid json")
+
+        val factory = DaemonClientFactory { _, _ -> error("factory should not be called") }
+        val outcome = runDaemonSmokeTest(projectDir = dir, modulePath = ":app", factory = factory)
+        assertTrue(outcome is DaemonSmokeOutcome.DescriptorUnreadable)
+      }
+
+      test("runDaemonSmokeTest short-circuits when enabled=false") {
+        val dir = newTempDir()
+        writeDescriptor(":app", dir, defaultDescriptorJson(":app", enabled = false))
+
+        val factory = DaemonClientFactory { _, _ -> error("factory should not be called") }
+        val outcome = runDaemonSmokeTest(projectDir = dir, modulePath = ":app", factory = factory)
+        assertTrue(outcome is DaemonSmokeOutcome.DescriptorDisabled)
+      }
+
+      test("runDaemonSmokeTest maps factory exceptions to SpawnFailed") {
+        val dir = newTempDir()
+        writeDescriptor(":app", dir, defaultDescriptorJson(":app"))
+
+        val factory = DaemonClientFactory { _, _ -> throw RuntimeException("no /bin/java here") }
+        val outcome = runDaemonSmokeTest(projectDir = dir, modulePath = ":app", factory = factory)
+        val failed = outcome as DaemonSmokeOutcome.SpawnFailed
+        assertTrue(failed.reason.contains("no /bin/java here"))
+      }
+
+      // -- runDaemonSmokeTest end-to-end against a piped fake -------------------
+      test("runDaemonSmokeTest reports Ok when fake daemon answers initialize") {
+        val dir = newTempDir()
+        writeDescriptor(":app", dir, defaultDescriptorJson(":app"))
+
+        val fake = StubDaemonSpawn().also { it.start() }
+        try {
+          val factory = DaemonClientFactory { _, _ -> fake }
+          val outcome = runDaemonSmokeTest(projectDir = dir, modulePath = ":app", factory = factory)
+          val ok = outcome as DaemonSmokeOutcome.Ok
+          assertEquals("1.2.3-stub", ok.daemonVersion)
+          assertEquals(4321L, ok.pid)
+          assertEquals(2, ok.protocolVersion)
+          assertTrue(ok.elapsedMs >= 0)
+          assertEquals(1, fake.initializeCount.get())
+        } finally {
+          fake.shutdown()
+        }
+      }
+
+      test("runDaemonSmokeTest reports InitializeFailed when fake returns an error response") {
+        val dir = newTempDir()
+        writeDescriptor(":app", dir, defaultDescriptorJson(":app"))
+
+        val fake = StubDaemonSpawn(initializeError = "boom").also { it.start() }
+        try {
+          val factory = DaemonClientFactory { _, _ -> fake }
+          val outcome = runDaemonSmokeTest(projectDir = dir, modulePath = ":app", factory = factory)
+          val failed = outcome as DaemonSmokeOutcome.InitializeFailed
+          assertTrue(failed.reason.contains("boom"))
+        } finally {
+          fake.shutdown()
+        }
+      }
+    }
 }
 
 /**

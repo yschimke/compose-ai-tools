@@ -25,9 +25,7 @@ dependencies {
   // transitive 4.12.0, as `:bundle-viewer` does.
   implementation(libs.okhttp)
 
-  testImplementation(libs.junit)
   testImplementation(libs.okhttp.tls)
-  testImplementation(kotlin("test"))
 }
 
 composeAiMavenPublishing {

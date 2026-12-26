@@ -81,7 +81,6 @@ dependencies {
   implementation(libs.ktor.client.okhttp)
   implementation(libs.okhttp)
 
-  testImplementation(libs.junit)
   testImplementation(libs.truth)
   testImplementation(libs.okio.fakefilesystem)
 }

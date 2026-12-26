@@ -1,11 +1,11 @@
 package ee.schimke.composeai.plugin
 
 import com.google.common.truth.Truth.assertThat
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.discovery.Capture
 import ee.schimke.composeai.discovery.FocusCapture
 import ee.schimke.composeai.discovery.FocusDirection
 import ee.schimke.composeai.discovery.PreviewInfo
-import org.junit.Test
 
 /**
  * Pins [focusTraversalPrefix] — the plugin-side half of desktop `@FocusedPreview(traverse = [...])`
@@ -17,21 +17,8 @@ import org.junit.Test
  * traversal sheet renders the same first-focusable frame under every step's filename — the exact
  * "the capture doesn't show what its name claims" defect the focus work exists to remove.
  */
-class FocusTraversalPrefixTest {
-
-  private fun preview(vararg focuses: FocusCapture) =
-    PreviewInfo(
-      id = "Traversal",
-      functionName = "Traversal",
-      className = "com.example.Traversal",
-      captures = focuses.map { Capture(focus = it, renderOutput = "renders/x.png") },
-    )
-
-  private fun step(index: Int, direction: FocusDirection) =
-    FocusCapture(direction = direction, step = index)
-
-  @Test
-  fun `traversal step carries every preceding direction in order`() {
+val FocusTraversalPrefixTest by testSuite {
+  test("traversal step carries every preceding direction in order") {
     val steps =
       listOf(
         step(1, FocusDirection.Next),
@@ -56,8 +43,7 @@ class FocusTraversalPrefixTest {
    * one move per step — or step 2 of a two-timing traversal would dispatch four `Next` moves and
    * land past the element its filename names.
    */
-  @Test
-  fun `steps repeated across a cross-product fan-out are not replayed twice`() {
+  test("steps repeated across a cross-product fan-out are not replayed twice") {
     val step1 = step(1, FocusDirection.Next)
     val step2 = step(2, FocusDirection.Next)
     // Two clock timings × two traversal steps = four capture rows, each carrying its focus state.
@@ -65,14 +51,23 @@ class FocusTraversalPrefixTest {
     assertThat(focusTraversalPrefix(crossed, step2)).containsExactly("Next", "Next").inOrder()
   }
 
-  @Test
-  fun `indexed captures carry no traversal prefix`() {
+  test("indexed captures carry no traversal prefix") {
     val indexed = FocusCapture(tabIndex = 2)
     assertThat(focusTraversalPrefix(preview(indexed), indexed)).isEmpty()
   }
 
-  @Test
-  fun `a capture without focus intent carries no prefix`() {
+  test("a capture without focus intent carries no prefix") {
     assertThat(focusTraversalPrefix(preview(), null)).isEmpty()
   }
 }
+
+private fun preview(vararg focuses: FocusCapture) =
+  PreviewInfo(
+    id = "Traversal",
+    functionName = "Traversal",
+    className = "com.example.Traversal",
+    captures = focuses.map { Capture(focus = it, renderOutput = "renders/x.png") },
+  )
+
+private fun step(index: Int, direction: FocusDirection) =
+  FocusCapture(direction = direction, step = index)

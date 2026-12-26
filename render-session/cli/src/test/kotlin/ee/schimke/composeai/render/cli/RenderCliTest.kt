@@ -1,14 +1,12 @@
 package ee.schimke.composeai.render.cli
 
 import com.google.common.truth.Truth.assertThat
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.daemon.protocol.RenderTier
-import org.junit.Assert.assertThrows
-import org.junit.Test
+import kotlin.test.assertFailsWith
 
-class RenderCliTest {
-
-  @Test
-  fun `parse fills every required field`() {
+val RenderCliTest by testSuite {
+  test("parse fills every required field") {
     val parsed =
       RenderCli.parse(
         arrayOf(
@@ -30,8 +28,7 @@ class RenderCliTest {
     assertThat(parsed.timeoutSeconds).isEqualTo(60L)
   }
 
-  @Test
-  fun `repeated --previews concatenates`() {
+  test("repeated --previews concatenates") {
     val parsed =
       RenderCli.parse(
         arrayOf(
@@ -48,8 +45,7 @@ class RenderCliTest {
     assertThat(parsed.previewIds).containsExactly("a", "b", "c").inOrder()
   }
 
-  @Test
-  fun `--workspace-name overrides default`() {
+  test("--workspace-name overrides default") {
     val parsed =
       RenderCli.parse(
         arrayOf(
@@ -66,8 +62,7 @@ class RenderCliTest {
     assertThat(parsed.workspaceName).isEqualTo("my-workspace")
   }
 
-  @Test
-  fun `--tier accepts FULL and FAST and rejects nonsense`() {
+  test("--tier accepts FULL and FAST and rejects nonsense") {
     val full = RenderCli.parse(base() + arrayOf("--tier", "FULL"))
     assertThat(full.tier).isEqualTo(RenderTier.FULL)
 
@@ -75,48 +70,45 @@ class RenderCliTest {
     assertThat(fast.tier).isEqualTo(RenderTier.FAST)
 
     val error =
-      assertThrows(RenderCli.ArgError::class.java) {
+      assertFailsWith<RenderCli.ArgError> {
         RenderCli.parse(base() + arrayOf("--tier", "EXTRA_CRISPY"))
       }
     assertThat(error.message).contains("--tier must be one of")
   }
 
-  @Test
-  fun `--timeout-seconds requires a positive integer`() {
+  test("--timeout-seconds requires a positive integer") {
     val parsed = RenderCli.parse(base() + arrayOf("--timeout-seconds", "120"))
     assertThat(parsed.timeoutSeconds).isEqualTo(120L)
 
     val negative =
-      assertThrows(RenderCli.ArgError::class.java) {
+      assertFailsWith<RenderCli.ArgError> {
         RenderCli.parse(base() + arrayOf("--timeout-seconds", "-1"))
       }
     assertThat(negative.message).contains("positive integer")
 
     val notANumber =
-      assertThrows(RenderCli.ArgError::class.java) {
+      assertFailsWith<RenderCli.ArgError> {
         RenderCli.parse(base() + arrayOf("--timeout-seconds", "soon"))
       }
     assertThat(notANumber.message).contains("positive integer")
   }
 
-  @Test
-  fun `missing --descriptor errors`() {
+  test("missing --descriptor errors") {
     val error =
-      assertThrows(RenderCli.ArgError::class.java) {
+      assertFailsWith<RenderCli.ArgError> {
         RenderCli.parse(arrayOf("--workspace-root", "/r", "--previews", "a"))
       }
     assertThat(error.message).contains("--descriptor is required")
   }
 
-  @Test
-  fun `empty --previews errors`() {
+  test("empty --previews errors") {
     val error =
-      assertThrows(RenderCli.ArgError::class.java) {
+      assertFailsWith<RenderCli.ArgError> {
         RenderCli.parse(arrayOf("--descriptor", "/d", "--workspace-root", "/r", "--previews", ""))
       }
     assertThat(error.message).contains("--previews requires at least one id")
   }
-
-  private fun base(): Array<String> =
-    arrayOf("--descriptor", "/d", "--workspace-root", "/r", "--previews", "a")
 }
+
+private fun base(): Array<String> =
+  arrayOf("--descriptor", "/d", "--workspace-root", "/r", "--previews", "a")

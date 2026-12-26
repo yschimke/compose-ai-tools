@@ -1,9 +1,9 @@
 package ee.schimke.composeai.plugin
 
 import com.google.common.truth.Truth.assertThat
+import de.infix.testBalloon.framework.core.testSuite
 import java.io.File
 import java.nio.file.Files
-import org.junit.Test
 
 /**
  * The one place both publishing lanes resolve a policy's `templates`.
@@ -13,18 +13,8 @@ import org.junit.Test
  * check satisfied the first while `ui-builder/../catalog.spec.json` walked straight past the
  * second.
  */
-class UiBuilderTemplateLookupTest {
-  private fun root(): File =
-    Files.createTempDirectory("ui-builder-lookup").toFile().also { it.deleteOnExit() }
-
-  private fun write(root: File, path: String, text: String = "{}"): File =
-    File(root, path).also {
-      it.parentFile.mkdirs()
-      it.writeText(text)
-    }
-
-  @Test
-  fun `a design under ui-builder resolves`() {
+val UiBuilderTemplateLookupTest by testSuite {
+  test("a design under ui-builder resolves") {
     val root = root()
     val design = write(root, "ui-builder/designs/blank.json")
 
@@ -38,8 +28,7 @@ class UiBuilderTemplateLookupTest {
     assertThat(found).containsExactly("ui-builder/designs/blank.json", design.canonicalFile)
   }
 
-  @Test
-  fun `a path that escapes the tree with dot-dot resolves to nothing`() {
+  test("a path that escapes the tree with dot-dot resolves to nothing") {
     val root = root()
     write(root, "ui-builder/designs/blank.json")
     // A real file, outside the declared input tree, named by a path the prefix rule accepts.
@@ -55,8 +44,7 @@ class UiBuilderTemplateLookupTest {
     assertThat(found).isEmpty()
   }
 
-  @Test
-  fun `a path outside ui-builder is refused before anything is read`() {
+  test("a path outside ui-builder is refused before anything is read") {
     val root = root()
     write(root, "secrets.json")
 
@@ -70,8 +58,7 @@ class UiBuilderTemplateLookupTest {
       .isEmpty()
   }
 
-  @Test
-  fun `withdrawing the catalog withdraws the designs it advertised`() {
+  test("withdrawing the catalog withdraws the designs it advertised") {
     // Removing a policy took an early return that deleted `ui-builder.json` and nothing else. The
     // designs sit in a declared output directory Gradle does not empty between runs, so they stayed
     // behind — listed by the local builder as designs no policy owns and nothing explains.
@@ -89,8 +76,7 @@ class UiBuilderTemplateLookupTest {
     assertThat(templateDir.listFiles()).isEmpty()
   }
 
-  @Test
-  fun `the ui-builder directory is not itself a design`() {
+  test("the ui-builder directory is not itself a design") {
     // A bare `ui-builder` could never resolve — the lookup requires a file — so accepting it
     // upstream only produced a catalog naming a template nothing carries. The pre-flight exempted
     // it for the same reason nobody thought about: the rule was written about paths, and a
@@ -108,8 +94,7 @@ class UiBuilderTemplateLookupTest {
       .isEmpty()
   }
 
-  @Test
-  fun `precedence follows the policy the caller chose`() {
+  test("precedence follows the policy the caller chose") {
     // A module-local design kept for some other catalog must not shadow the design the selected
     // policy owns when that policy came from the repository root.
     val module = root()
@@ -127,3 +112,12 @@ class UiBuilderTemplateLookupTest {
     assertThat(found.values.single()).isEqualTo(fromRepo.canonicalFile)
   }
 }
+
+private fun root(): File =
+  Files.createTempDirectory("ui-builder-lookup").toFile().also { it.deleteOnExit() }
+
+private fun write(root: File, path: String, text: String = "{}"): File =
+  File(root, path).also {
+    it.parentFile.mkdirs()
+    it.writeText(text)
+  }

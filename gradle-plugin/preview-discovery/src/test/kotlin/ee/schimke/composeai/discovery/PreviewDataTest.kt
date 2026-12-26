@@ -1,19 +1,12 @@
 package ee.schimke.composeai.discovery
 
 import com.google.common.truth.Truth.assertThat
+import de.infix.testBalloon.framework.core.testSuite
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
-import org.junit.Test
 
-class PreviewDataTest {
-
-  private val json = Json {
-    prettyPrint = true
-    encodeDefaults = true
-  }
-
-  @Test
-  fun `manifest serialization round-trips`() {
+val PreviewDataTest by testSuite {
+  test("manifest serialization round-trips") {
     val manifest =
       PreviewManifest(
         module = "app",
@@ -68,8 +61,7 @@ class PreviewDataTest {
     assertThat(deserialized.previews[0].dataProducts.single().kind).isEqualTo("render/scroll/long")
   }
 
-  @Test
-  fun `manifest serialization round-trips PreviewTarget`() {
+  test("manifest serialization round-trips PreviewTarget") {
     val manifest =
       PreviewManifest(
         module = "app",
@@ -111,14 +103,12 @@ class PreviewDataTest {
     assertThat(target.signals).contains(TargetSignal.CROSS_FILE)
   }
 
-  @Test
-  fun `targets defaults to empty list`() {
+  test("targets defaults to empty list") {
     val info = PreviewInfo(id = "x", functionName = "x", className = "x")
     assertThat(info.targets).isEmpty()
   }
 
-  @Test
-  fun `design kit correspondence round-trips through preview manifest`() {
+  test("design kit correspondence round-trips through preview manifest") {
     val preview =
       PreviewInfo(
         id = "test.Avatar_VARIANT_avatar",
@@ -154,8 +144,7 @@ class PreviewDataTest {
     assertThat(decoded.previews.single().overrides?.kitValue).isEqualTo("True")
   }
 
-  @Test
-  fun `breakpointKit round-trips, and is absent for a component that declares none`() {
+  test("breakpointKit round-trips, and is absent for a component that declares none") {
     // #4827. A breakpoint capture is the one kind of cell that cannot carry
     // `@OverrideVariant(kitAxis = …)` — it is not an annotation at all, just the same composable
     // drawn wider by a multipreview — so the mapping rides on the component and reaches
@@ -191,8 +180,7 @@ class PreviewDataTest {
     assertThat(decoded.previews[1].catalog?.breakpointKit).isEmpty()
   }
 
-  @Test
-  fun `related round-trips, and is absent for a component that declares none`() {
+  test("related round-trips, and is absent for a component that declares none") {
     // The links into OTHER catalogs (compose-ai-tools#5398). Carried VERBATIM: discovery never
     // parses these, because the design-artifacts export's catalog inventory is the one parser and
     // two parsers is how two spellings come to disagree.
@@ -226,8 +214,7 @@ class PreviewDataTest {
     assertThat(decoded.previews[1].catalog?.related).isEmpty()
   }
 
-  @Test
-  fun `a whole kit assignment round-trips through the preview manifest`() {
+  test("a whole kit assignment round-trips through the preview manifest") {
     // The coupled-axis case: the Wear kit's `Button` set has no
     // `Icon=Yes, Icon size=n/a, Alignment=Center` node, so the cell that lands on a real one turns
     // three knobs — and one kitAxis has no way to say which of them it names.
@@ -265,8 +252,7 @@ class PreviewDataTest {
     assertThat(decoded.previews.single().overrides?.seeds).hasSize(3)
   }
 
-  @Test
-  fun `a second-tier cell says so through the preview manifest`() {
+  test("a second-tier cell says so through the preview manifest") {
     // The cell is otherwise ordinary: it seeds knobs, it names a kit assignment, it renders. What
     // `secondary` carries is how prominently a browse surface should LIST it — an exhaustive kit
     // matrix is a comparison per cell and a menu nobody can read.
@@ -299,8 +285,7 @@ class PreviewDataTest {
       .containsExactly("segmentCount", "stroke")
   }
 
-  @Test
-  fun `a cell that declares no tier is primary`() {
+  test("a cell that declares no tier is primary") {
     val preview =
       PreviewInfo(
         id = "test.Switch_VARIANT_off",
@@ -321,8 +306,7 @@ class PreviewDataTest {
     assertThat(decoded.previews.single().overrides?.noReference).isNull()
   }
 
-  @Test
-  fun `a cell that declares no kit assignment carries an empty one`() {
+  test("a cell that declares no kit assignment carries an empty one") {
     val preview =
       PreviewInfo(
         id = "test.Switch_VARIANT_off",
@@ -342,8 +326,7 @@ class PreviewDataTest {
     assertThat(decoded.previews.single().overrides?.kitProps).isEmpty()
   }
 
-  @Test
-  fun `motionPreview round-trips through preview manifest and defaults to null`() {
+  test("motionPreview round-trips through preview manifest and defaults to null") {
     // The design-artifacts export reads this off `previews.json` to decide which function's
     // recordings publish on a component. A rename or a dropped field here does not fail anything —
     // it silently un-claims the capture, which is the exact failure the field exists to end.
@@ -368,8 +351,7 @@ class PreviewDataTest {
     assertThat(decoded.previews.single().catalog?.motionPreview).isEqualTo("SwitchTransitionMotion")
   }
 
-  @Test
-  fun `gestureHint capture round-trips and defaults to null`() {
+  test("gestureHint capture round-trips and defaults to null") {
     // The renderer's `RenderPreviewCapture.gestureHint` mirror reads this shape out of
     // `previews.json`; a rename here would silently drop the `@GestureHintPreview` override.
     assertThat(Capture(renderOutput = "x.png").gestureHint).isNull()
@@ -399,8 +381,7 @@ class PreviewDataTest {
       .isEqualTo(GestureHintCapture(showHints = true))
   }
 
-  @Test
-  fun `permissions capture round-trips and defaults to null`() {
+  test("permissions capture round-trips and defaults to null") {
     // The renderer's `RenderPreviewCapture.permissions` mirror reads this shape out of
     // `previews.json` and hands it to `PermissionsOverrideExtension`. A rename on either side
     // would silently drop the `@PermissionPreview` grant, and the symptom is a preview labelled
@@ -433,8 +414,7 @@ class PreviewDataTest {
     assertThat(deserialized.previews.single().captures.single().permissions).isEqualTo(capture)
   }
 
-  @Test
-  fun `default params have sensible values`() {
+  test("default params have sensible values") {
     val params = PreviewParams()
     assertThat(params.widthDp).isNull()
     assertThat(params.heightDp).isNull()
@@ -443,8 +423,7 @@ class PreviewDataTest {
     assertThat(params.backgroundColor).isEqualTo(0L)
   }
 
-  @Test
-  fun `resource manifest serialization round-trips`() {
+  test("resource manifest serialization round-trips") {
     val manifest =
       ResourceManifest(
         module = "app",
@@ -544,4 +523,9 @@ class PreviewDataTest {
     // non-Kotlin reader of resources.json.
     assertThat(serialized).doesNotContain("null:")
   }
+}
+
+private val json = Json {
+  prettyPrint = true
+  encodeDefaults = true
 }

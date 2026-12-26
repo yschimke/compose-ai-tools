@@ -1,5 +1,6 @@
 package ee.schimke.composeai.cli
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.bundle.BundleReader
 import ee.schimke.composeai.bundle.producer.bazelBundleAppJar
 import ee.schimke.composeai.bundle.producer.bazelBundleSha
@@ -15,24 +16,12 @@ import java.util.Base64
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
-class BazelBundleTest {
-  private fun jar(file: File, entries: Map<String, String>): File = file.apply {
-    ZipOutputStream(outputStream()).use { zip ->
-      entries.forEach { (name, text) ->
-        zip.putNextEntry(ZipEntry(name))
-        zip.write(text.toByteArray())
-        zip.closeEntry()
-      }
-    }
-  }
-
-  @Test
-  fun `transformed jars retain published coordinates and ambiguous groups need evidence`() {
+val BazelBundleTest by testSuite {
+  test("transformed jars retain published coordinates and ambiguous groups need evidence") {
     val root = Files.createTempDirectory("bundle-coordinates").toFile()
     try {
       val library = jar(root.resolve("processed_ui.jar"), mapOf("message" to "original"))
@@ -64,8 +53,7 @@ class BazelBundleTest {
     }
   }
 
-  @Test
-  fun `module resources survive and conflicting module entries fail`() {
+  test("module resources survive and conflicting module entries fail") {
     val root = Files.createTempDirectory("bundle-resources").toFile()
     try {
       val one =
@@ -85,8 +73,7 @@ class BazelBundleTest {
     }
   }
 
-  @Test
-  fun `polyglot carries baked PNG own classes coordinates and runtime-only resource jar`() {
+  test("polyglot carries baked PNG own classes coordinates and runtime-only resource jar") {
     val root = Files.createTempDirectory("bazel-polyglot").toFile()
     try {
       val app =
@@ -214,6 +201,16 @@ class BazelBundleTest {
       )
     } finally {
       root.deleteRecursively()
+    }
+  }
+}
+
+private fun jar(file: File, entries: Map<String, String>): File = file.apply {
+  ZipOutputStream(outputStream()).use { zip ->
+    entries.forEach { (name, text) ->
+      zip.putNextEntry(ZipEntry(name))
+      zip.write(text.toByteArray())
+      zip.closeEntry()
     }
   }
 }

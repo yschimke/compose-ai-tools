@@ -43,8 +43,6 @@ dependencies {
   implementation(libs.composeai.data.layoutinspector.connector)
   implementation(libs.composeai.data.layoutinspector.core)
 
-  testImplementation(kotlin("test"))
-  testImplementation(libs.junit)
   testImplementation(libs.truth)
   testImplementation(libs.kotlinx.coroutines.test)
   testImplementation(libs.compose.remote.core)

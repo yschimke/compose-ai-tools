@@ -1,9 +1,9 @@
 package ee.schimke.composeai.discovery
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.preview.ColorCatalog
 import io.github.classgraph.ClassGraph
-import org.junit.Assert.assertEquals
-import org.junit.Test
+import kotlin.test.assertEquals
 
 /** Declared out of alphabetical order on purpose: a catalog sheet lists tokens as written. */
 object CatalogFieldOrderFixture {
@@ -17,9 +17,8 @@ object CatalogFieldOrderFixture {
  * Pins [PreviewDiscovery.catalogFieldsInDeclarationOrder]. ClassGraph 5 sorts a class's fields by
  * name, which reordered every colour, typography and shape catalog sheet alphabetically.
  */
-class CatalogFieldOrderTest {
-  @Test
-  fun `catalog fields keep their declaration order, not ClassGraph's name order`() {
+val CatalogFieldOrderTest by testSuite {
+  test("catalog fields keep their declaration order, not ClassGraph's name order") {
     val names =
       ClassGraph()
         .enableClasspath()
@@ -37,8 +36,7 @@ class CatalogFieldOrderTest {
     assertEquals(listOf("Coral", "Teal", "Gold"), names)
   }
 
-  @Test
-  fun `methods keep their declaration order, overloads included`() {
+  test("methods keep their declaration order, overloads included") {
     val names =
       ClassGraph()
         .enableClasspath()

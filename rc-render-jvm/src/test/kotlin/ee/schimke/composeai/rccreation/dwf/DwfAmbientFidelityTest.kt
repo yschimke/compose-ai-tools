@@ -7,6 +7,7 @@ import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.rcjvm.defaultDwfImageLoader
 import ee.schimke.composeai.rcplayer.compose.LocalRcImageLoader
 import ee.schimke.composeai.rcplayer.compose.LocalRcTimeSource
@@ -14,7 +15,6 @@ import ee.schimke.composeai.rcplayer.compose.RcComposePlayer
 import ee.schimke.composeai.rcplayer.runtime.RcNamedValue
 import ee.schimke.composeai.rcplayer.runtime.RcTimeSnapshot
 import ee.schimke.composeai.rcplayer.runtime.RcTimeSource
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
@@ -25,81 +25,8 @@ import org.jetbrains.skia.Bitmap
  * Pixel regressions for ambient `Variant`s and the expression sources a face reads (dogfood triage
  * items 4, 7 and 8).
  */
-class DwfAmbientFidelityTest {
-  private fun render(
-    xml: String,
-    hour: Int = 15,
-    minute: Int = 8,
-    overrides: Map<String, RcNamedValue> = emptyMap(),
-  ): Bitmap = runBlocking {
-    val bytes = captureDwfRemoteDocumentBytes(xml = xml)
-    val time =
-      object : RcTimeSource {
-        override fun currentTimeMillis(): Long = 1_763_000_000_000L
-
-        override fun snapshot(epochMillis: Long): RcTimeSnapshot =
-          RcTimeSnapshot(
-            epochMillis = epochMillis,
-            year = 2026,
-            month = 11,
-            dayOfMonth = 18,
-            dayOfYear = 322,
-            hour = hour,
-            minute = minute,
-            second = 0,
-            isoDayOfWeek = 3,
-            offsetSeconds = 0,
-          )
-      }
-    val scene = ImageComposeScene(width = 450, height = 450, density = Density(1f))
-    try {
-      val state = mutableStateMapOf<String, RcNamedValue>().apply { putAll(overrides) }
-      scene.setContent {
-        CompositionLocalProvider(
-          LocalRcTimeSource provides time,
-          LocalRcImageLoader provides defaultDwfImageLoader(),
-        ) {
-          RcComposePlayer(
-            bytes = bytes,
-            modifier = Modifier.size(450.dp, 450.dp),
-            namedValues = state,
-          )
-        }
-      }
-      Bitmap.makeFromImage(scene.render(0L))
-    } finally {
-      scene.close()
-    }
-  }
-
-  private fun Bitmap.rgb(x: Int, y: Int): Int = getColor(x, y) and 0xFFFFFF
-
-  private val weatherRepro =
-    """
-    <WatchFace width="450" height="450">
-      <Scene backgroundColor="#FF000000">
-        <Group x="0" y="0" width="450" height="450">
-          <Variant mode="AMBIENT" target="alpha" value="120"/>
-          <Condition>
-            <Expressions>
-              <Expression name="is_one">[WEATHER.CONDITION] == 1</Expression>
-              <Expression name="is_two">[WEATHER.CONDITION] == 2</Expression>
-            </Expressions>
-            <Compare expression="is_one">
-              <PartDraw x="75" y="75" width="300" height="300"><RoundRectangle x="0" y="0" width="300" height="200" cornerRadiusX="40" cornerRadiusY="40"><Fill color="#FFB8C4D0"/></RoundRectangle></PartDraw>
-            </Compare>
-            <Compare expression="is_two">
-              <PartDraw x="75" y="75" width="300" height="300"><Ellipse x="0" y="0" width="300" height="200"><Fill color="#FFB8C4D0"/></Ellipse><Line startX="50" startY="220" endX="40" endY="290"><Stroke color="#FF4FA8FF" thickness="12" cap="ROUND"/></Line></PartDraw>
-            </Compare>
-          </Condition>
-        </Group>
-      </Scene>
-    </WatchFace>
-    """
-      .trimIndent()
-
-  @Test
-  fun fillInTakenCompareBranchDrawsWhenAnAncestorGroupHasAnAmbientVariant() {
+val DwfAmbientFidelityTest by testSuite {
+  test("fill in taken compare branch draws when an ancestor group has an ambient variant") {
     val frame =
       render(weatherRepro, overrides = mapOf("dwf.weather.condition" to RcNamedValue.Integer(2)))
     // Ellipse centre (75+150, 75+100). Fill must be the full B8C4D0.
@@ -125,31 +52,7 @@ class DwfAmbientFidelityTest {
     )
   }
 
-  private val arcRepro =
-    """
-    <WatchFace width="450" height="450">
-      <UserConfigurations>
-        <ColorConfiguration id="accent" displayName="a" defaultValue="0">
-          <ColorOption id="0" displayName="l" colors="#ff9be15d"/>
-          <ColorOption id="1" displayName="c" colors="#ff4fd1ff"/>
-        </ColorConfiguration>
-      </UserConfigurations>
-      <Scene backgroundColor="#ff000000">
-        <PartDraw x="0" y="0" width="450" height="450">
-          <Variant mode="AMBIENT" target="alpha" value="0"/>
-          <Arc centerX="225" centerY="225" width="420" height="420" startAngle="120" endAngle="240" direction="CLOCKWISE"><Stroke thickness="14" color="[CONFIGURATION.accent.0]" cap="ROUND"/></Arc>
-        </PartDraw>
-        <PartDraw x="0" y="0" width="450" height="450">
-          <Variant mode="AMBIENT" target="alpha" value="0"/>
-          <Arc centerX="225" centerY="225" width="300" height="300" startAngle="120" endAngle="240" direction="CLOCKWISE"><Stroke thickness="14" color="#ff4fd1ff" cap="ROUND"/></Arc>
-        </PartDraw>
-      </Scene>
-    </WatchFace>
-    """
-      .trimIndent()
-
-  @Test
-  fun literalStrokeColourEqualToAColorOptionStillDrawsWithAmbientVariants() {
+  test("literal stroke colour equal to a color option still draws with ambient variants") {
     val frame = render(arcRepro)
     // Arcs run through the left side (WFF angles start at 12 o clock: 120..240 is the bottom, 180 =
     // 6 o clock).
@@ -157,8 +60,7 @@ class DwfAmbientFidelityTest {
     assertEquals(0x4FD1FF, frame.rgb(225, 375), "inner literal-coloured arc")
   }
 
-  @Test
-  fun ambientDimsDrawsWithNoAmbientVariantLikeTheRealRuntime() {
+  test("ambient dims draws with no ambient variant like the real runtime") {
     val xml =
       """
       <WatchFace width="450" height="450"><Scene backgroundColor="#FF000000">
@@ -176,8 +78,7 @@ class DwfAmbientFidelityTest {
     assertEquals(0xFFFFFF, render(xml).rgb(150, 150), "interactive stays full white")
   }
 
-  @Test
-  fun dayOfMonthAndAmPmStateReadTheClock() {
+  test("day of month and am pm state read the clock") {
     // Fill colours are not expressions in WFF, so drive the colour through Condition instead.
     val xml =
       """
@@ -201,22 +102,7 @@ class DwfAmbientFidelityTest {
     assertEquals(0x000000, am.rgb(270, 120), "[AMPM_STATE] is 0 at 09:08")
   }
 
-  private fun clockFace(hourFormat: String) =
-    """
-    <WatchFace width="450" height="450"><Scene backgroundColor="#FF000000">
-      <DigitalClock x="0" y="0" width="450" height="450"><TimeText format="hh:mm" hourFormat="$hourFormat" align="CENTER" x="0" y="150" width="450" height="60"><Font family="SYNC_TO_DEVICE" size="40" color="#FFFFFFFF"/></TimeText></DigitalClock>
-    </Scene></WatchFace>
-    """
-      .trimIndent()
-
-  private fun Bitmap.digest(): Long {
-    var h = 1125899906842597L
-    for (y in 0 until height step 2) for (x in 0 until width step 2) h = 31L * h + getColor(x, y)
-    return h
-  }
-
-  @Test
-  fun syncToDeviceHourFormatFollowsTheIs24HourNamedValue() {
+  test("sync to device hour format follows the is24 hour named value") {
     fun frame(format: String, is24: Boolean) =
       render(
         clockFace(format),
@@ -227,4 +113,113 @@ class DwfAmbientFidelityTest {
     assertEquals(frame("TWELVE", false).digest(), frame("SYNC_TO_DEVICE", false).digest())
     assertNotEquals(frame("SYNC_TO_DEVICE", true).digest(), frame("SYNC_TO_DEVICE", false).digest())
   }
+}
+
+private val weatherRepro =
+  """
+  <WatchFace width="450" height="450">
+    <Scene backgroundColor="#FF000000">
+      <Group x="0" y="0" width="450" height="450">
+        <Variant mode="AMBIENT" target="alpha" value="120"/>
+        <Condition>
+          <Expressions>
+            <Expression name="is_one">[WEATHER.CONDITION] == 1</Expression>
+            <Expression name="is_two">[WEATHER.CONDITION] == 2</Expression>
+          </Expressions>
+          <Compare expression="is_one">
+            <PartDraw x="75" y="75" width="300" height="300"><RoundRectangle x="0" y="0" width="300" height="200" cornerRadiusX="40" cornerRadiusY="40"><Fill color="#FFB8C4D0"/></RoundRectangle></PartDraw>
+          </Compare>
+          <Compare expression="is_two">
+            <PartDraw x="75" y="75" width="300" height="300"><Ellipse x="0" y="0" width="300" height="200"><Fill color="#FFB8C4D0"/></Ellipse><Line startX="50" startY="220" endX="40" endY="290"><Stroke color="#FF4FA8FF" thickness="12" cap="ROUND"/></Line></PartDraw>
+          </Compare>
+        </Condition>
+      </Group>
+    </Scene>
+  </WatchFace>
+  """
+    .trimIndent()
+
+private val arcRepro =
+  """
+  <WatchFace width="450" height="450">
+    <UserConfigurations>
+      <ColorConfiguration id="accent" displayName="a" defaultValue="0">
+        <ColorOption id="0" displayName="l" colors="#ff9be15d"/>
+        <ColorOption id="1" displayName="c" colors="#ff4fd1ff"/>
+      </ColorConfiguration>
+    </UserConfigurations>
+    <Scene backgroundColor="#ff000000">
+      <PartDraw x="0" y="0" width="450" height="450">
+        <Variant mode="AMBIENT" target="alpha" value="0"/>
+        <Arc centerX="225" centerY="225" width="420" height="420" startAngle="120" endAngle="240" direction="CLOCKWISE"><Stroke thickness="14" color="[CONFIGURATION.accent.0]" cap="ROUND"/></Arc>
+      </PartDraw>
+      <PartDraw x="0" y="0" width="450" height="450">
+        <Variant mode="AMBIENT" target="alpha" value="0"/>
+        <Arc centerX="225" centerY="225" width="300" height="300" startAngle="120" endAngle="240" direction="CLOCKWISE"><Stroke thickness="14" color="#ff4fd1ff" cap="ROUND"/></Arc>
+      </PartDraw>
+    </Scene>
+  </WatchFace>
+  """
+    .trimIndent()
+
+private fun render(
+  xml: String,
+  hour: Int = 15,
+  minute: Int = 8,
+  overrides: Map<String, RcNamedValue> = emptyMap(),
+): Bitmap = runBlocking {
+  val bytes = captureDwfRemoteDocumentBytes(xml = xml)
+  val time =
+    object : RcTimeSource {
+      override fun currentTimeMillis(): Long = 1_763_000_000_000L
+
+      override fun snapshot(epochMillis: Long): RcTimeSnapshot =
+        RcTimeSnapshot(
+          epochMillis = epochMillis,
+          year = 2026,
+          month = 11,
+          dayOfMonth = 18,
+          dayOfYear = 322,
+          hour = hour,
+          minute = minute,
+          second = 0,
+          isoDayOfWeek = 3,
+          offsetSeconds = 0,
+        )
+    }
+  val scene = ImageComposeScene(width = 450, height = 450, density = Density(1f))
+  try {
+    val state = mutableStateMapOf<String, RcNamedValue>().apply { putAll(overrides) }
+    scene.setContent {
+      CompositionLocalProvider(
+        LocalRcTimeSource provides time,
+        LocalRcImageLoader provides defaultDwfImageLoader(),
+      ) {
+        RcComposePlayer(
+          bytes = bytes,
+          modifier = Modifier.size(450.dp, 450.dp),
+          namedValues = state,
+        )
+      }
+    }
+    Bitmap.makeFromImage(scene.render(0L))
+  } finally {
+    scene.close()
+  }
+}
+
+private fun Bitmap.rgb(x: Int, y: Int): Int = getColor(x, y) and 0xFFFFFF
+
+private fun clockFace(hourFormat: String) =
+  """
+    <WatchFace width="450" height="450"><Scene backgroundColor="#FF000000">
+      <DigitalClock x="0" y="0" width="450" height="450"><TimeText format="hh:mm" hourFormat="$hourFormat" align="CENTER" x="0" y="150" width="450" height="60"><Font family="SYNC_TO_DEVICE" size="40" color="#FFFFFFFF"/></TimeText></DigitalClock>
+    </Scene></WatchFace>
+    """
+    .trimIndent()
+
+private fun Bitmap.digest(): Long {
+  var h = 1125899906842597L
+  for (y in 0 until height step 2) for (x in 0 until width step 2) h = 31L * h + getColor(x, y)
+  return h
 }

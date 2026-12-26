@@ -1,14 +1,12 @@
 package ee.schimke.composeai.plugin
 
 import com.google.common.truth.Truth.assertThat
+import de.infix.testBalloon.framework.core.testSuite
 import org.gradle.api.DefaultTask
 import org.gradle.testfixtures.ProjectBuilder
-import org.junit.Test
 
-class ComposePreviewCompileTaskTest {
-
-  @Test
-  fun `compile-only task picks up compile task registered later`() {
+val ComposePreviewCompileTaskTest by testSuite {
+  test("compile-only task picks up compile task registered later") {
     val project = ProjectBuilder.builder().build()
     val extension = project.extensions.create("composePreview", PreviewExtension::class.java)
 
@@ -25,8 +23,7 @@ class ComposePreviewCompileTaskTest {
     assertThat(deps).contains(compileTask.get())
   }
 
-  @Test
-  fun `compile-only task wires whichever candidate exists`() {
+  test("compile-only task wires whichever candidate exists") {
     // Issue #1492 / Confetti `:shared`: KMP+com.android.library modules expose
     // `compileDebugKotlinAndroid` instead of `compileDebugKotlin`. The Android
     // path in [AndroidPreviewSupport.registerAndroidTasks] passes both names as
@@ -52,8 +49,7 @@ class ComposePreviewCompileTaskTest {
     assertThat(deps).contains(kmpCompileTask.get())
   }
 
-  @Test
-  fun `desktop discover task picks up compile task registered later`() {
+  test("desktop discover task picks up compile task registered later") {
     val project = ProjectBuilder.builder().build()
     val extension = project.extensions.create("composePreview", PreviewExtension::class.java)
     project.configurations.create("runtimeClasspath") {
@@ -70,8 +66,7 @@ class ComposePreviewCompileTaskTest {
     assertThat(deps).contains(compileTask.get())
   }
 
-  @Test
-  fun `desktop integrity check uses only the highest priority active compilation output`() {
+  test("desktop integrity check uses only the highest priority active compilation output") {
     val project = ProjectBuilder.builder().build()
     val extension = project.extensions.create("composePreview", PreviewExtension::class.java)
     project.configurations.create("runtimeClasspath") {

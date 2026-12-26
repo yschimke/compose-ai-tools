@@ -1,9 +1,9 @@
 package ee.schimke.composeai.plugin
 
 import com.google.common.truth.Truth.assertThat
+import de.infix.testBalloon.framework.core.testSuite
 import org.gradle.api.Project
 import org.gradle.testfixtures.ProjectBuilder
-import org.junit.Test
 
 /**
  * [RenderGraphExclusions] — where `composePreview { renderGraph { exclude(…) } }` lands
@@ -18,19 +18,8 @@ import org.junit.Test
  * What the tests below pin is that it stays a *scalpel*: rules land on the configuration we own,
  * the consumer's configuration is never mutated, and an unconfigured build gets no rules at all.
  */
-class RenderGraphExclusionsTest {
-
-  /**
-   * A render configuration shaped like the real one: ours, extending the consumer's unit-test
-   * runtime classpath.
-   */
-  private fun renderConfiguration(project: Project) =
-    project.configurations.create("composePreviewAndroidRendererDebug").apply {
-      extendsFrom(project.configurations.create("debugUnitTestRuntimeClasspath"))
-    }
-
-  @Test
-  fun `an exclusion becomes an exclude rule on our configuration`() {
+val RenderGraphExclusionsTest by testSuite {
+  test("an exclusion becomes an exclude rule on our configuration") {
     val project = ProjectBuilder.builder().build()
     val configuration = renderConfiguration(project)
 
@@ -44,8 +33,7 @@ class RenderGraphExclusionsTest {
       .containsExactly("com.example" to "version-constraints")
   }
 
-  @Test
-  fun `a half-specified exclusion keeps the other half unconstrained`() {
+  test("a half-specified exclusion keeps the other half unconstrained") {
     val project = ProjectBuilder.builder().build()
     val configuration = renderConfiguration(project)
 
@@ -61,8 +49,7 @@ class RenderGraphExclusionsTest {
       .containsExactly("com.example" to null, null to "constraints")
   }
 
-  @Test
-  fun `no exclusions means no rules`() {
+  test("no exclusions means no rules") {
     val project = ProjectBuilder.builder().build()
     val configuration = renderConfiguration(project)
 
@@ -73,8 +60,7 @@ class RenderGraphExclusionsTest {
     assertThat(configuration.excludeRules).isEmpty()
   }
 
-  @Test
-  fun `the consumer's own configuration is left alone`() {
+  test("the consumer's own configuration is left alone") {
     val project = ProjectBuilder.builder().build()
     val configuration = renderConfiguration(project)
 
@@ -91,8 +77,7 @@ class RenderGraphExclusionsTest {
       .isEmpty()
   }
 
-  @Test
-  fun `applying the same exclusion twice does not duplicate the rule`() {
+  test("applying the same exclusion twice does not duplicate the rule") {
     val project = ProjectBuilder.builder().build()
     val configuration = renderConfiguration(project)
     val exclusions = listOf(RenderGraphExclusion("com.example", "version-constraints"))
@@ -104,8 +89,7 @@ class RenderGraphExclusionsTest {
     assertThat(configuration.excludeRules).hasSize(1)
   }
 
-  @Test
-  fun `exclusions survive on a configuration that also carries the render resolution rules`() {
+  test("exclusions survive on a configuration that also carries the render resolution rules") {
     val project = ProjectBuilder.builder().build()
     val configuration = renderConfiguration(project)
 
@@ -123,3 +107,12 @@ class RenderGraphExclusionsTest {
       .containsExactly("com.example" to "version-constraints")
   }
 }
+
+/**
+ * A render configuration shaped like the real one: ours, extending the consumer's unit-test runtime
+ * classpath.
+ */
+private fun renderConfiguration(project: Project) =
+  project.configurations.create("composePreviewAndroidRendererDebug").apply {
+    extendsFrom(project.configurations.create("debugUnitTestRuntimeClasspath"))
+  }

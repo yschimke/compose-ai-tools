@@ -1,9 +1,9 @@
 package ee.schimke.composeai.cli
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.cli.serve.PreviewHistoryManifest
 import java.io.File
 import kotlin.io.path.createTempDirectory
-import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -11,81 +11,8 @@ import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
-class HistoryManifestCommandTest {
-
-  /** Stands in for `exitProcess` so a refuse-to-publish path fails the test, not the JVM. */
-  private class CommandExit(val code: Int) : RuntimeException("exit $code")
-
-  private val baselines =
-    """
-    {
-      "samples:wear/com.example.PreviewsKt.Foo_Large Round": {
-        "module": "samples:wear",
-        "renderBasename": "Foo_Large_Round.png"
-      }
-    }
-    """
-      .trimIndent()
-
-  /** A throwaway git repo shaped like a delivery branch, so the command's git calls are real. */
-  private fun deliveryRepo(vararg commits: Pair<String, String>): File {
-    val dir = createTempDirectory("history-manifest-test").toFile()
-    fun git(vararg args: String) {
-      val p = ProcessBuilder(listOf("git") + args).directory(dir).redirectErrorStream(true).start()
-      check(p.waitFor() == 0) { "git ${args.joinToString(" ")} failed" }
-    }
-    git("init", "--quiet", "--initial-branch", "main")
-    git("config", "user.email", "test@example.com")
-    git("config", "user.name", "Test")
-    File(dir, "baselines.json").writeText(baselines)
-    File(dir, "renders/samples:wear").mkdirs()
-    commits.forEach { (subject, bytes) ->
-      File(dir, "renders/samples:wear/Foo_Large_Round.png").writeText(bytes)
-      git("add", "-A")
-      git("commit", "--quiet", "-m", subject)
-    }
-    return dir
-  }
-
-  /**
-   * A throwaway repo shaped like a **design catalog** delivery branch:
-   * `images/<slug>/<variant>.png` and, deliberately, no `baselines.json` at all — that is the
-   * layout's defining property.
-   */
-  private fun catalogRepo(vararg commits: Pair<String, String>): File {
-    val dir = createTempDirectory("history-manifest-images").toFile()
-    fun git(vararg args: String) {
-      val p = ProcessBuilder(listOf("git") + args).directory(dir).redirectErrorStream(true).start()
-      check(p.waitFor() == 0) { "git ${args.joinToString(" ")} failed" }
-    }
-    git("init", "--quiet", "--initial-branch", "main")
-    git("config", "user.email", "test@example.com")
-    git("config", "user.name", "Test")
-    File(dir, "images/media-playerscreen").mkdirs()
-    commits.forEach { (subject, bytes) ->
-      File(dir, "images/media-playerscreen/ideal__default__192dp.png").writeText(bytes)
-      git("add", "-A")
-      git("commit", "--quiet", "-m", subject)
-    }
-    return dir
-  }
-
-  private fun run(repo: File, vararg extra: String): Pair<List<String>, List<String>> {
-    val out = mutableListOf<String>()
-    val err = mutableListOf<String>()
-    HistoryManifestCommand(
-        args = listOf("--repo", repo.path, "--branch", "main") + extra,
-        workingDir = repo,
-        stdout = { out += it },
-        stderr = { err += it },
-        exit = { throw CommandExit(it) },
-      )
-      .run()
-    return out to err
-  }
-
-  @Test
-  fun `writes a manifest joined against the branch's own baselines`() {
+val HistoryManifestCommandTest by testSuite {
+  test("writes a manifest joined against the branch's own baselines") {
     val repo = deliveryRepo("Update preview baselines from 27ea28c1" to "v1")
     val output = File(repo, "history.json")
 
@@ -99,8 +26,7 @@ class HistoryManifestCommandTest {
     assertContains(out.joinToString("\n"), "1 previews")
   }
 
-  @Test
-  fun `generatedFrom is the resolved sha, not the ref name`() {
+  test("generatedFrom is the resolved sha, not the ref name") {
     // A viewer compares this against the newest render commit to tell whether the manifest is
     // stale; a ref name would always look current.
     val repo = deliveryRepo("publish" to "v1")
@@ -112,8 +38,7 @@ class HistoryManifestCommandTest {
     assertTrue(manifest.generatedFrom.matches(Regex("[0-9a-f]{40}")), manifest.generatedFrom)
   }
 
-  @Test
-  fun `a history-only commit does not change the manifest`() {
+  test("a history-only commit does not change the manifest") {
     // The manifest ships in its own commit, which moves the branch tip. Anchoring generatedFrom to
     // the tip would make every regeneration differ from the published file, so each baseline run
     // would append another history commit forever. Regenerating after a history-only commit must
@@ -136,8 +61,7 @@ class HistoryManifestCommandTest {
     assertEquals(firstText, second.readText(), "regeneration must be byte-identical, or CI churns")
   }
 
-  @Test
-  fun `generatedFrom tracks the newest render commit, not the branch tip`() {
+  test("generatedFrom tracks the newest render commit, not the branch tip") {
     val repo = deliveryRepo("Update preview baselines from aaaaaaaa" to "v1")
     val renderTip =
       ProcessBuilder("git", "rev-parse", "HEAD")
@@ -161,8 +85,7 @@ class HistoryManifestCommandTest {
     assertEquals(renderTip, manifest.generatedFrom)
   }
 
-  @Test
-  fun `successive publishes become successive versions, newest first`() {
+  test("successive publishes become successive versions, newest first") {
     // End-to-end over real `git log` output rather than a synthetic log: collapse semantics are
     // pinned by PreviewHistoryTest / PreviewHistoryManifestTest, so what this covers is that the
     // command drives real git correctly and orders the result the way a viewer expects.
@@ -188,8 +111,7 @@ class HistoryManifestCommandTest {
     )
   }
 
-  @Test
-  fun `an explicit baselines file overrides the branch copy`() {
+  test("an explicit baselines file overrides the branch copy") {
     val repo = deliveryRepo("publish" to "v1")
     val override = File(repo, "other-baselines.json")
     override.writeText(
@@ -203,8 +125,7 @@ class HistoryManifestCommandTest {
     assertEquals(setOf("renamed/id"), manifest.previews.keys)
   }
 
-  @Test
-  fun `a missing explicit baselines file is an error, not an empty manifest`() {
+  test("a missing explicit baselines file is an error, not an empty manifest") {
     val repo = deliveryRepo("publish" to "v1")
     val output = File(repo, "history.json")
 
@@ -217,8 +138,7 @@ class HistoryManifestCommandTest {
     assertFalse(output.exists(), "must not write a manifest it could not join")
   }
 
-  @Test
-  fun `baselines with no usable entries refuses to write`() {
+  test("baselines with no usable entries refuses to write") {
     // Writing an empty manifest here would publish a file that reads as "this branch has no
     // history at all", which is worse than failing the publish step.
     val repo = deliveryRepo("publish" to "v1")
@@ -235,8 +155,7 @@ class HistoryManifestCommandTest {
     assertFalse(output.exists())
   }
 
-  @Test
-  fun `an unresolvable ref is an error, not an empty manifest`() {
+  test("an unresolvable ref is an error, not an empty manifest") {
     // PreviewHistory.read returns an empty map when git exits non-zero, so without an up-front ref
     // check a typo'd or unfetched ref looks exactly like "this branch has no history" — and the
     // publish step would then overwrite a good history.json with an empty one.
@@ -259,8 +178,7 @@ class HistoryManifestCommandTest {
     assertFalse(output.exists(), "must not overwrite a published manifest with an empty one")
   }
 
-  @Test
-  fun `a resolvable ref with no render history refuses rather than emptying the manifest`() {
+  test("a resolvable ref with no render history refuses rather than emptying the manifest") {
     // Baselines list previews but the log shows no renders: the read failed or the pathspec found
     // nothing. Either way it is never a legitimately empty branch.
     val repo = createTempDirectory("history-manifest-empty").toFile()
@@ -293,8 +211,7 @@ class HistoryManifestCommandTest {
     assertContains(err.joinToString("\n"), "refusing to write an empty manifest")
   }
 
-  @Test
-  fun `--help prints usage and names the sibling command it is not`() {
+  test("--help prints usage and names the sibling command it is not") {
     val out = mutableListOf<String>()
     HistoryManifestCommand(
         args = listOf("--help"),
@@ -309,8 +226,7 @@ class HistoryManifestCommandTest {
     assertContains(text, "compose-preview history", ignoreCase = false)
   }
 
-  @Test
-  fun `the summary reports dropped render paths rather than staying silent`() {
+  test("the summary reports dropped render paths rather than staying silent") {
     // Renders for deleted or renamed previews are dropped by design; silence would read as full
     // coverage.
     val repo = deliveryRepo("publish" to "v1")
@@ -324,8 +240,7 @@ class HistoryManifestCommandTest {
     assertContains(out.joinToString("\n"), "1 unmatched render paths dropped")
   }
 
-  @Test
-  fun `--quiet writes the file without a summary`() {
+  test("--quiet writes the file without a summary") {
     val repo = deliveryRepo("publish" to "v1")
     val output = File(repo, "history.json")
 
@@ -335,8 +250,7 @@ class HistoryManifestCommandTest {
     assertTrue(output.isFile)
   }
 
-  @Test
-  fun `the images layout keys previews by the id the routes serve them under`() {
+  test("the images layout keys previews by the id the routes serve them under") {
     // A design catalog branch ships no baselines.json, and needs none: the viewer addresses this
     // preview as `media-playerscreen__ideal__default__192dp`, which is exactly its path flattened.
     // A manifest keyed any other way is one the menu silently finds nothing in.
@@ -361,8 +275,7 @@ class HistoryManifestCommandTest {
     assertContains(out.joinToString("\n"), "1 previews")
   }
 
-  @Test
-  fun `the images layout collapses publishes that did not move a pixel`() {
+  test("the images layout collapses publishes that did not move a pixel") {
     // The whole point of the timeline: identical bytes republished are one version, not two.
     val repo = catalogRepo("regenerate (2026-08-20, aaaaaaaa)" to "same")
     // A second commit touching something else entirely leaves the render alone.
@@ -383,8 +296,7 @@ class HistoryManifestCommandTest {
     )
   }
 
-  @Test
-  fun `the images layout asks for no baselines file`() {
+  test("the images layout asks for no baselines file") {
     // Reading a sidecar this layout does not have would be inventing a requirement — and the
     // renders layout's hard failure on a missing baselines.json would then make the whole lane
     // unusable on a design catalog branch.
@@ -396,8 +308,7 @@ class HistoryManifestCommandTest {
     assertTrue(err.isEmpty(), "unexpected stderr: $err")
   }
 
-  @Test
-  fun `an images-layout history-only commit does not change the manifest`() {
+  test("an images-layout history-only commit does not change the manifest") {
     // The images twin of the baseline case above, and the reason `renderTip` has to be scoped to
     // the layout's own directory: a design catalog has no `renders/` tree, so a renders-scoped
     // anchor finds nothing and falls through to the branch TIP — which the history-only commit
@@ -420,8 +331,7 @@ class HistoryManifestCommandTest {
     assertEquals(firstText, second.readText())
   }
 
-  @Test
-  fun `an unknown layout is refused rather than silently treated as the default`() {
+  test("an unknown layout is refused rather than silently treated as the default") {
     val repo = catalogRepo("regenerate (2026-08-20, aaaaaaaa)" to "v1")
 
     val failure =
@@ -433,8 +343,7 @@ class HistoryManifestCommandTest {
     assertEquals(1, failure.code)
   }
 
-  @Test
-  fun `the renders layout is still the default`() {
+  test("the renders layout is still the default") {
     // Every existing caller — the apply action, anyone regenerating by hand — passes no --layout.
     val repo = deliveryRepo("Update preview baselines from 27ea28c1" to "v1")
     val output = File(repo, "history.json")
@@ -447,4 +356,74 @@ class HistoryManifestCommandTest {
       manifest.previews.values.single().path,
     )
   }
+}
+
+private val baselines =
+  """
+  {
+    "samples:wear/com.example.PreviewsKt.Foo_Large Round": {
+      "module": "samples:wear",
+      "renderBasename": "Foo_Large_Round.png"
+    }
+  }
+  """
+    .trimIndent()
+
+/** Stands in for `exitProcess` so a refuse-to-publish path fails the test, not the JVM. */
+private class CommandExit(val code: Int) : RuntimeException("exit $code")
+
+/** A throwaway git repo shaped like a delivery branch, so the command's git calls are real. */
+private fun deliveryRepo(vararg commits: Pair<String, String>): File {
+  val dir = createTempDirectory("history-manifest-test").toFile()
+  fun git(vararg args: String) {
+    val p = ProcessBuilder(listOf("git") + args).directory(dir).redirectErrorStream(true).start()
+    check(p.waitFor() == 0) { "git ${args.joinToString(" ")} failed" }
+  }
+  git("init", "--quiet", "--initial-branch", "main")
+  git("config", "user.email", "test@example.com")
+  git("config", "user.name", "Test")
+  File(dir, "baselines.json").writeText(baselines)
+  File(dir, "renders/samples:wear").mkdirs()
+  commits.forEach { (subject, bytes) ->
+    File(dir, "renders/samples:wear/Foo_Large_Round.png").writeText(bytes)
+    git("add", "-A")
+    git("commit", "--quiet", "-m", subject)
+  }
+  return dir
+}
+
+/**
+ * A throwaway repo shaped like a **design catalog** delivery branch: `images/<slug>/<variant>.png`
+ * and, deliberately, no `baselines.json` at all — that is the layout's defining property.
+ */
+private fun catalogRepo(vararg commits: Pair<String, String>): File {
+  val dir = createTempDirectory("history-manifest-images").toFile()
+  fun git(vararg args: String) {
+    val p = ProcessBuilder(listOf("git") + args).directory(dir).redirectErrorStream(true).start()
+    check(p.waitFor() == 0) { "git ${args.joinToString(" ")} failed" }
+  }
+  git("init", "--quiet", "--initial-branch", "main")
+  git("config", "user.email", "test@example.com")
+  git("config", "user.name", "Test")
+  File(dir, "images/media-playerscreen").mkdirs()
+  commits.forEach { (subject, bytes) ->
+    File(dir, "images/media-playerscreen/ideal__default__192dp.png").writeText(bytes)
+    git("add", "-A")
+    git("commit", "--quiet", "-m", subject)
+  }
+  return dir
+}
+
+private fun run(repo: File, vararg extra: String): Pair<List<String>, List<String>> {
+  val out = mutableListOf<String>()
+  val err = mutableListOf<String>()
+  HistoryManifestCommand(
+      args = listOf("--repo", repo.path, "--branch", "main") + extra,
+      workingDir = repo,
+      stdout = { out += it },
+      stderr = { err += it },
+      exit = { throw CommandExit(it) },
+    )
+    .run()
+  return out to err
 }

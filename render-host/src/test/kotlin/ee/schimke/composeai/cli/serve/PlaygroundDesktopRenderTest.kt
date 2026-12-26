@@ -1,6 +1,7 @@
 package ee.schimke.composeai.cli.serve
 
 import androidx.compose.runtime.Composer
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.daemon.PreviewManifestRouter
 import ee.schimke.composeai.daemon.RenderEngine
 import ee.schimke.composeai.daemon.RenderRequest
@@ -13,14 +14,12 @@ import java.util.jar.JarEntry
 import java.util.jar.JarOutputStream
 import javax.imageio.ImageIO
 import javax.tools.ToolProvider
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import okio.Path.Companion.toPath
 
 /** Bytecode metadata → actual daemon routing → encoded PNG, using the released dependency pin. */
-class PlaygroundDesktopRenderTest {
-  @Test
-  fun `compiled phone and tablet previews render at distinct requested dimensions`() {
+val PlaygroundDesktopRenderTest by testSuite {
+  test("compiled phone and tablet previews render at distinct requested dimensions") {
     val root = Files.createTempDirectory("playground-desktop-render").toFile()
     try {
       val annotation =
@@ -124,7 +123,10 @@ class PlaygroundDesktopRenderTest {
             PreviewManifestRouter.loadManifest(manifestFile),
             engine = RenderEngine(outputDir = root.resolve("renders")),
             userClassloaderHolder =
-              UserClassLoaderHolder(listOf(output.toURI().toURL()), { javaClass.classLoader }),
+              UserClassLoaderHolder(
+                listOf(output.toURI().toURL()),
+                { object {}.javaClass.classLoader },
+              ),
           )
         host.start()
         try {

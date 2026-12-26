@@ -302,7 +302,7 @@ decoding and publication selection, and writes/reloads the artifact pair.
 From `gradle-plugin/`:
 
 ```sh
-build-brief ../gradlew :preview-discovery:test --tests '*Typed*Adapter*Test'
+build-brief ../gradlew :preview-discovery:test --tests '*Typed*Adapter*Test*'
 ```
 
 The cross-repository validation script in compose-ui-builder also checks the existing host reader,

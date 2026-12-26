@@ -42,7 +42,7 @@ second and an unmatched value shows the fallback. Its evidence is written to
 
 ```shell
 ./gradlew :screen-model:jvmTest :screen-model:compileKotlinWasmJs
-./gradlew :gradle-plugin:functionalTest --tests '*ScreenGeneratorCompileFunctionalTest'
+./gradlew :gradle-plugin:functionalTest --tests '*ScreenGeneratorCompileFunctionalTest*'
 ```
 
 The committed [generated source](../evidence/screen-selection/SelectedScreen.kt.txt),

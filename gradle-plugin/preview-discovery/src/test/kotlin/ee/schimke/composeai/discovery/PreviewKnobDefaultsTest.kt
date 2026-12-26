@@ -1,7 +1,7 @@
 package ee.schimke.composeai.discovery
 
 import com.google.common.truth.Truth.assertThat
-import org.junit.Test
+import de.infix.testBalloon.framework.core.testSuite
 import org.objectweb.asm.ClassWriter
 import org.objectweb.asm.Label
 import org.objectweb.asm.MethodVisitor
@@ -16,10 +16,8 @@ import org.objectweb.asm.Type
  * has no Compose plugin. Assembling also makes the decoys exact, notably the "dirty bits" block.
  * Functional tests prove the shape against a real `@Preview`.
  */
-class PreviewKnobDefaultsTest {
-
-  @Test
-  fun `a literal default is recovered for every seedable kind`() {
+val PreviewKnobDefaultsTest by testSuite {
+  test("a literal default is recovered for every seedable kind") {
     val defaults =
       readDefaults(
         parameterTypes =
@@ -55,8 +53,7 @@ class PreviewKnobDefaultsTest {
       )
   }
 
-  @Test
-  fun `the dirty-bits block that reads the same mask is not mistaken for a default`() {
+  test("the dirty-bits block that reads the same mask is not mistaken for a default") {
     // Decoy: Compose's dirty-bit block (`iload mask; push bit; iand; ifeq …; iload dirty; push …;
     // ior; istore dirty`) reads the same mask under the same guard, which is why the matcher
     // requires a *constant* right after the branch.
@@ -77,8 +74,7 @@ class PreviewKnobDefaultsTest {
     assertThat(defaults).isEmpty()
   }
 
-  @Test
-  fun `a default that is an expression rather than a literal is reported as none`() {
+  test("a default that is an expression rather than a literal is reported as none") {
     // Calls (`stringResource(...)`) and field reads (`Modifier`) must report "no default"; an
     // invented value would misrepresent the preview.
     val defaults =
@@ -107,8 +103,7 @@ class PreviewKnobDefaultsTest {
     assertThat(defaults).isEmpty()
   }
 
-  @Test
-  fun `an enum constant default is recovered by its own name`() {
+  test("an enum constant default is recovered by its own name") {
     // An enum default is a `GETSTATIC` of the constant, not an `LDC`; its NAME is the seed text
     // (what `Enum.valueOf` and pickers use).
     val emphasis = Type.getObjectType("com/example/Emphasis")
@@ -128,8 +123,7 @@ class PreviewKnobDefaultsTest {
     assertThat(defaults).containsExactly(0, "Tonal")
   }
 
-  @Test
-  fun `a static read of some other type is still an expression, not an enum default`() {
+  test("a static read of some other type is still an expression, not an enum default") {
     // A static counts as a constant only if its type is its own owner; any other field read (e.g.
     // `Modifier`) reports "none".
     val defaults =
@@ -149,8 +143,7 @@ class PreviewKnobDefaultsTest {
     assertThat(defaults).isEmpty()
   }
 
-  @Test
-  fun `a literal alongside an expression still yields the literal`() {
+  test("a literal alongside an expression still yields the literal") {
     // The realistic mixed case: one knob a viewer can show a default for, one it cannot. Recovering
     // only what is recoverable beats reporting nothing because a sibling was unreadable.
     val defaults =
@@ -171,8 +164,7 @@ class PreviewKnobDefaultsTest {
     assertThat(defaults).containsExactlyEntriesIn(mapOf(1 to "12"))
   }
 
-  @Test
-  fun `a guard bit that does not match the parameter it stores into is refused`() {
+  test("a guard bit that does not match the parameter it stores into is refused") {
     // Not a shape the compiler emits — which is the point. The bit and the slot are checked against
     // each other, so a body this doesn't actually understand cannot be read as if it did.
     val defaults =
@@ -190,8 +182,7 @@ class PreviewKnobDefaultsTest {
     assertThat(defaults).isEmpty()
   }
 
-  @Test
-  fun `a method with no Compose tail is not read at all`() {
+  test("a method with no Compose tail is not read at all") {
     // An ordinary function gets a `name$default` bridge and different locals; matching the whole
     // shape keeps an unrelated overload's constants out.
     val writer = ClassWriter(0)
@@ -222,8 +213,7 @@ class PreviewKnobDefaultsTest {
       .isEmpty()
   }
 
-  @Test
-  fun `two defaulted overloads of one name are refused rather than guessed between`() {
+  test("two defaulted overloads of one name are refused rather than guessed between") {
     // Discovery records the function name only, so nothing here can tell which one carries the
     // `@Preview`. Reading either one's defaults would be a coin flip presented as fact.
     val writer = ClassWriter(0)
@@ -238,113 +228,114 @@ class PreviewKnobDefaultsTest {
     assertThat(PreviewKnobDefaults.readFrom(writer.toByteArray().inputStream(), METHOD, 1))
       .isEmpty()
   }
+}
 
-  // --- assembly helpers -------------------------------------------------------------------------
+/** Local-slot arithmetic for the emitted method, so a fixture can name a parameter by index. */
+private class ComposableLayout(val parameterTypes: List<Type>, changedInts: Int) {
+  private val slots = IntArray(parameterTypes.size)
 
-  private fun readDefaults(
-    parameterTypes: List<Type>,
-    body: (MethodVisitor, ComposableLayout) -> Unit,
-  ): Map<Int, String> {
-    val writer = ClassWriter(0)
-    writer.visit(Opcodes.V17, Opcodes.ACC_PUBLIC, OWNER, null, "java/lang/Object", null)
-    emitComposableMethod(writer, parameterTypes, body)
-    writer.visitEnd()
-    return PreviewKnobDefaults.readFrom(
-      writer.toByteArray().inputStream(),
-      METHOD,
-      parameterTypes.size,
+  val maskSlot: Int
+
+  init {
+    var slot = 0
+    parameterTypes.forEachIndexed { i, type ->
+      slots[i] = slot
+      slot += type.size
+    }
+    maskSlot = slot + 1 + changedInts
+  }
+
+  fun slotOf(parameter: Int): Int = slots[parameter]
+
+  /** The `iload mask; push (1 shl i); iand; ifeq …` guard, with [assign] as its body. */
+  fun guard(mv: MethodVisitor, parameter: Int, assign: (MethodVisitor) -> Unit) {
+    val skip = Label()
+    mv.visitVarInsn(Opcodes.ILOAD, maskSlot)
+    pushBit(mv, 1 shl parameter)
+    mv.visitInsn(Opcodes.IAND)
+    mv.visitJumpInsn(Opcodes.IFEQ, skip)
+    assign(mv)
+    mv.visitLabel(skip)
+  }
+
+  /** [guard] whose body is a single constant push and the matching store. */
+  fun assignConstant(mv: MethodVisitor, parameter: Int, push: (MethodVisitor) -> Unit) {
+    guard(mv, parameter) {
+      push(it)
+      it.visitVarInsn(storeOpcode(parameterTypes[parameter]), slots[parameter])
+    }
+  }
+
+  private fun pushBit(mv: MethodVisitor, bit: Int) {
+    when {
+      bit <= 5 -> mv.visitInsn(Opcodes.ICONST_0 + bit)
+      bit <= Byte.MAX_VALUE -> mv.visitIntInsn(Opcodes.BIPUSH, bit)
+      else -> mv.visitIntInsn(Opcodes.SIPUSH, bit)
+    }
+  }
+
+  private fun storeOpcode(type: Type): Int =
+    when (type.sort) {
+      Type.LONG -> Opcodes.LSTORE
+      Type.FLOAT -> Opcodes.FSTORE
+      Type.DOUBLE -> Opcodes.DSTORE
+      Type.OBJECT,
+      Type.ARRAY -> Opcodes.ASTORE
+      else -> Opcodes.ISTORE
+    }
+}
+
+private const val OWNER = "com/example/FixtureKt"
+
+private const val METHOD = "KnobbedPreview"
+
+private val STRING: Type = Type.getObjectType("java/lang/String")
+
+private val COMPOSER: Type = Type.getObjectType("androidx/compose/runtime/Composer")
+
+// --- assembly helpers -------------------------------------------------------------------------
+
+private fun readDefaults(
+  parameterTypes: List<Type>,
+  body: (MethodVisitor, ComposableLayout) -> Unit,
+): Map<Int, String> {
+  val writer = ClassWriter(0)
+  writer.visit(Opcodes.V17, Opcodes.ACC_PUBLIC, OWNER, null, "java/lang/Object", null)
+  emitComposableMethod(writer, parameterTypes, body)
+  writer.visitEnd()
+  return PreviewKnobDefaults.readFrom(
+    writer.toByteArray().inputStream(),
+    METHOD,
+    parameterTypes.size,
+  )
+}
+
+/**
+ * Emits `METHOD(realParams…, Composer, int changed, int default)`, the Compose compiler's shape for
+ * a composable whose parameters all have defaults; [body] fills in the default assignments.
+ */
+private fun emitComposableMethod(
+  writer: ClassWriter,
+  parameterTypes: List<Type>,
+  body: (MethodVisitor, ComposableLayout) -> Unit,
+) {
+  val changedInts = ((parameterTypes.size + 9) / 10).coerceAtLeast(1)
+  val descriptor =
+    Type.getMethodDescriptor(
+      Type.VOID_TYPE,
+      *(parameterTypes + COMPOSER + List(changedInts + 1) { Type.INT_TYPE }).toTypedArray(),
     )
-  }
-
-  /**
-   * Emits `METHOD(realParams…, Composer, int changed, int default)`, the Compose compiler's shape
-   * for a composable whose parameters all have defaults; [body] fills in the default assignments.
-   */
-  private fun emitComposableMethod(
-    writer: ClassWriter,
-    parameterTypes: List<Type>,
-    body: (MethodVisitor, ComposableLayout) -> Unit,
-  ) {
-    val changedInts = ((parameterTypes.size + 9) / 10).coerceAtLeast(1)
-    val descriptor =
-      Type.getMethodDescriptor(
-        Type.VOID_TYPE,
-        *(parameterTypes + COMPOSER + List(changedInts + 1) { Type.INT_TYPE }).toTypedArray(),
-      )
-    val mv =
-      writer.visitMethod(
-        Opcodes.ACC_PUBLIC or Opcodes.ACC_STATIC,
-        METHOD,
-        descriptor,
-        null,
-        null,
-      )
-    mv.visitCode()
-    body(mv, ComposableLayout(parameterTypes, changedInts))
-    mv.visitInsn(Opcodes.RETURN)
-    mv.visitMaxs(4, 16)
-    mv.visitEnd()
-  }
-
-  /** Local-slot arithmetic for the emitted method, so a fixture can name a parameter by index. */
-  private class ComposableLayout(val parameterTypes: List<Type>, changedInts: Int) {
-    private val slots = IntArray(parameterTypes.size)
-
-    val maskSlot: Int
-
-    init {
-      var slot = 0
-      parameterTypes.forEachIndexed { i, type ->
-        slots[i] = slot
-        slot += type.size
-      }
-      maskSlot = slot + 1 + changedInts
-    }
-
-    fun slotOf(parameter: Int): Int = slots[parameter]
-
-    /** The `iload mask; push (1 shl i); iand; ifeq …` guard, with [assign] as its body. */
-    fun guard(mv: MethodVisitor, parameter: Int, assign: (MethodVisitor) -> Unit) {
-      val skip = Label()
-      mv.visitVarInsn(Opcodes.ILOAD, maskSlot)
-      pushBit(mv, 1 shl parameter)
-      mv.visitInsn(Opcodes.IAND)
-      mv.visitJumpInsn(Opcodes.IFEQ, skip)
-      assign(mv)
-      mv.visitLabel(skip)
-    }
-
-    /** [guard] whose body is a single constant push and the matching store. */
-    fun assignConstant(mv: MethodVisitor, parameter: Int, push: (MethodVisitor) -> Unit) {
-      guard(mv, parameter) {
-        push(it)
-        it.visitVarInsn(storeOpcode(parameterTypes[parameter]), slots[parameter])
-      }
-    }
-
-    private fun pushBit(mv: MethodVisitor, bit: Int) {
-      when {
-        bit <= 5 -> mv.visitInsn(Opcodes.ICONST_0 + bit)
-        bit <= Byte.MAX_VALUE -> mv.visitIntInsn(Opcodes.BIPUSH, bit)
-        else -> mv.visitIntInsn(Opcodes.SIPUSH, bit)
-      }
-    }
-
-    private fun storeOpcode(type: Type): Int =
-      when (type.sort) {
-        Type.LONG -> Opcodes.LSTORE
-        Type.FLOAT -> Opcodes.FSTORE
-        Type.DOUBLE -> Opcodes.DSTORE
-        Type.OBJECT,
-        Type.ARRAY -> Opcodes.ASTORE
-        else -> Opcodes.ISTORE
-      }
-  }
-
-  private companion object {
-    const val OWNER = "com/example/FixtureKt"
-    const val METHOD = "KnobbedPreview"
-    val STRING: Type = Type.getObjectType("java/lang/String")
-    val COMPOSER: Type = Type.getObjectType("androidx/compose/runtime/Composer")
-  }
+  val mv =
+    writer.visitMethod(
+      Opcodes.ACC_PUBLIC or Opcodes.ACC_STATIC,
+      METHOD,
+      descriptor,
+      null,
+      null,
+    )
+  mv.visitCode()
+  body(mv, ComposableLayout(parameterTypes, changedInts))
+  mv.visitInsn(Opcodes.RETURN)
+  mv.visitMaxs(4, 16)
+  mv.visitEnd()
 }

@@ -1,7 +1,7 @@
 package ee.schimke.composeai.plugin
 
 import com.google.common.truth.Truth.assertThat
-import org.junit.Test
+import de.infix.testBalloon.framework.core.testSuite
 
 /**
  * skiko is the artifact a Compose Multiplatform bump reaches the renderer's own call sites through
@@ -10,13 +10,8 @@ import org.junit.Test
  * (compose-ai-tools#4190). Reading it off the resolved filenames is what puts the version in the
  * log, and what catches an API-jar / native-runtime skew before every render dies at draw time.
  */
-class SkikoVersionsOnClasspathTest {
-
-  private fun cached(artifact: String) =
-    "/home/u/.gradle/caches/modules-2/files-2.1/org.jetbrains.skiko/x/deadbeef/$artifact"
-
-  @Test
-  fun `reads the version off the api jar and its platform native runtime`() {
+val SkikoVersionsOnClasspathTest by testSuite {
+  test("reads the version off the api jar and its platform native runtime") {
     val versions =
       ValidateComposePreviewClasspathTask.skikoVersionsOnClasspath(
         listOf(
@@ -29,8 +24,7 @@ class SkikoVersionsOnClasspathTest {
     assertThat(versions).containsExactly("0.150.1")
   }
 
-  @Test
-  fun `an api jar and native runtime at different versions come back as two`() {
+  test("an api jar and native runtime at different versions come back as two") {
     // The pair that loads a libskiko whose exports the API does not declare — every render then
     // fails at draw time with UnsatisfiedLinkError, far from the cause.
     val versions =
@@ -40,8 +34,7 @@ class SkikoVersionsOnClasspathTest {
     assertThat(versions).containsExactly("0.144.6", "0.150.1").inOrder()
   }
 
-  @Test
-  fun `two coherent pairs from the two scopes are not a skew`() {
+  test("two coherent pairs from the two scopes are not a skew") {
     // The shape of this plugin's own bundle E2E fixture, which #4200's check hard-failed: a
     // consumer on
     // org.jetbrains.compose 1.10.3 (skiko 0.9.37.4) against a tool on 1.11.1 (skiko 0.144.6). Each
@@ -65,8 +58,7 @@ class SkikoVersionsOnClasspathTest {
     assertThat(scopes.filter { it.versions.size > 1 }).isEmpty()
   }
 
-  @Test
-  fun `a mismatched pair inside one scope is still a skew`() {
+  test("a mismatched pair inside one scope is still a skew") {
     // The case the guard exists for, unchanged: within a SINGLE resolved classpath the API jar and
     // the platform native runtime disagree, so the loaded libskiko does not export what the API
     // declares and every render dies at draw time.
@@ -80,8 +72,7 @@ class SkikoVersionsOnClasspathTest {
     assertThat(skewed.single().versions).containsExactly("0.144.6", "0.150.1").inOrder()
   }
 
-  @Test
-  fun `a skew on the consumer side is attributed to the consumer`() {
+  test("a skew on the consumer side is attributed to the consumer") {
     val tool = setOf(cached("skiko-awt-0.144.6.jar"))
     val consumer =
       listOf(cached("skiko-awt-0.150.1.jar"), cached("skiko-awt-runtime-linux-x64-0.144.6.jar"))
@@ -94,8 +85,7 @@ class SkikoVersionsOnClasspathTest {
     assertThat(skewed.map { it.label }).containsExactly("consumer runtime")
   }
 
-  @Test
-  fun `with no tool classpath set the whole thing is one scope`() {
+  test("with no tool classpath set the whole thing is one scope") {
     // Nothing registers the guard without one, but degrading to a single scope keeps a caller that
     // does from having the consumer's jars reported as the tool's.
     val scopes =
@@ -107,8 +97,7 @@ class SkikoVersionsOnClasspathTest {
     assertThat(scopes.single().versions).containsExactly("0.150.1")
   }
 
-  @Test
-  fun `a classpath with no skiko names none, and windows paths still parse`() {
+  test("a classpath with no skiko names none, and windows paths still parse") {
     assertThat(
         ValidateComposePreviewClasspathTask.skikoVersionsOnClasspath(listOf("/a/kotlin.jar")),
       )
@@ -121,3 +110,6 @@ class SkikoVersionsOnClasspathTest {
       .containsExactly("0.148.2")
   }
 }
+
+private fun cached(artifact: String) =
+  "/home/u/.gradle/caches/modules-2/files-2.1/org.jetbrains.skiko/x/deadbeef/$artifact"

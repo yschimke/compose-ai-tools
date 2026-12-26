@@ -1,7 +1,7 @@
 package ee.schimke.composeai.plugin
 
 import com.google.common.truth.Truth.assertThat
-import org.junit.Test
+import de.infix.testBalloon.framework.core.testSuite
 
 /**
  * Pins [sanitizeBundleEntryId] — the mapping from a preview `id` to the form used for its file
@@ -13,16 +13,13 @@ import org.junit.Test
  * them from, and both manifests all agree — and nothing a shell or URL would have to quote
  * survives.
  */
-class SanitizeBundleEntryIdTest {
-
-  @Test
-  fun `collapses spaces to underscores`() {
+val SanitizeBundleEntryIdTest by testSuite {
+  test("collapses spaces to underscores") {
     assertThat(sanitizeBundleEntryId("ImageWidgetSquirclePreview_Image Widget Squircle"))
       .isEqualTo("ImageWidgetSquirclePreview_Image_Widget_Squircle")
   }
 
-  @Test
-  fun `preserves dots and dashes`() {
+  test("preserves dots and dashes") {
     // Dots never need quoting and keep dot-vs-underscore-distinct ids distinct (the manifest dedups
     // by id); dashes are shell- and URL-safe too. Both must survive untouched.
     assertThat(sanitizeBundleEntryId("com.example.FooKt.Bar_Font scale 1.5x"))
@@ -30,28 +27,24 @@ class SanitizeBundleEntryIdTest {
     assertThat(sanitizeBundleEntryId("Foo_wearos-small-round")).isEqualTo("Foo_wearos-small-round")
   }
 
-  @Test
-  fun `replaces every shell- or URL-awkward character`() {
+  test("replaces every shell- or URL-awkward character") {
     assertThat(sanitizeBundleEntryId("Foo_tile (light) \"a/b\""))
       .isEqualTo("Foo_tile__light___a_b_")
   }
 
-  @Test
-  fun `is idempotent on an already-clean id`() {
+  test("is idempotent on an already-clean id") {
     val clean = "pkg.Foo_Devices_Large_Round"
     assertThat(sanitizeBundleEntryId(clean)).isEqualTo(clean)
     assertThat(sanitizeBundleEntryId(sanitizeBundleEntryId("Foo_A B")))
       .isEqualTo(sanitizeBundleEntryId("Foo_A B"))
   }
 
-  @Test
-  fun `assignBundleEntryIds leaves non-colliding ids untouched, in order`() {
+  test("assignBundleEntryIds leaves non-colliding ids untouched, in order") {
     val map = assignBundleEntryIds(listOf("pkg.Foo_A B", "pkg.Bar_C D"))
     assertThat(map.values.toList()).containsExactly("pkg.Foo_A_B", "pkg.Bar_C_D").inOrder()
   }
 
-  @Test
-  fun `assignBundleEntryIds disambiguates two ids that sanitise to the same form`() {
+  test("assignBundleEntryIds disambiguates two ids that sanitise to the same form") {
     // `"A B"` and `"A_B"` are distinct preview ids (the manifest dedups by raw id) that both
     // sanitise to `Foo_A_B`. Without disambiguation their `previews/<id>.png` / `ir/<id>.rc` keys
     // would collide and one capture would silently overwrite the other. First claimant keeps the
@@ -62,8 +55,7 @@ class SanitizeBundleEntryIdTest {
     assertThat(map.values.toSet()).hasSize(2)
   }
 
-  @Test
-  fun `assignBundleEntryIds maps a repeated raw id to a single bundle id`() {
+  test("assignBundleEntryIds maps a repeated raw id to a single bundle id") {
     val map = assignBundleEntryIds(listOf("pkg.Foo_A B", "pkg.Foo_A B"))
     assertThat(map).hasSize(1)
     assertThat(map.getValue("pkg.Foo_A B")).isEqualTo("pkg.Foo_A_B")

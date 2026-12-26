@@ -73,7 +73,6 @@ tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach {
 }
 
 dependencies {
-  testImplementation(libs.junit)
   testImplementation(libs.truth)
 
   implementation(platform(libs.compose.bom.stable))

@@ -1,5 +1,6 @@
 package ee.schimke.composeai.bundle.producer
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.discovery.Capture
 import ee.schimke.composeai.discovery.PreviewInfo
 import ee.schimke.composeai.discovery.PreviewManifest
@@ -8,7 +9,6 @@ import java.nio.file.Files
 import java.time.LocalDateTime
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
-import kotlin.test.Test
 import kotlin.test.assertEquals
 
 /**
@@ -16,10 +16,8 @@ import kotlin.test.assertEquals
  * computed with the pre-policy producer, so a default (unconfigured) bundle must stay identical: no
  * existing user's bundle may change because the policy machinery was added.
  */
-class DefaultPolicyGoldenTest {
-
-  @Test
-  fun `default policy output is byte identical to the pre-policy producer`() {
+val DefaultPolicyGoldenTest by testSuite {
+  test("default policy output is byte identical to the pre-policy producer") {
     val root = Files.createTempDirectory("policy-golden").toFile()
     try {
       val fixture = PolicyFixture(root)
@@ -41,14 +39,13 @@ class DefaultPolicyGoldenTest {
       root.deleteRecursively()
     }
   }
-
-  companion object {
-    const val PRE_POLICY_BUNDLE_SHA: String =
-      "96967e147fe1109b3644b476050125e0d11e23043d68bb3db05802b6b8930510"
-    const val PRE_POLICY_DECISIONS: String =
-      """[{"builtSha256":"dd6aa92b6b6b5b8163510d1ebe257a34ee3ececd2e341011c641b5f2338ebff2","coordinate":"org.jetbrains.compose.ui:ui:1.0","jar":"processed_ui.jar","method":"closest-lockfile-artifact","publishedSha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},{"builtSha256":"7ddc2db403f1539b81c67b393b896f2248deff684b98cc3acf524130f4e9d7c9","coordinate":"org.jetbrains.kotlin:kotlin-stdlib:2.0.0","jar":"kotlin-stdlib-2.0.0.jar","method":"lockfile-name","publishedSha256":"7ddc2db403f1539b81c67b393b896f2248deff684b98cc3acf524130f4e9d7c9"},{"builtSha256":"6a908b6f647f34021084a062588f936dd3bcf86a3eb7eff60bac1bbe75788352","coordinate":"com.example:lib:3.1","jar":"vendored.jar","method":"pom-properties","publishedSha256":null},{"builtSha256":"cd72318631c64312aa2bb12258d42f18baf0b7babe6d91c0c1f671a1c7a138a0","coordinate":null,"jar":"ui-android.jar","method":"unidentified-embedded","publishedSha256":null},{"builtSha256":"d38aa301ff938f4247170fd77e6963581f3c6db93f12c2a1a7591021e5153ced","coordinate":null,"jar":"runtime.jar","method":"unidentified-embedded","publishedSha256":null}]"""
-  }
 }
+
+private const val PRE_POLICY_BUNDLE_SHA: String =
+  "96967e147fe1109b3644b476050125e0d11e23043d68bb3db05802b6b8930510"
+
+private const val PRE_POLICY_DECISIONS: String =
+  """[{"builtSha256":"dd6aa92b6b6b5b8163510d1ebe257a34ee3ececd2e341011c641b5f2338ebff2","coordinate":"org.jetbrains.compose.ui:ui:1.0","jar":"processed_ui.jar","method":"closest-lockfile-artifact","publishedSha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},{"builtSha256":"7ddc2db403f1539b81c67b393b896f2248deff684b98cc3acf524130f4e9d7c9","coordinate":"org.jetbrains.kotlin:kotlin-stdlib:2.0.0","jar":"kotlin-stdlib-2.0.0.jar","method":"lockfile-name","publishedSha256":"7ddc2db403f1539b81c67b393b896f2248deff684b98cc3acf524130f4e9d7c9"},{"builtSha256":"6a908b6f647f34021084a062588f936dd3bcf86a3eb7eff60bac1bbe75788352","coordinate":"com.example:lib:3.1","jar":"vendored.jar","method":"pom-properties","publishedSha256":null},{"builtSha256":"cd72318631c64312aa2bb12258d42f18baf0b7babe6d91c0c1f671a1c7a138a0","coordinate":null,"jar":"ui-android.jar","method":"unidentified-embedded","publishedSha256":null},{"builtSha256":"d38aa301ff938f4247170fd77e6963581f3c6db93f12c2a1a7591021e5153ced","coordinate":null,"jar":"runtime.jar","method":"unidentified-embedded","publishedSha256":null}]"""
 
 /** Deterministic Bazel-shaped inputs covering every identification method and an unmatched jar. */
 internal class PolicyFixture(root: File) {

@@ -1,5 +1,6 @@
 package ee.schimke.composeai.cli.serve
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.data.layoutinspector.ComposeSemanticsInsets
 import ee.schimke.composeai.data.layoutinspector.ComposeSemanticsNode
 import ee.schimke.composeai.data.layoutinspector.ComposeSemanticsPayload
@@ -10,7 +11,6 @@ import ee.schimke.composeai.data.layoutinspector.LayoutInspectorGradient
 import ee.schimke.composeai.data.layoutinspector.LayoutInspectorNode
 import ee.schimke.composeai.data.layoutinspector.LayoutInspectorPayload
 import ee.schimke.composeai.data.layoutinspector.LayoutInspectorSize
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -23,66 +23,8 @@ import kotlin.test.assertTrue
  * size, its padding, the arrangement gap — had no surface. These tests pin what each layer says
  * about a node, since a wrong-but-plausible label looks exactly like a right one on screen.
  */
-class ServeDesignAnnotationsTest {
-
-  private fun node(
-    nodeId: String = "1",
-    bounds: String = "0,0,100,50",
-    tokens: ComposeSemanticsTokens? = null,
-    role: String? = null,
-    typography: ComposeSemanticsTypography? = null,
-    placed: Boolean = true,
-    children: List<ComposeSemanticsNode> = emptyList(),
-  ) =
-    ComposeSemanticsNode(
-      nodeId = nodeId,
-      boundsInRoot = bounds,
-      role = role,
-      typography = typography,
-      tokens = tokens,
-      placed = placed,
-      children = children,
-    )
-
-  private fun annotationsOf(root: ComposeSemanticsNode) =
-    ServeDesignAnnotations.annotations(ComposeSemanticsPayload(root))
-
-  /** A `LayoutNode` as `layout/inspector` reports it: no semantics needed, and none implied. */
-  private fun layoutNode(
-    nodeId: String = "1",
-    component: String = "Box",
-    displayName: String? = null,
-    bounds: LayoutInspectorBounds = LayoutInspectorBounds(0, 0, 100, 50),
-    tokens: ComposeSemanticsTokens? = null,
-    placed: Boolean = true,
-    children: List<LayoutInspectorNode> = emptyList(),
-  ) =
-    LayoutInspectorNode(
-      nodeId = nodeId,
-      component = component,
-      displayName = displayName,
-      bounds = bounds,
-      size = LayoutInspectorSize(bounds.right - bounds.left, bounds.bottom - bounds.top),
-      placed = placed,
-      tokens = tokens,
-      children = children,
-    )
-
-  /** The projection as the render host drives it: a semantics tree AND a layout tree. */
-  private fun annotationsOf(semantics: ComposeSemanticsNode, layout: LayoutInspectorNode) =
-    ServeDesignAnnotations.annotations(
-      ComposeSemanticsPayload(semantics),
-      layout = LayoutInspectorPayload(layout),
-    )
-
-  private fun themeOf(root: ComposeSemanticsNode) =
-    annotationsOf(root).single { it.kind == AnnotationKind.THEME }
-
-  private fun layoutOf(root: ComposeSemanticsNode) =
-    annotationsOf(root).filter { it.kind == AnnotationKind.LAYOUT }
-
-  @Test
-  fun `theme label carries the shadow, alpha and clip the old subset dropped`() {
+val ServeDesignAnnotationsTest by testSuite {
+  test("theme label carries the shadow, alpha and clip the old subset dropped") {
     val annotation =
       themeOf(
         node(
@@ -108,8 +50,7 @@ class ServeDesignAnnotationsTest {
     assertEquals("true", annotation.detail["clipsContent"])
   }
 
-  @Test
-  fun `a fully opaque node says nothing about its alpha`() {
+  test("a fully opaque node says nothing about its alpha") {
     // `alpha 1` on every second box is noise: it is the value a reader already assumes.
     val annotation =
       themeOf(node(tokens = ComposeSemanticsTokens(backgroundColor = "#FF000000", opacity = 1.0)))
@@ -118,8 +59,7 @@ class ServeDesignAnnotationsTest {
     assertEquals("1", annotation.detail["opacity"])
   }
 
-  @Test
-  fun `a gradient is named by its stops rather than the bare word`() {
+  test("a gradient is named by its stops rather than the bare word") {
     val annotation =
       themeOf(
         node(
@@ -141,8 +81,7 @@ class ServeDesignAnnotationsTest {
     )
   }
 
-  @Test
-  fun `theme anchors to the box the paint actually landed in`() {
+  test("theme anchors to the box the paint actually landed in") {
     // `padding(4.dp).clip(…).background(…)` paints inside the placement box; outlining the
     // placement box reports a radius against geometry that was never painted.
     val annotation =
@@ -161,8 +100,7 @@ class ServeDesignAnnotationsTest {
     assertEquals("paint", annotation.detail["box"])
   }
 
-  @Test
-  fun `theme falls back to the placement box when no paint box was captured`() {
+  test("theme falls back to the placement box when no paint box was captured") {
     // And says nothing about which box: `box placement` on every ordinary container is a row that
     // carries no information. The key marks the exception, not the rule.
     val annotation = themeOf(node(tokens = ComposeSemanticsTokens(backgroundColor = "#FF000000")))
@@ -171,8 +109,7 @@ class ServeDesignAnnotationsTest {
     assertNull(annotation.detail["box"])
   }
 
-  @Test
-  fun `a paint box identical to the placement box is not called out either`() {
+  test("a paint box identical to the placement box is not called out either") {
     val annotation =
       themeOf(
         node(
@@ -189,13 +126,11 @@ class ServeDesignAnnotationsTest {
     assertNull(annotation.detail["box"])
   }
 
-  @Test
-  fun `a node declaring no container tokens contributes no theme box`() {
+  test("a node declaring no container tokens contributes no theme box") {
     assertTrue(annotationsOf(node()).none { it.kind == AnnotationKind.THEME })
   }
 
-  @Test
-  fun `layout quotes the box size and the tokens that shaped it`() {
+  test("layout quotes the box size and the tokens that shaped it") {
     val annotation =
       layoutOf(
           node(
@@ -221,8 +156,7 @@ class ServeDesignAnnotationsTest {
     assertEquals("top 16.0dp, start 16.0dp", annotation.detail["padding"])
   }
 
-  @Test
-  fun `a uniform padding reads as one number and a symmetric one as two`() {
+  test("a uniform padding reads as one number and a symmetric one as two") {
     val uniform = ComposeSemanticsInsets("8.0dp", "8.0dp", "8.0dp", "8.0dp")
     val symmetric =
       ComposeSemanticsInsets(start = "16.0dp", top = "8.0dp", end = "16.0dp", bottom = "8.0dp")
@@ -237,8 +171,7 @@ class ServeDesignAnnotationsTest {
     )
   }
 
-  @Test
-  fun `every nested slot box gets a layout row`() {
+  test("every nested slot box gets a layout row") {
     // The value of a redline is the nesting: a component 4px wider than the kit is only
     // diagnosable when the slot boxes inside it are on screen too.
     val boxes =
@@ -256,8 +189,7 @@ class ServeDesignAnnotationsTest {
     assertEquals(listOf("200×100px", "92×52px", "84×52px"), boxes.map { it.label })
   }
 
-  @Test
-  fun `a wrapper that reproduces its parent's box exactly is not drawn twice`() {
+  test("a wrapper that reproduces its parent's box exactly is not drawn twice") {
     val boxes =
       layoutOf(
         node(
@@ -269,8 +201,7 @@ class ServeDesignAnnotationsTest {
     assertEquals(1, boxes.size)
   }
 
-  @Test
-  fun `a wrapper on its parent's box still counts when it declares layout tokens`() {
+  test("a wrapper on its parent's box still counts when it declares layout tokens") {
     // Same pixels, different fact: the inner node is where the 16dp inset comes from.
     val boxes =
       layoutOf(
@@ -291,14 +222,12 @@ class ServeDesignAnnotationsTest {
     assertTrue(boxes[1].label.contains("pad"))
   }
 
-  @Test
-  fun `a node with no drawable box contributes nothing at all`() {
+  test("a node with no drawable box contributes nothing at all") {
     assertTrue(annotationsOf(node(bounds = "10,10,10,10")).isEmpty())
     assertTrue(annotationsOf(node(bounds = "nonsense")).isEmpty())
   }
 
-  @Test
-  fun `pixel corners are reported when a dp radius cannot express them`() {
+  test("pixel corners are reported when a dp radius cannot express them") {
     val annotation =
       themeOf(
         node(
@@ -311,8 +240,7 @@ class ServeDesignAnnotationsTest {
     assertNull(annotation.detail["cornerRadius"])
   }
 
-  @Test
-  fun `the layout tree supplies containers the semantics tree cannot see`() {
+  test("the layout tree supplies containers the semantics tree cannot see") {
     // The case the layer exists for: `Column(Modifier.padding(16.dp), Arrangement.spacedBy(8.dp))`
     // declares no semantics at all, so walking the semantics tree finds only the text inside it and
     // the very padding and gap this layer advertises are silently absent.
@@ -336,8 +264,7 @@ class ServeDesignAnnotationsTest {
     assertEquals("Column", boxes[0].role)
   }
 
-  @Test
-  fun `container layers come from ONE tree, never both`() {
+  test("container layers come from ONE tree, never both") {
     // Both trees carry the same mirrored tokens, so projecting both would draw every container
     // twice — two boxes and two legend rows for one rectangle.
     val tokens = ComposeSemanticsTokens(backgroundColor = "#FF6750A4")
@@ -351,8 +278,7 @@ class ServeDesignAnnotationsTest {
     assertEquals(1, all.count { it.kind == AnnotationKind.LAYOUT })
   }
 
-  @Test
-  fun `a capture with no layout tree still gets both container layers`() {
+  test("a capture with no layout tree still gets both container layers") {
     // A daemon too old to know `layout/inspector` must not lose the layers entirely: the semantics
     // tree mirrors the same tokens, so it falls back to fewer boxes rather than none.
     val all = annotationsOf(node(tokens = ComposeSemanticsTokens(backgroundColor = "#FF6750A4")))
@@ -361,8 +287,7 @@ class ServeDesignAnnotationsTest {
     assertEquals(1, all.count { it.kind == AnnotationKind.LAYOUT })
   }
 
-  @Test
-  fun `a variable face is labelled with its wght axis, not the declared font weight`() {
+  test("a variable face is labelled with its wght axis, not the declared font weight") {
     // Glimmer's Google Sans Flex keeps every Font at W400 and carries 520/650/750 on `wght`.
     val type =
       ComposeSemanticsTypography(
@@ -379,8 +304,7 @@ class ServeDesignAnnotationsTest {
     assertEquals(false, label?.contains("400"))
   }
 
-  @Test
-  fun `the label shows only the settings that are not at their default`() {
+  test("the label shows only the settings that are not at their default") {
     val type =
       ComposeSemanticsTypography(
         fontSize = "20.0sp",
@@ -396,8 +320,7 @@ class ServeDesignAnnotationsTest {
     assertEquals("20.0sp · Google Sans Flex · 520 · ROND 100 · opsz 9 · features tnum · rtl", label)
   }
 
-  @Test
-  fun `a face at every default adds nothing to the label`() {
+  test("a face at every default adds nothing to the label") {
     val type =
       ComposeSemanticsTypography(
         fontSize = "16.0sp",
@@ -411,8 +334,7 @@ class ServeDesignAnnotationsTest {
     assertEquals("16.0sp · Roboto · 400", label)
   }
 
-  @Test
-  fun `an unplaced semantics subtree describes nowhere on the frame`() {
+  test("an unplaced semantics subtree describes nowhere on the frame") {
     // Wear's `AlertDialogContent` subcomposes a full trial copy of the dialog to decide whether
     // its content has to scroll. That copy is measured and never placed, so every node in it
     // reports the ORIGIN — and the typography layer drew a second title stacked in the frame's
@@ -439,8 +361,7 @@ class ServeDesignAnnotationsTest {
     assertEquals(listOf(AnnotationBounds(68, 101, 248, 74)), boxes.map { it.bounds })
   }
 
-  @Test
-  fun `an unplaced layout node describes nowhere on the frame`() {
+  test("an unplaced layout node describes nowhere on the frame") {
     // Measured but never positioned: its bounds point at a rectangle the render does not contain.
     val boxes =
       annotationsOf(
@@ -462,8 +383,7 @@ class ServeDesignAnnotationsTest {
     assertEquals(listOf("200×100px"), boxes.map { it.label })
   }
 
-  @Test
-  fun `an unplaced layout node takes its whole subtree with it`() {
+  test("an unplaced layout node takes its whole subtree with it") {
     // Suppressing only the unplaced node's own box left any descendant still flagged placed free
     // to draw one — and nothing under a node that was never positioned is on the frame, whatever
     // its own flag says.
@@ -489,8 +409,7 @@ class ServeDesignAnnotationsTest {
     assertEquals(listOf("200×100px"), boxes.map { it.label })
   }
 
-  @Test
-  fun `a layout node is named by its friendly label before its own class`() {
+  test("a layout node is named by its friendly label before its own class") {
     val boxes =
       annotationsOf(
           node(),
@@ -501,8 +420,7 @@ class ServeDesignAnnotationsTest {
     assertEquals("IconButton", boxes.single().role)
   }
 
-  @Test
-  fun `two gradients that differ only in direction do not project identically`() {
+  test("two gradients that differ only in direction do not project identically") {
     fun detailFor(endX: Float, endY: Float) =
       themeOf(
           node(
@@ -524,3 +442,59 @@ class ServeDesignAnnotationsTest {
     assertEquals("#FF000000 → #FFFFFFFF (0,0 → 1,1)", detailFor(endX = 1f, endY = 1f))
   }
 }
+
+private fun node(
+  nodeId: String = "1",
+  bounds: String = "0,0,100,50",
+  tokens: ComposeSemanticsTokens? = null,
+  role: String? = null,
+  typography: ComposeSemanticsTypography? = null,
+  placed: Boolean = true,
+  children: List<ComposeSemanticsNode> = emptyList(),
+) =
+  ComposeSemanticsNode(
+    nodeId = nodeId,
+    boundsInRoot = bounds,
+    role = role,
+    typography = typography,
+    tokens = tokens,
+    placed = placed,
+    children = children,
+  )
+
+private fun annotationsOf(root: ComposeSemanticsNode) =
+  ServeDesignAnnotations.annotations(ComposeSemanticsPayload(root))
+
+/** A `LayoutNode` as `layout/inspector` reports it: no semantics needed, and none implied. */
+private fun layoutNode(
+  nodeId: String = "1",
+  component: String = "Box",
+  displayName: String? = null,
+  bounds: LayoutInspectorBounds = LayoutInspectorBounds(0, 0, 100, 50),
+  tokens: ComposeSemanticsTokens? = null,
+  placed: Boolean = true,
+  children: List<LayoutInspectorNode> = emptyList(),
+) =
+  LayoutInspectorNode(
+    nodeId = nodeId,
+    component = component,
+    displayName = displayName,
+    bounds = bounds,
+    size = LayoutInspectorSize(bounds.right - bounds.left, bounds.bottom - bounds.top),
+    placed = placed,
+    tokens = tokens,
+    children = children,
+  )
+
+/** The projection as the render host drives it: a semantics tree AND a layout tree. */
+private fun annotationsOf(semantics: ComposeSemanticsNode, layout: LayoutInspectorNode) =
+  ServeDesignAnnotations.annotations(
+    ComposeSemanticsPayload(semantics),
+    layout = LayoutInspectorPayload(layout),
+  )
+
+private fun themeOf(root: ComposeSemanticsNode) =
+  annotationsOf(root).single { it.kind == AnnotationKind.THEME }
+
+private fun layoutOf(root: ComposeSemanticsNode) =
+  annotationsOf(root).filter { it.kind == AnnotationKind.LAYOUT }

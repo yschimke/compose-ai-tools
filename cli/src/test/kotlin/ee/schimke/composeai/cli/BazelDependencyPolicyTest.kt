@@ -1,5 +1,6 @@
 package ee.schimke.composeai.cli
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.bundle.producer.DependencyPolicy
 import ee.schimke.composeai.bundle.producer.DependencyPolicyStep
 import ee.schimke.composeai.bundle.producer.MavenMetadataVersions
@@ -8,23 +9,12 @@ import java.io.File
 import java.nio.file.Files
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
-class BazelDependencyPolicyTest {
-  private fun jar(file: File): File = file.apply {
-    parentFile.mkdirs()
-    ZipOutputStream(outputStream()).use { zip ->
-      zip.putNextEntry(ZipEntry("A.class"))
-      zip.write(byteArrayOf(1))
-      zip.closeEntry()
-    }
-  }
-
-  @Test
-  fun `bazel json carries an optional dependencyPolicy`() {
+val BazelDependencyPolicyTest by testSuite {
+  test("bazel json carries an optional dependencyPolicy") {
     val absent = bazelJson.decodeFromString<BazelBuildConfig>("""{"target":"//app"}""")
     assertEquals(null, absent.dependencyPolicy)
     val config =
@@ -57,8 +47,7 @@ class BazelDependencyPolicyTest {
     }
   }
 
-  @Test
-  fun `under COMPOSE_PREVIEW_NO_NETWORK only lockfile-pinned versions count`() {
+  test("under COMPOSE_PREVIEW_NO_NETWORK only lockfile-pinned versions count") {
     val root = Files.createTempDirectory("bazel-policy").toFile()
     try {
       val options =
@@ -75,8 +64,7 @@ class BazelDependencyPolicyTest {
     }
   }
 
-  @Test
-  fun `runtimeJarOwners are read raw and only for listed runtime jars`() {
+  test("runtimeJarOwners are read raw and only for listed runtime jars") {
     val text =
       """{"schemaVersion":1,"target":"//app","configuration":"k8","projectJars":["app.jar"],
           "runtimeJars":["app.jar","external/maven/lib.jar"],
@@ -94,18 +82,27 @@ class BazelDependencyPolicyTest {
       root.deleteRecursively()
     }
   }
+}
 
-  private fun resolvedArtifacts(
-    root: File,
-    text: String =
-      """{"schemaVersion":1,"target":"//app","configuration":"k8","projectJars":["app.jar"],
+private fun jar(file: File): File = file.apply {
+  parentFile.mkdirs()
+  ZipOutputStream(outputStream()).use { zip ->
+    zip.putNextEntry(ZipEntry("A.class"))
+    zip.write(byteArrayOf(1))
+    zip.closeEntry()
+  }
+}
+
+private fun resolvedArtifacts(
+  root: File,
+  text: String =
+    """{"schemaVersion":1,"target":"//app","configuration":"k8","projectJars":["app.jar"],
           "runtimeJars":["app.jar","external/maven/lib.jar"],
           "runtimeJarOwners":{"external/maven/lib.jar":"@maven//:lib"}}""",
-  ): ResolvedBazelArtifacts {
-    jar(root.resolve("app.jar"))
-    jar(root.resolve("external/maven/lib.jar"))
-    return bazelJson
-      .decodeFromString<BazelArtifacts>(text)
-      .resolve(root, runtimeJarOwners = bazelRuntimeJarOwners(text))
-  }
+): ResolvedBazelArtifacts {
+  jar(root.resolve("app.jar"))
+  jar(root.resolve("external/maven/lib.jar"))
+  return bazelJson
+    .decodeFromString<BazelArtifacts>(text)
+    .resolve(root, runtimeJarOwners = bazelRuntimeJarOwners(text))
 }

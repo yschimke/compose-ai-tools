@@ -1,9 +1,9 @@
 package ee.schimke.composeai.cli.serve
 
+import de.infix.testBalloon.framework.core.testSuite
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
@@ -20,13 +20,8 @@ import kotlin.test.assertTrue
  * addressed it, because a pass holding no render permit is still holding a turn, a warm daemon and
  * a seat.
  */
-class ServeBackgroundWorkOptimizerTest {
-
-  private fun work(lanes: Int, now: () -> Long = { 0L }) =
-    ServeBackgroundWork(maxConcurrentRenders = 8, clock = now, maxConcurrentOptimizers = lanes)
-
-  @Test
-  fun `only as many passes as there are lanes run at once`() {
+val ServeBackgroundWorkOptimizerTest by testSuite {
+  test("only as many passes as there are lanes run at once") {
     val bg = work(lanes = 2)
     val inside = AtomicInteger()
     val peak = AtomicInteger()
@@ -69,8 +64,7 @@ class ServeBackgroundWorkOptimizerTest {
     assertEquals(0, bg.optimizerAdmissionSnapshot().running)
   }
 
-  @Test
-  fun `a refused pass does not run its block`() {
+  test("a refused pass does not run its block") {
     val bg = work(lanes = 1)
     val held = CountDownLatch(1)
     val release = CountDownLatch(1)
@@ -97,8 +91,7 @@ class ServeBackgroundWorkOptimizerTest {
     holder.join(10_000)
   }
 
-  @Test
-  fun `the running systems are named, so a stuck pass can be identified`() {
+  test("the running systems are named, so a stuck pass can be identified") {
     val bg = work(lanes = 2)
     val held = CountDownLatch(1)
     val release = CountDownLatch(1)
@@ -118,8 +111,7 @@ class ServeBackgroundWorkOptimizerTest {
     assertEquals(emptyList(), bg.optimizerAdmissionSnapshot().runningSystems)
   }
 
-  @Test
-  fun `a slot is released even when the pass throws`() {
+  test("a slot is released even when the pass throws") {
     val bg = work(lanes = 1)
     runCatching { bg.withOptimizerSlot("boom", waitMillis = 100) { error("pass blew up") } }
     assertEquals(0, bg.optimizerAdmissionSnapshot().running)
@@ -129,8 +121,7 @@ class ServeBackgroundWorkOptimizerTest {
     )
   }
 
-  @Test
-  fun `a pause refuses admission until it lifts`() {
+  test("a pause refuses admission until it lifts") {
     var now = 1_000L
     val bg = work(lanes = 2, now = { now })
 
@@ -154,8 +145,7 @@ class ServeBackgroundWorkOptimizerTest {
     assertNull(bg.optimizerAdmissionSnapshot().pausedUntilEpochMillis)
   }
 
-  @Test
-  fun `resume lifts a pause early`() {
+  test("resume lifts a pause early") {
     var now = 0L
     val bg = work(lanes = 1, now = { now })
     bg.pauseOptimizers(millis = 10 * 60_000, reason = "deploy")
@@ -171,40 +161,7 @@ class ServeBackgroundWorkOptimizerTest {
     assertNull(snap.pauseReason)
   }
 
-  /**
-   * Park [system] at the admission door and return once it is genuinely queued.
-   *
-   * The polling matters: starting the thread proves nothing about whether it has reached the lock,
-   * and asserting on priority order before both waiters are registered would test the scheduler
-   * rather than the priority rule.
-   */
-  private fun queueWaiter(
-    bg: ServeBackgroundWork,
-    system: String,
-    expectWaiting: Int,
-    ran: MutableList<String>,
-    release: CountDownLatch,
-  ): Thread {
-    val t = Thread {
-      bg.withOptimizerSlot(system, waitMillis = 10_000) {
-        synchronized(ran) { ran += system }
-        release.await(5, TimeUnit.SECONDS)
-        true
-      }
-    }
-      .also(Thread::start)
-    // Polled on the queue itself, not the `waiting` counter: the two are updated together under the
-    // same lock, but only the queue is what the priority assertions below actually read.
-    val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
-    while (bg.optimizerAdmissionSnapshot().waitingSystems.size < expectWaiting) {
-      check(System.nanoTime() < deadline) { "$system never reached the door" }
-      Thread.sleep(5)
-    }
-    return t
-  }
-
-  @Test
-  fun `the lane goes to whoever has gone longest without one, not whoever asked first`() {
+  test("the lane goes to whoever has gone longest without one, not whoever asked first") {
     // The starvation this exists to prevent: a fair semaphore only orders the callers blocked on it
     // right now, so a catalog refused twenty times arrived at attempt twenty-one with no advantage
     // over one that had just run. On the deployed box that read as `admissions 5, refusals 20` with
@@ -267,8 +224,7 @@ class ServeBackgroundWorkOptimizerTest {
     assertEquals(emptyList(), bg.optimizerAdmissionSnapshot().waitingSystems)
   }
 
-  @Test
-  fun `a system that has never run outranks every system that has`() {
+  test("a system that has never run outranks every system that has") {
     // The anti-starvation guarantee stated positively: every catalog gets a lane before any catalog
     // gets a second one. That holds without knowing how much work each has left, which is why there
     // is no size heuristic here.
@@ -312,8 +268,7 @@ class ServeBackgroundWorkOptimizerTest {
     tNewcomer.join(10_000)
   }
 
-  @Test
-  fun `priority admission still never exceeds the lane count`() {
+  test("priority admission still never exceeds the lane count") {
     // Rotation must not be bought by widening the door — the cap is the reason the box stopped
     // thrashing, and a priority queue that admits an extra pass would undo it.
     val bg = work(lanes = 2)
@@ -340,8 +295,7 @@ class ServeBackgroundWorkOptimizerTest {
     assertEquals(0, bg.optimizerAdmissionSnapshot().running)
   }
 
-  @Test
-  fun `admission counters distinguish work done from work refused`() {
+  test("admission counters distinguish work done from work refused") {
     // The pair that tells an operator the cap is working rather than wedged: refusals climbing
     // while admissions also climb is throughput; refusals climbing alone is starvation.
     val bg = work(lanes = 1)
@@ -355,4 +309,39 @@ class ServeBackgroundWorkOptimizerTest {
     assertEquals(1, snap.refusals)
     assertEquals(1, snap.lanes)
   }
+}
+
+private fun work(lanes: Int, now: () -> Long = { 0L }) =
+  ServeBackgroundWork(maxConcurrentRenders = 8, clock = now, maxConcurrentOptimizers = lanes)
+
+/**
+ * Park [system] at the admission door and return once it is genuinely queued.
+ *
+ * The polling matters: starting the thread proves nothing about whether it has reached the lock,
+ * and asserting on priority order before both waiters are registered would test the scheduler
+ * rather than the priority rule.
+ */
+private fun queueWaiter(
+  bg: ServeBackgroundWork,
+  system: String,
+  expectWaiting: Int,
+  ran: MutableList<String>,
+  release: CountDownLatch,
+): Thread {
+  val t = Thread {
+    bg.withOptimizerSlot(system, waitMillis = 10_000) {
+      synchronized(ran) { ran += system }
+      release.await(5, TimeUnit.SECONDS)
+      true
+    }
+  }
+    .also(Thread::start)
+  // Polled on the queue itself, not the `waiting` counter: the two are updated together under the
+  // same lock, but only the queue is what the priority assertions below actually read.
+  val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+  while (bg.optimizerAdmissionSnapshot().waitingSystems.size < expectWaiting) {
+    check(System.nanoTime() < deadline) { "$system never reached the door" }
+    Thread.sleep(5)
+  }
+  return t
 }

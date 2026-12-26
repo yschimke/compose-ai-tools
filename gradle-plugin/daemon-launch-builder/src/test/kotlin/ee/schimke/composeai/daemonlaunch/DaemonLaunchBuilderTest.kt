@@ -1,15 +1,13 @@
 package ee.schimke.composeai.daemonlaunch
 
 import com.google.common.truth.Truth.assertThat
+import de.infix.testBalloon.framework.core.testSuite
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import org.junit.Test
 
-class DaemonLaunchBuilderTest {
-
-  @Test
-  fun `build stamps the current schema version and passes inputs through`() {
+val DaemonLaunchBuilderTest by testSuite {
+  test("build stamps the current schema version and passes inputs through") {
     val descriptor =
       DaemonLaunchBuilder.build(
         modulePath = ":app",
@@ -35,8 +33,7 @@ class DaemonLaunchBuilderTest {
     assertThat(descriptor.manifestPath).isEqualTo("/abs/app/previews.json")
   }
 
-  @Test
-  fun `encode round-trips through decode`() {
+  test("encode round-trips through decode") {
     val original =
       DaemonLaunchBuilder.build(
         modulePath = "//app",
@@ -56,8 +53,7 @@ class DaemonLaunchBuilderTest {
     assertThat(roundTripped).isEqualTo(original)
   }
 
-  @Test
-  fun `encoded json includes explicit null for javaLauncher when unset`() {
+  test("encoded json includes explicit null for javaLauncher when unset") {
     val descriptor =
       DaemonLaunchBuilder.build(
         modulePath = ":app",
@@ -74,8 +70,7 @@ class DaemonLaunchBuilderTest {
     assertThat(DaemonLaunchBuilder.encode(descriptor)).contains("\"javaLauncher\": null")
   }
 
-  @Test
-  fun `an unset sourceWatch is left out, so released strict readers still parse the file`() {
+  test("an unset sourceWatch is left out, so released strict readers still parse the file") {
     val descriptor =
       DaemonLaunchBuilder.build(
         modulePath = ":app",
@@ -99,8 +94,7 @@ class DaemonLaunchBuilderTest {
       .containsExactly("/x/src/main/kotlin")
   }
 
-  @Test
-  fun `decode ignores fields a newer builder added`() {
+  test("decode ignores fields a newer builder added") {
     val descriptor =
       DaemonLaunchBuilder.build(
         modulePath = ":app",
@@ -116,10 +110,11 @@ class DaemonLaunchBuilderTest {
     assertThat(DaemonLaunchBuilder.decode(newer)).isEqualTo(descriptor)
   }
 
-  @Test
-  fun `published schema metadata matches the descriptor schema version`() {
+  test("published schema metadata matches the descriptor schema version") {
     val resource =
-      checkNotNull(javaClass.getResource("/META-INF/compose-preview/daemon-launch-schema.json"))
+      checkNotNull(
+        object {}.javaClass.getResource("/META-INF/compose-preview/daemon-launch-schema.json"),
+      )
     val metadata = Json.parseToJsonElement(resource.readText()).jsonObject
 
     assertThat(metadata["schema"]?.jsonPrimitive?.content)
@@ -128,8 +123,7 @@ class DaemonLaunchBuilderTest {
       .isEqualTo(DAEMON_DESCRIPTOR_SCHEMA_VERSION)
   }
 
-  @Test
-  fun `btaCompile jvmTarget round-trips and is omitted when null`() {
+  test("btaCompile jvmTarget round-trips and is omitted when null") {
     val descriptor =
       DaemonLaunchBuilder.build(
         modulePath = ":app",

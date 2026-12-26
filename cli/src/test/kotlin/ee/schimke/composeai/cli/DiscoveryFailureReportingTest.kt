@@ -1,7 +1,7 @@
 package ee.schimke.composeai.cli
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.previewdriver.ProjectDiscoveryFailure
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
@@ -10,10 +10,8 @@ import kotlin.test.assertTrue
  * into an explanation of *which* modules failed to configure and *why* (issue #3). Pure-function
  * style: a capturing sink stands in for `System.err`.
  */
-class DiscoveryFailureReportingTest {
-
-  @Test
-  fun `module discovery failure matches a path with or without a leading colon`() {
+val DiscoveryFailureReportingTest by testSuite {
+  test("module discovery failure matches a path with or without a leading colon") {
     val failure =
       ProjectDiscoveryFailure(":wear:compose:remote:samples", "Dependency verification failed")
     assertEquals(
@@ -23,8 +21,7 @@ class DiscoveryFailureReportingTest {
     assertEquals(null, moduleDiscoveryFailure(listOf(failure), ":other"))
   }
 
-  @Test
-  fun `dependency verification guidance names the trust entry`() {
+  test("dependency verification guidance names the trust entry") {
     val guidance =
       dependencyVerificationGuidance(
         "Dependency verification failed for ee.schimke.composeai:preview:2.0 " +
@@ -34,15 +31,13 @@ class DiscoveryFailureReportingTest {
     assertEquals(null, dependencyVerificationGuidance("Cannot resolve external dependency"))
   }
 
-  @Test
-  fun `no output when there are no failures`() {
+  test("no output when there are no failures") {
     val lines = mutableListOf<String>()
     printDiscoveryFailures(emptyList(), err = { lines += it })
     assertTrue(lines.isEmpty(), "expected silence for a genuinely plugin-free build; got $lines")
   }
 
-  @Test
-  fun `prints a header plus one line per failing project`() {
+  test("prints a header plus one line per failing project") {
     val lines = mutableListOf<String>()
     printDiscoveryFailures(
       listOf(
@@ -58,8 +53,7 @@ class DiscoveryFailureReportingTest {
     )
   }
 
-  @Test
-  fun `caps the per-project lines and reports the remainder`() {
+  test("caps the per-project lines and reports the remainder") {
     val failures = (1..15).map { ProjectDiscoveryFailure(":m$it", "boom") }
     val lines = mutableListOf<String>()
     printDiscoveryFailures(failures, limit = 10, err = { lines += it })
@@ -68,15 +62,7 @@ class DiscoveryFailureReportingTest {
     assertTrue(lines.last().contains("and 5 more"), "got ${lines.last()}")
   }
 
-  // The AGP-classloader signature (issue #1947): auto-inject puts the plugin on a sibling
-  // classloader that can't see AGP when AGP is supplied by an included build's convention plugin.
-  private val noClassDefFound =
-    "ComposePreviewPlugin failure -> NoClassDefFoundError: " +
-      "com/android/build/api/variant/AndroidComponentsExtension -> " +
-      "ClassNotFoundException: com.android.build.api.variant.AndroidComponentsExtension"
-
-  @Test
-  fun `recognises the AGP NoClassDefFoundError signature in either name form`() {
+  test("recognises the AGP NoClassDefFoundError signature in either name form") {
     assertTrue(isAgpClassloaderFailure(noClassDefFound))
     // NoClassDefFoundError alone (internal slash name).
     assertTrue(
@@ -98,8 +84,7 @@ class DiscoveryFailureReportingTest {
     assertTrue(!isAgpClassloaderFailure("com.android.build.api.variant.Variant misconfigured"))
   }
 
-  @Test
-  fun `emits the convention-plugin guidance instead of the raw stack list when dominated by AGP`() {
+  test("emits the convention-plugin guidance instead of the raw stack list when dominated by AGP") {
     val failures = (1..59).map { ProjectDiscoveryFailure(":module$it", noClassDefFound) }
     val lines = mutableListOf<String>()
     printDiscoveryFailures(failures, err = { lines += it })
@@ -125,8 +110,7 @@ class DiscoveryFailureReportingTest {
     assertTrue(msg.contains("59 of 59 project(s)"), msg)
   }
 
-  @Test
-  fun `falls back to the per-project list when AGP failures are not dominant`() {
+  test("falls back to the per-project list when AGP failures are not dominant") {
     val failures =
       listOf(
         ProjectDiscoveryFailure(":app", noClassDefFound),
@@ -141,14 +125,7 @@ class DiscoveryFailureReportingTest {
     assertEquals(null, agpClassloaderGuidance(failures))
   }
 
-  // A cold configuration cancelled by the CLI's timeout (issue #5171). Gradle words the
-  // per-project failure as "Build cancelled." behind the model-build wrapper.
-  private val cancelled =
-    "Could not build 'ee.schimke.composeai.plugin.tooling.ComposePreviewModel' model. " +
-      "Build cancelled."
-
-  @Test
-  fun `recognises a cancelled project and does not confuse it with a configuration failure`() {
+  test("recognises a cancelled project and does not confuse it with a configuration failure") {
     assertTrue(isDiscoveryCancellationFailure(cancelled))
     assertTrue(isDiscoveryCancellationFailure("BuildCancelledException: Build cancelled"))
     assertTrue(!isDiscoveryCancellationFailure("Cannot resolve external dependency"))
@@ -158,8 +135,7 @@ class DiscoveryFailureReportingTest {
     )
   }
 
-  @Test
-  fun `a cancelled discovery is reported as a timeout, with re-run advice and no setup guidance`() {
+  test("a cancelled discovery is reported as a timeout, with re-run advice and no setup guidance") {
     val failures =
       listOf(
         ProjectDiscoveryFailure(
@@ -181,8 +157,7 @@ class DiscoveryFailureReportingTest {
     assertTrue(!msg.contains("failed to configure during discovery"), msg)
   }
 
-  @Test
-  fun `omits the budget when the caller has no timeout to report`() {
+  test("omits the budget when the caller has no timeout to report") {
     val lines = mutableListOf<String>()
     printDiscoveryFailures(
       listOf(ProjectDiscoveryFailure(":app", cancelled)),
@@ -193,8 +168,7 @@ class DiscoveryFailureReportingTest {
     assertTrue(!msg.contains("--timeout <seconds> (e.g."), msg)
   }
 
-  @Test
-  fun `keeps the per-project list when cancellations are a minority of the failures`() {
+  test("keeps the per-project list when cancellations are a minority of the failures") {
     val failures =
       listOf(
         ProjectDiscoveryFailure(":app", cancelled),
@@ -210,8 +184,7 @@ class DiscoveryFailureReportingTest {
     assertTrue(lines.any { it.contains(":lib:") }, "got $lines")
   }
 
-  @Test
-  fun `no timeout guidance when nothing was cancelled`() {
+  test("no timeout guidance when nothing was cancelled") {
     assertEquals(
       null,
       discoveryTimeoutGuidance(
@@ -222,3 +195,16 @@ class DiscoveryFailureReportingTest {
     assertEquals(null, discoveryTimeoutGuidance(emptyList()))
   }
 }
+
+// The AGP-classloader signature (issue #1947): auto-inject puts the plugin on a sibling
+// classloader that can't see AGP when AGP is supplied by an included build's convention plugin.
+private val noClassDefFound =
+  "ComposePreviewPlugin failure -> NoClassDefFoundError: " +
+    "com/android/build/api/variant/AndroidComponentsExtension -> " +
+    "ClassNotFoundException: com.android.build.api.variant.AndroidComponentsExtension"
+
+// A cold configuration cancelled by the CLI's timeout (issue #5171). Gradle words the
+// per-project failure as "Build cancelled." behind the model-build wrapper.
+private val cancelled =
+  "Could not build 'ee.schimke.composeai.plugin.tooling.ComposePreviewModel' model. " +
+    "Build cancelled."

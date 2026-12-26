@@ -1,17 +1,12 @@
 package ee.schimke.composeai.render.session.subprocess
 
 import com.google.common.truth.Truth.assertThat
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.daemon.protocol.BootPhase
 import ee.schimke.composeai.daemon.protocol.BootProgressParams
-import org.junit.Test
 
-class BootProgressLinesTest {
-
-  private fun progress(phase: String, configure: BootProgressParams.Builder.() -> Unit = {}) =
-    BootProgressParams.Builder(phase).apply(configure).build()
-
-  @Test
-  fun `names the slot, the pool and the time`() {
+val BootProgressLinesTest by testSuite {
+  test("names the slot, the pool and the time") {
     val line =
       BootProgressLines.describe(
         "//app:previews",
@@ -24,14 +19,12 @@ class BootProgressLinesTest {
     assertThat(line).isEqualTo("//app:previews: booting sandbox 0 (0/3 ready) [+2.3s]")
   }
 
-  @Test
-  fun `a host that does not boot in slots reports no counts`() {
+  test("a host that does not boot in slots reports no counts") {
     val line = BootProgressLines.describe(":app", progress(BootPhase.READY) { elapsedMs = 900 })
     assertThat(line).isEqualTo(":app: daemon ready [+0.9s]")
   }
 
-  @Test
-  fun `a failure carries its reason and an unknown phase still reads`() {
+  test("a failure carries its reason and an unknown phase still reads") {
     assertThat(
         BootProgressLines.describe(
           ":app",
@@ -43,3 +36,6 @@ class BootProgressLinesTest {
       .contains("daemon boot: downloadingAndroidAll")
   }
 }
+
+private fun progress(phase: String, configure: BootProgressParams.Builder.() -> Unit = {}) =
+  BootProgressParams.Builder(phase).apply(configure).build()

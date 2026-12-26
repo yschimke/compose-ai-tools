@@ -83,7 +83,6 @@ dependencies {
   implementation(libs.rcplayer.embedded.android)
   debugImplementation(libs.compose.ui.tooling.prerelease)
 
-  testImplementation(libs.junit)
   testImplementation(libs.truth)
   // `SpatialRemoteComposeTest` reads `spatial/wall/scene.json` as a plain `JsonElement`.
   testImplementation(libs.kotlinx.serialization.json)

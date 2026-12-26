@@ -1,6 +1,6 @@
 package ee.schimke.composeai.cli
 
-import kotlin.test.Test
+import de.infix.testBalloon.framework.core.testSuite
 import kotlin.test.assertEquals
 
 /**
@@ -9,11 +9,8 @@ import kotlin.test.assertEquals
  * and forward `-PbundleEmbedDeps=true` only when `--embed-deps` is also present. Default (no flag)
  * must stay render-only so the fast iterate loop pays no bundling cost.
  */
-class RenderBundleFlagTest {
-  private val twoModules = listOf("app", "feature:home")
-
-  @Test
-  fun `default render emits only renderAll tasks`() {
+val RenderBundleFlagTest by testSuite {
+  test("default render emits only renderAll tasks") {
     val cmd = RenderCommand(listOf("render"))
     assertEquals(
       listOf(":app:composePreviewRenderAll", ":feature:home:composePreviewRenderAll"),
@@ -22,8 +19,7 @@ class RenderBundleFlagTest {
     assertEquals(emptyList(), cmd.bundleGradleArgs())
   }
 
-  @Test
-  fun `--bundle appends composePreviewBundle per module after its renderAll`() {
+  test("--bundle appends composePreviewBundle per module after its renderAll") {
     val cmd = RenderCommand(listOf("render", "--bundle"))
     assertEquals(
       listOf(
@@ -38,8 +34,7 @@ class RenderBundleFlagTest {
     assertEquals(emptyList(), cmd.bundleGradleArgs())
   }
 
-  @Test
-  fun `--embed-deps forwards only when --bundle is set`() {
+  test("--embed-deps forwards only when --bundle is set") {
     // --embed-deps without --bundle is a no-op: no bundle tasks, no embed property.
     val embedOnly = RenderCommand(listOf("render", "--embed-deps"))
     assertEquals(listOf(":app:composePreviewRenderAll"), embedOnly.previewTasksFor(listOf("app")))
@@ -53,3 +48,5 @@ class RenderBundleFlagTest {
     assertEquals(listOf("-PbundleEmbedDeps=true"), both.bundleGradleArgs())
   }
 }
+
+private val twoModules = listOf("app", "feature:home")

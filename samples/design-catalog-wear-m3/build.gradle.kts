@@ -90,7 +90,7 @@ dependencies {
   // `CatalogInteractivityTest` dispatches real clicks under Robolectric, with `LocalInspectionMode`
   // true and false. Deps mirror `:runtimes:splash`'s Robolectric suite on the same stable BOM.
   testImplementation(libs.robolectric)
-  testImplementation(libs.junit)
+  testImplementation(libs.testballoon.integration.robolectric)
   testImplementation(libs.truth)
   testImplementation(platform(libs.compose.bom.stable))
   testImplementation("androidx.compose.ui:ui-test-junit4")

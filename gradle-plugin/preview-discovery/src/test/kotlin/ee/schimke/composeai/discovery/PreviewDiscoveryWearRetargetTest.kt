@@ -1,9 +1,9 @@
 package ee.schimke.composeai.discovery
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.daemon.devices.DeviceDimensions
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
-import org.junit.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
 
 /**
  * Pins [PreviewDiscovery.retargetWearStickers] (see #1985): on Wear, a frame-less, device-less
@@ -12,40 +12,13 @@ import org.junit.Test
  * moves: `widthDp`/`heightDp` must stay null so stickers still crop to measured bounds rather than
  * exporting a 454×454 canvas.
  */
-class PreviewDiscoveryWearRetargetTest {
-
-  private fun preview(
-    id: String,
-    device: String? = null,
-    widthDp: Int? = null,
-    heightDp: Int? = null,
-    density: Float? = DeviceDimensions.DEFAULT_DENSITY,
-    kind: PreviewKind = PreviewKind.COMPOSE,
-    previewParameterProviderClassName: String? = null,
-  ) =
-    PreviewInfo(
-      id = id,
-      functionName = id,
-      className = "com.example.CatalogKt",
-      params =
-        PreviewParams(
-          device = device,
-          widthDp = widthDp,
-          heightDp = heightDp,
-          density = density,
-          kind = kind,
-          previewParameterProviderClassName = previewParameterProviderClassName,
-        ),
-    )
-
-  @Test
-  fun `off Wear, previews are unchanged`() {
+val PreviewDiscoveryWearRetargetTest by testSuite {
+  test("off Wear, previews are unchanged") {
     val input = listOf(preview("FilledButton"))
     assertEquals(input, PreviewDiscovery.retargetWearStickers(isWear = false, previews = input))
   }
 
-  @Test
-  fun `on Wear, a device-less wrap-content compose preview is retargeted to the wear default`() {
+  test("on Wear, a device-less wrap-content compose preview is retargeted to the wear default") {
     val out =
       PreviewDiscovery.retargetWearStickers(
           isWear = true,
@@ -74,8 +47,9 @@ class PreviewDiscoveryWearRetargetTest {
     )
   }
 
-  @Test
-  fun `on Wear with the canvas pin opted out, a device-less preview stays wrap-content at wear density`() {
+  test(
+    "on Wear with the canvas pin opted out, a device-less preview stays wrap-content at wear density",
+  ) {
     val out =
       PreviewDiscovery.retargetWearStickers(
           isWear = true,
@@ -97,8 +71,7 @@ class PreviewDiscoveryWearRetargetTest {
     assertEquals(DeviceDimensions.DEFAULT_WEAR.density, out.density)
   }
 
-  @Test
-  fun `on Wear with the canvas pin opted out, a device-pinned preview is still untouched`() {
+  test("on Wear with the canvas pin opted out, a device-pinned preview is still untouched") {
     val breakpoint = preview("Card_Large Round", device = "id:wearos_large_round", density = 2.0f)
     val out =
       PreviewDiscovery.retargetWearStickers(
@@ -110,16 +83,14 @@ class PreviewDiscoveryWearRetargetTest {
     assertEquals(breakpoint, out)
   }
 
-  @Test
-  fun `on Wear, a device-pinned preview is left untouched`() {
+  test("on Wear, a device-pinned preview is left untouched") {
     val breakpoint = preview("Card_Large Round", device = "id:wearos_large_round", density = 2.0f)
     val out =
       PreviewDiscovery.retargetWearStickers(isWear = true, previews = listOf(breakpoint)).single()
     assertEquals(breakpoint, out)
   }
 
-  @Test
-  fun `on Wear, a fixed-size preview keeps its own dimensions`() {
+  test("on Wear, a fixed-size preview keeps its own dimensions") {
     val sized = preview("Specimen", widthDp = 120, heightDp = 40)
     val out =
       PreviewDiscovery.retargetWearStickers(isWear = true, previews = listOf(sized)).single()
@@ -127,8 +98,7 @@ class PreviewDiscoveryWearRetargetTest {
     assertEquals(40, out.params.heightDp)
   }
 
-  @Test
-  fun `on Wear, a glance-wear widget preview drops the scratch device it declares`() {
+  test("on Wear, a glance-wear widget preview drops the scratch device it declares") {
     // Upstream's wear-os-samples widget previews — and the UI builder's generated widgets, which
     // reproduce them — carry a 1000dp spec device as a Studio scratch canvas. Honouring it renders
     // a 216x124dp widget's background across the whole 1000dp canvas instead of cropping to the
@@ -157,8 +127,7 @@ class PreviewDiscoveryWearRetargetTest {
     assertEquals(DeviceDimensions.DEFAULT_WEAR.density, out.density)
   }
 
-  @Test
-  fun `on Wear, a device-pinned preview that is not a widget keeps its device`() {
+  test("on Wear, a device-pinned preview that is not a widget keeps its device") {
     // The exemption above is the widget's alone: an ordinary component preview naming a device is
     // an author pinning a screen, and #1985's rule is that discovery leaves those untouched.
     val pinned = preview("Specimen", device = "id:wearos_small_round")
@@ -168,8 +137,7 @@ class PreviewDiscoveryWearRetargetTest {
     assertEquals(listOf(pinned), out)
   }
 
-  @Test
-  fun `on Wear, a glance-wear widget preview crops at wear density even with the canvas pin on`() {
+  test("on Wear, a glance-wear widget preview crops at wear density even with the canvas pin on") {
     // Auto-detected via its androidx.glance.wear @PreviewParameter provider: a widget sticker must
     // never occupy the 227dp watch canvas, so it crops regardless of pinWearCanvas (#2670).
     val widget =
@@ -196,8 +164,7 @@ class PreviewDiscoveryWearRetargetTest {
     assertEquals(DeviceDimensions.DEFAULT_WEAR.density, out.density)
   }
 
-  @Test
-  fun `on Wear, a non-widget device-less preview still gets the watch sandbox with the flag on`() {
+  test("on Wear, a non-widget device-less preview still gets the watch sandbox with the flag on") {
     // A regular catalog component (a non-glance @PreviewParameter provider) is unaffected by the
     // widget auto-detect — it still measures against the watch screen under pinWearCanvas = true.
     val component =
@@ -221,8 +188,7 @@ class PreviewDiscoveryWearRetargetTest {
     assertNull(out.heightDp)
   }
 
-  @Test
-  fun `on Wear, a non-compose preview (e_g_ lottie) is left untouched`() {
+  test("on Wear, a non-compose preview (e_g_ lottie) is left untouched") {
     val lottie = preview("spin", kind = PreviewKind.LOTTIE, density = null)
     val out =
       PreviewDiscovery.retargetWearStickers(isWear = true, previews = listOf(lottie)).single()
@@ -230,3 +196,27 @@ class PreviewDiscoveryWearRetargetTest {
     assertEquals(PreviewKind.LOTTIE, out.params.kind)
   }
 }
+
+private fun preview(
+  id: String,
+  device: String? = null,
+  widthDp: Int? = null,
+  heightDp: Int? = null,
+  density: Float? = DeviceDimensions.DEFAULT_DENSITY,
+  kind: PreviewKind = PreviewKind.COMPOSE,
+  previewParameterProviderClassName: String? = null,
+) =
+  PreviewInfo(
+    id = id,
+    functionName = id,
+    className = "com.example.CatalogKt",
+    params =
+      PreviewParams(
+        device = device,
+        widthDp = widthDp,
+        heightDp = heightDp,
+        density = density,
+        kind = kind,
+        previewParameterProviderClassName = previewParameterProviderClassName,
+      ),
+  )

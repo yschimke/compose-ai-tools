@@ -15,8 +15,6 @@ dependencies {
   // re-exposed from `:daemon-protocol` — not `:daemon:core`, which would put the whole daemon
   // implementation on this contract's compile ABI.
   api(libs.composeai.daemon.protocol)
-
-  testImplementation(libs.junit)
 }
 
 composeAiMavenPublishing {

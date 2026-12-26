@@ -1,7 +1,7 @@
 package ee.schimke.composeai.plugin
 
 import com.google.common.truth.Truth.assertThat
-import org.junit.Test
+import de.infix.testBalloon.framework.core.testSuite
 
 /**
  * Pins the contract of [AndroidPreviewSupport.SCENECORE_SPATIAL_BACKEND_SEGMENT] — the per-segment
@@ -14,13 +14,8 @@ import org.junit.Test
  * checkout/module directories that merely contain the prefix — matching the raw absolute path would
  * silently strip a consumer's own build outputs (Codex review on #2183).
  */
-class ScenecoreSpatialBackendSegmentTest {
-
-  private fun matchesAnySegment(path: String): Boolean =
-    path.split('/').any { AndroidPreviewSupport.SCENECORE_SPATIAL_BACKEND_SEGMENT.matches(it) }
-
-  @Test
-  fun `matches module cache and transform artifact shapes`() {
+val ScenecoreSpatialBackendSegmentTest by testSuite {
+  test("matches module cache and transform artifact shapes") {
     val paths =
       listOf(
         "modules-2/files-2.1/androidx.xr.scenecore/scenecore-spatial-core/1.0.0-alpha16/415387e/scenecore-spatial-core-1.0.0-alpha16.aar",
@@ -33,8 +28,7 @@ class ScenecoreSpatialBackendSegmentTest {
     }
   }
 
-  @Test
-  fun `does not match consumer directories that merely contain the prefix`() {
+  test("does not match consumer directories that merely contain the prefix") {
     val paths =
       listOf(
         "home/dev/scenecore-spatial-demo/app/build/intermediates/classes/debug",
@@ -49,3 +43,6 @@ class ScenecoreSpatialBackendSegmentTest {
     }
   }
 }
+
+private fun matchesAnySegment(path: String): Boolean =
+  path.split('/').any { AndroidPreviewSupport.SCENECORE_SPATIAL_BACKEND_SEGMENT.matches(it) }

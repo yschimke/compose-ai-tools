@@ -1,8 +1,8 @@
 package ee.schimke.composeai.cli
 
+import de.infix.testBalloon.framework.core.testSuite
 import java.io.File
 import java.nio.file.Files
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
@@ -18,13 +18,8 @@ import kotlinx.serialization.json.jsonPrimitive
  * exercise the boundary cases: empty file, append, replace-in-place, and idempotent re-write. The
  * Claude argv has no file I/O — assert the exact shape so a typo can't slip past review.
  */
-class AgentMcpConfigTest {
-
-  private val launcher = "/abs/bin/compose-preview"
-  private val project = "/abs/repo"
-
-  @Test
-  fun `codex empty file produces only our table`() {
+val AgentMcpConfigTest by testSuite {
+  test("codex empty file produces only our table") {
     val out = AgentMcpConfig.mergeCodexConfig(null, launcher, null)
     assertEquals(
       """
@@ -38,8 +33,7 @@ class AgentMcpConfigTest {
     )
   }
 
-  @Test
-  fun `codex appends our table without touching prior content`() {
+  test("codex appends our table without touching prior content") {
     val existing =
       """
       # Codex config
@@ -58,8 +52,7 @@ class AgentMcpConfigTest {
     )
   }
 
-  @Test
-  fun `codex replaces existing table in place`() {
+  test("codex replaces existing table in place") {
     val existing =
       """
       # Codex config
@@ -85,23 +78,20 @@ class AgentMcpConfigTest {
     )
   }
 
-  @Test
-  fun `codex is idempotent`() {
+  test("codex is idempotent") {
     val first = AgentMcpConfig.mergeCodexConfig(null, launcher, null)
     val second = AgentMcpConfig.mergeCodexConfig(first, launcher, null)
     assertEquals(first, second)
   }
 
-  @Test
-  fun `codex escapes special characters in launcher path`() {
+  test("codex escapes special characters in launcher path") {
     val odd = "/abs/with \"quote\"/compose-preview"
     val out = AgentMcpConfig.mergeCodexConfig(null, odd, null)
     // The escaped form `\"quote\"` must appear; the raw `"quote"` must not break the TOML string.
     assertTrue(out.contains("\\\"quote\\\""), "quote escaped:\n$out")
   }
 
-  @Test
-  fun `antigravity merges into mcpServers without dropping siblings`() {
+  test("antigravity merges into mcpServers without dropping siblings") {
     val existing = """{"mcpServers":{"other-mcp":{"command":"/usr/bin/other"}},"theme":"dark"}"""
     val out = AgentMcpConfig.mergeAntigravityConfig(existing, launcher, null)
     assertTrue(out.contains("\"other-mcp\""), "sibling preserved:\n$out")
@@ -110,8 +100,7 @@ class AgentMcpConfigTest {
     assertTrue(out.contains("\"theme\""), "top-level keys preserved:\n$out")
   }
 
-  @Test
-  fun `opencode empty file uses the v2 servers shape`() {
+  test("opencode empty file uses the v2 servers shape") {
     val root = Json.parseToJsonElement(AgentMcpConfig.mergeOpenCodeConfig(null, launcher, project))
     val server =
       root.jsonObject["mcp"]!!
@@ -127,8 +116,7 @@ class AgentMcpConfigTest {
     assertFalse("enabled" in server, "OpenCode v2 uses disabled/codemode rather than enabled")
   }
 
-  @Test
-  fun `opencode preserves top level mcp and sibling server keys`() {
+  test("opencode preserves top level mcp and sibling server keys") {
     val existing =
       """{"theme":"dark","mcp":{"timeout":9000,"servers":{"other":{"type":"remote","url":"https://example.test/mcp"}}}}"""
     val root =
@@ -140,8 +128,7 @@ class AgentMcpConfigTest {
     assertTrue("compose-preview-mcp" in root["mcp"]!!.jsonObject["servers"]!!.jsonObject)
   }
 
-  @Test
-  fun `opencode upserts an existing server`() {
+  test("opencode upserts an existing server") {
     val existing =
       """{"mcp":{"servers":{"compose-preview-mcp":{"type":"local","command":["old"]}}}}"""
     val out = AgentMcpConfig.mergeOpenCodeConfig(existing, launcher, project)
@@ -152,8 +139,7 @@ class AgentMcpConfigTest {
     assertTrue(out.contains(launcher), "new launcher present:\n$out")
   }
 
-  @Test
-  fun `opencode refuses jsonc and commented json without mistaking strings for comments`() {
+  test("opencode refuses jsonc and commented json without mistaking strings for comments") {
     assertEquals(
       "OpenCode config uses JSONC",
       AgentMcpConfig.openCodeRewriteRefusal("opencode.jsonc", "{}"),
@@ -178,8 +164,7 @@ class AgentMcpConfigTest {
     )
   }
 
-  @Test
-  fun `opencode detection accepts each documented signal`() {
+  test("opencode detection accepts each documented signal") {
     assertTrue(McpCommand.isOpenCodeDetected(true, false, null))
     assertTrue(McpCommand.isOpenCodeDetected(false, true, null))
     assertTrue(McpCommand.isOpenCodeDetected(false, false, "1"))
@@ -187,8 +172,7 @@ class AgentMcpConfigTest {
     assertFalse(McpCommand.isOpenCodeDetected(false, false, null))
   }
 
-  @Test
-  fun `opencode config directory honors XDG config home`() {
+  test("opencode config directory honors XDG config home") {
     assertEquals(
       File("/custom/config/opencode"),
       McpCommand.openCodeConfigDirectory(File("/account/home"), "/runtime/home", "/custom/config"),
@@ -212,8 +196,7 @@ class AgentMcpConfigTest {
     assertNull(McpCommand.openCodeConfigDirectory(File("relative-jvm-home"), ".", "?"))
   }
 
-  @Test
-  fun `opencode config target reuses existing jsonc at either scope`() {
+  test("opencode config target reuses existing jsonc at either scope") {
     val root = Files.createTempDirectory("opencode-config-test").toFile()
     try {
       val userHome = File(root, "home")
@@ -239,8 +222,7 @@ class AgentMcpConfigTest {
     }
   }
 
-  @Test
-  fun `opencode config resolution is lazy when installation is disabled`() {
+  test("opencode config resolution is lazy when installation is disabled") {
     var defaultResolved = false
     assertNull(
       McpCommand.selectOpenCodeConfig(null, installOpenCode = false) {
@@ -259,8 +241,7 @@ class AgentMcpConfigTest {
     )
   }
 
-  @Test
-  fun `plugin hints are selected by detected host and can be disabled`() {
+  test("plugin hints are selected by detected host and can be disabled") {
     val hints = AgentMcpConfig.pluginInstallHints(setOf("claude", "codex"), enabled = true)
     assertEquals(listOf("claude", "claude", "codex", "codex"), hints.map { it.host })
     assertTrue(
@@ -273,8 +254,7 @@ class AgentMcpConfigTest {
     )
   }
 
-  @Test
-  fun `plugin hints render one heading per host with its commands indented beneath`() {
+  test("plugin hints render one heading per host with its commands indented beneath") {
     val text =
       AgentMcpConfig.renderPluginHints(
         AgentMcpConfig.pluginInstallHints(setOf("antigravity", "claude", "codex"), enabled = true),
@@ -297,8 +277,7 @@ class AgentMcpConfigTest {
     )
   }
 
-  @Test
-  fun `claude mcp add argv is global and never pins a project`() {
+  test("claude mcp add argv is global and never pins a project") {
     assertEquals(
       listOf(
         "claude",
@@ -316,11 +295,14 @@ class AgentMcpConfigTest {
     )
   }
 
-  @Test
-  fun `claude mcp remove argv targets the same scope and name`() {
+  test("claude mcp remove argv targets the same scope and name") {
     assertEquals(
       listOf("claude", "mcp", "remove", "--scope", "user", "compose-preview-mcp"),
       AgentMcpConfig.claudeMcpRemoveCommand(),
     )
   }
 }
+
+private val launcher = "/abs/bin/compose-preview"
+
+private val project = "/abs/repo"

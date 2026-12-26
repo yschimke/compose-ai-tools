@@ -1,32 +1,14 @@
 package ee.schimke.composeai.rcjvm
 
 import com.google.common.truth.Truth.assertThat
+import de.infix.testBalloon.framework.core.testSuite
 import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.util.concurrent.TimeUnit
-import org.junit.Test
 
 /** Drives the pooled worker exactly as `RcJvmWorkerPool` does: frames over stdin/stdout. */
-class RcJvmWorkerProtocolTest {
-  private fun startWorker(mainClass: String, vararg args: String): Process =
-    ProcessBuilder(
-        listOf(
-          System.getProperty("java.home") + "/bin/java",
-          "--enable-native-access=ALL-UNNAMED",
-          "-Dapple.awt.UIElement=true",
-          "-cp",
-          System.getProperty("java.class.path"),
-          mainClass,
-        ) + args,
-      )
-      .redirectError(ProcessBuilder.Redirect.INHERIT)
-      .start()
-
-  private fun resource(name: String): ByteArray =
-    checkNotNull(javaClass.getResourceAsStream("/$name")).use { it.readBytes() }
-
-  @Test
-  fun aWorkerGreetsRendersAndExitsWhenItsStdinCloses() {
+val RcJvmWorkerProtocolTest by testSuite {
+  test("a worker greets renders and exits when its stdin closes") {
     val worker = startWorker("ee.schimke.composeai.rcjvm.RcJvmRenderWorkerMainKt")
     try {
       val input = DataInputStream(worker.inputStream.buffered())
@@ -67,8 +49,7 @@ class RcJvmWorkerProtocolTest {
     }
   }
 
-  @Test
-  fun aDocumentThePlayerCannotDecodeFailsTheRequestNotTheWorker() {
+  test("a document the player cannot decode fails the request not the worker") {
     val worker = startWorker("ee.schimke.composeai.rcjvm.RcJvmRenderWorkerMainKt")
     try {
       val input = DataInputStream(worker.inputStream.buffered())
@@ -100,10 +81,26 @@ class RcJvmWorkerProtocolTest {
     }
   }
 
-  @Test
-  fun theOneShotEntryPointRejectsMissingArguments() {
+  test("the one shot entry point rejects missing arguments") {
     val process = startWorker("ee.schimke.composeai.rcjvm.RcJvmRenderMainKt")
     assertThat(process.waitFor(30, TimeUnit.SECONDS)).isTrue()
     assertThat(process.exitValue()).isEqualTo(2)
   }
 }
+
+private fun startWorker(mainClass: String, vararg args: String): Process =
+  ProcessBuilder(
+      listOf(
+        System.getProperty("java.home") + "/bin/java",
+        "--enable-native-access=ALL-UNNAMED",
+        "-Dapple.awt.UIElement=true",
+        "-cp",
+        System.getProperty("java.class.path"),
+        mainClass,
+      ) + args,
+    )
+    .redirectError(ProcessBuilder.Redirect.INHERIT)
+    .start()
+
+private fun resource(name: String): ByteArray =
+  checkNotNull(object {}.javaClass.getResourceAsStream("/$name")).use { it.readBytes() }

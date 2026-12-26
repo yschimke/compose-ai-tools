@@ -82,7 +82,6 @@ dependencies {
   testImplementation(libs.compose.runtime)
   // `HostFramedWearWidgetDocumentTest` sizes the played widget in a foundation `Box`.
   testImplementation(libs.compose.foundation)
-  testImplementation(libs.junit)
   testImplementation(libs.truth)
   testImplementation(libs.rcplayer.embedded.android)
   // `SeededWearWidgetPreviewTest` seeds through the real connector controller.
@@ -92,6 +91,7 @@ dependencies {
   // The `compileOnly` artifacts at the same pins, so a Glance Wear bump that changes the upstream
   // `WearWidgetPreview` signature fails here with `NoSuchMethodError` rather than in consumers.
   testImplementation(libs.robolectric)
+  testImplementation(libs.testballoon.integration.robolectric)
   testImplementation(libs.glance.wear)
   testImplementation(libs.glance.wear.core)
   testImplementation(libs.glance.wear.tooling.preview)

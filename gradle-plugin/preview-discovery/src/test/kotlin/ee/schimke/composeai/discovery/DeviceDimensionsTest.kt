@@ -1,8 +1,8 @@
 package ee.schimke.composeai.discovery
 
 import com.google.common.truth.Truth.assertThat
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.daemon.devices.DeviceDimensions
-import org.junit.Test
 
 /**
  * Pins the contracts' [DeviceDimensions] (`ee.schimke.composeai:daemon-devices`) to the geometry
@@ -13,25 +13,21 @@ import org.junit.Test
  * (densities, TV, automotive, Wear real-device specs) and are what turns a contracts bump that
  * would silently move plugin output into a failing build here.
  */
-class DeviceDimensionsTest {
-
-  @Test
-  fun `explicit dimensions override device spec`() {
+val DeviceDimensionsTest by testSuite {
+  test("explicit dimensions override device spec") {
     val spec = DeviceDimensions.resolve("id:pixel_6", widthDp = 200, heightDp = 300)
     assertThat(spec.widthDp).isEqualTo(200)
     assertThat(spec.heightDp).isEqualTo(300)
   }
 
-  @Test
-  fun `known device ID resolves correctly`() {
+  test("known device ID resolves correctly") {
     // Pixel 6 = 1080x2400 px @ 420dpi → 411x914 dp (ComposablePreviewScanner `Phone.PIXEL_6`).
     val spec = DeviceDimensions.resolve("id:pixel_6")
     assertThat(spec.widthDp).isEqualTo(411)
     assertThat(spec.heightDp).isEqualTo(914)
   }
 
-  @Test
-  fun `pixel 6 pro has different dimensions from pixel 6`() {
+  test("pixel 6 pro has different dimensions from pixel 6") {
     // Regression guard against the historical copy-paste that gave pixel_6 the
     // pixel_6_pro values. Pro is 1440x3120 @ 560dpi → 411x891 dp.
     val pro = DeviceDimensions.resolve("id:pixel_6_pro")
@@ -40,16 +36,14 @@ class DeviceDimensionsTest {
     assertThat(pro).isNotEqualTo(DeviceDimensions.resolve("id:pixel_6"))
   }
 
-  @Test
-  fun `pixel 9 has updated geometry from pixel 6 family`() {
+  test("pixel 9 has updated geometry from pixel 6 family") {
     // Pixel 9/9a = 1080x2424 px @ 420dpi → 411x923 dp (one extra row vs Pixel 6/7/8).
     val spec = DeviceDimensions.resolve("id:pixel_9")
     assertThat(spec.widthDp).isEqualTo(411)
     assertThat(spec.heightDp).isEqualTo(923)
   }
 
-  @Test
-  fun `generic device IDs resolve`() {
+  test("generic device IDs resolve") {
     // The "Medium Phone" / "Small Phone" / "Medium Tablet" entries in the @Preview
     // device picker (Identifier.MEDIUM_PHONE etc. in ComposablePreviewScanner).
     assertThat(DeviceDimensions.resolve("id:medium_phone").widthDp).isEqualTo(411)
@@ -60,28 +54,24 @@ class DeviceDimensionsTest {
     assertThat(DeviceDimensions.resolve("id:medium_tablet").heightDp).isEqualTo(800)
   }
 
-  @Test
-  fun `pixel fold is landscape-natural`() {
+  test("pixel fold is landscape-natural") {
     val spec = DeviceDimensions.resolve("id:pixel_fold")
     assertThat(spec.widthDp).isGreaterThan(spec.heightDp)
   }
 
-  @Test
-  fun `spec string is parsed`() {
+  test("spec string is parsed") {
     val spec = DeviceDimensions.resolve("spec:width=320dp,height=480dp")
     assertThat(spec.widthDp).isEqualTo(320)
     assertThat(spec.heightDp).isEqualTo(480)
   }
 
-  @Test
-  fun `spec string landscape orientation resolves landscape geometry`() {
+  test("spec string landscape orientation resolves landscape geometry") {
     val spec = DeviceDimensions.resolve("spec:width=400dp,height=800dp,orientation=landscape")
     assertThat(spec.widthDp).isEqualTo(800)
     assertThat(spec.heightDp).isEqualTo(400)
   }
 
-  @Test
-  fun `spec string portrait orientation rotates a landscape spec`() {
+  test("spec string portrait orientation rotates a landscape spec") {
     // #3547: `orientation=portrait` was ignored, so `@PreviewScreenSizes`' "Tablet" rendered
     // identically to "Tablet - Landscape".
     val spec =
@@ -91,8 +81,7 @@ class DeviceDimensionsTest {
     assertThat(spec.density).isEqualTo(1.5f)
   }
 
-  @Test
-  fun `spec string orientation is idempotent in both directions`() {
+  test("spec string orientation is idempotent in both directions") {
     // "Make it look like this", not "flip it" — a request the spec already satisfies is a no-op.
     val portrait = DeviceDimensions.resolve("spec:width=400dp,height=800dp,orientation=portrait")
     assertThat(portrait.widthDp).isEqualTo(400)
@@ -102,8 +91,7 @@ class DeviceDimensionsTest {
     assertThat(landscape.heightDp).isEqualTo(400)
   }
 
-  @Test
-  fun `spec string never swaps a square frame or an unrecognised orientation`() {
+  test("spec string never swaps a square frame or an unrecognised orientation") {
     val square = DeviceDimensions.resolve("spec:width=227dp,height=227dp,orientation=landscape")
     assertThat(square.widthDp).isEqualTo(227)
     assertThat(square.heightDp).isEqualTo(227)
@@ -112,8 +100,7 @@ class DeviceDimensionsTest {
     assertThat(nonsense.heightDp).isEqualTo(800)
   }
 
-  @Test
-  fun `spec string parent inherits the catalog device`() {
+  test("spec string parent inherits the catalog device") {
     // Studio's device picker writes `spec:parent=…` the moment you pick a device and change
     // anything about it. Unresolved, the picked device vanished into the 400x800 default.
     assertThat(DeviceDimensions.resolve("spec:parent=pixel_tablet"))
@@ -122,8 +109,7 @@ class DeviceDimensionsTest {
       .isEqualTo(DeviceDimensions.resolve("id:wearos_small_round"))
   }
 
-  @Test
-  fun `spec string parent rotates and accepts restated terms`() {
+  test("spec string parent rotates and accepts restated terms") {
     // The reported gesture — pick a tablet, then pick Portrait — as Studio spells it in an
     // annotation. Pixel Tablet is 1280x800dp @2.0x.
     val rotated = DeviceDimensions.resolve("spec:parent=pixel_tablet,orientation=portrait")
@@ -137,44 +123,38 @@ class DeviceDimensionsTest {
     assertThat(resized.density).isEqualTo(4.0f)
   }
 
-  @Test
-  fun `spec string unknown parent falls back like a device id`() {
+  test("spec string unknown parent falls back like a device id") {
     assertThat(DeviceDimensions.resolve("spec:parent=typo_phone"))
       .isEqualTo(DeviceDimensions.resolve("id:typo_phone"))
     assertThat(DeviceDimensions.resolve("spec:parent=some_wear_thing").isRound).isTrue()
     assertThat(DeviceDimensions.resolve("spec:parent=some_wear_thing").widthDp).isEqualTo(227)
   }
 
-  @Test
-  fun `spec string preserves isRound parameter`() {
+  test("spec string preserves isRound parameter") {
     val spec = DeviceDimensions.resolve("spec:width=227dp,height=227dp,dpi=320,isRound=true")
     assertThat(spec.isRound).isTrue()
   }
 
-  @Test
-  fun `spec string tolerates ignored cutout parameter`() {
+  test("spec string tolerates ignored cutout parameter") {
     val spec = DeviceDimensions.resolve("spec:width=411dp,height=914dp,dpi=420,cutout=corner")
     assertThat(spec.widthDp).isEqualTo(411)
     assertThat(spec.heightDp).isEqualTo(914)
     assertThat(spec.density).isEqualTo(DeviceDimensions.DEFAULT_DENSITY)
   }
 
-  @Test
-  fun `spec string preserves shape round parameter`() {
+  test("spec string preserves shape round parameter") {
     val spec = DeviceDimensions.resolve("spec:width=227dp,height=227dp,dpi=320,Shape=ROUND")
     assertThat(spec.isRound).isTrue()
   }
 
-  @Test
-  fun `wear device returns wear defaults`() {
+  test("wear device returns wear defaults") {
     val spec = DeviceDimensions.resolve("id:wearos_large_round")
     assertThat(spec.widthDp).isEqualTo(227)
     assertThat(spec.heightDp).isEqualTo(227)
     assertThat(spec.isRound).isTrue()
   }
 
-  @Test
-  fun `desktop tier IDs resolve`() {
+  test("desktop tier IDs resolve") {
     // Identifier.SMALL_DESKTOP / MEDIUM_DESKTOP / LARGE_DESKTOP in
     // ComposablePreviewScanner.
     assertThat(DeviceDimensions.resolve("id:desktop_small").widthDp).isEqualTo(1366)
@@ -182,8 +162,7 @@ class DeviceDimensionsTest {
     assertThat(DeviceDimensions.resolve("id:desktop_large").widthDp).isEqualTo(1920)
   }
 
-  @Test
-  fun `television tier IDs resolve`() {
+  test("television tier IDs resolve") {
     // 4K renders at the same dp as 1080p (4×4K density vs 2×1080p density),
     // matching Identifier.TV_4K / TV_1080p in ComposablePreviewScanner.
     assertThat(DeviceDimensions.resolve("id:tv_720p").widthDp).isEqualTo(931)
@@ -191,46 +170,40 @@ class DeviceDimensionsTest {
     assertThat(DeviceDimensions.resolve("id:tv_4k").widthDp).isEqualTo(960)
   }
 
-  @Test
-  fun `automotive landscape IDs resolve and are wider than tall`() {
+  test("automotive landscape IDs resolve and are wider than tall") {
     val landscape = DeviceDimensions.resolve("id:automotive_1408p_landscape_with_google_apis")
     assertThat(landscape.widthDp).isEqualTo(1408)
     assertThat(landscape.heightDp).isEqualTo(792)
     assertThat(landscape.widthDp).isGreaterThan(landscape.heightDp)
   }
 
-  @Test
-  fun `automotive portrait orientation is preserved`() {
+  test("automotive portrait orientation is preserved") {
     // Portrait variants invert the usual landscape geometry.
     val portrait = DeviceDimensions.resolve("id:automotive_portrait")
     assertThat(portrait.heightDp).isGreaterThan(portrait.widthDp)
   }
 
-  @Test
-  fun `xr_device alias matches xr_headset_device`() {
+  test("xr_device alias matches xr_headset_device") {
     // xr_device is the deprecated identifier replaced by xr_headset_device in
     // newer Android Studio versions; both refer to the same device.
     assertThat(DeviceDimensions.resolve("id:xr_device"))
       .isEqualTo(DeviceDimensions.resolve("id:xr_headset_device"))
   }
 
-  @Test
-  fun `wearos_rectangular alias matches wearos_rect`() {
+  test("wearos_rectangular alias matches wearos_rect") {
     // wearos_rectangular is the deprecated identifier replaced by wearos_rect in
     // newer Android Studio versions; both refer to the same device.
     assertThat(DeviceDimensions.resolve("id:wearos_rectangular"))
       .isEqualTo(DeviceDimensions.resolve("id:wearos_rect"))
   }
 
-  @Test
-  fun `unknown wear device returns wear defaults`() {
+  test("unknown wear device returns wear defaults") {
     val spec = DeviceDimensions.resolve("id:some_wear_device")
     assertThat(spec.widthDp).isEqualTo(227)
     assertThat(spec.heightDp).isEqualTo(227)
   }
 
-  @Test
-  fun `null device returns phone defaults`() {
+  test("null device returns phone defaults") {
     val spec = DeviceDimensions.resolve(null)
     assertThat(spec.widthDp).isEqualTo(400)
     assertThat(spec.heightDp).isEqualTo(800)
@@ -238,38 +211,32 @@ class DeviceDimensionsTest {
 
   // -- Density coverage -- density = densityDpi / 160, so bitmaps match Studio (420dpi → 2.625x
   // default).
-
-  @Test
-  fun `pixel 6 density matches its 420dpi panel`() {
+  test("pixel 6 density matches its 420dpi panel") {
     // 1080x2400 px @ 420dpi → density 2.625 (xxhdpi-ish).
     assertThat(DeviceDimensions.resolve("id:pixel_6").density).isEqualTo(2.625f)
   }
 
-  @Test
-  fun `pixel 6 pro is denser than pixel 6`() {
+  test("pixel 6 pro is denser than pixel 6") {
     // 560dpi vs 420dpi.
     assertThat(DeviceDimensions.resolve("id:pixel_6_pro").density).isEqualTo(3.5f)
     assertThat(DeviceDimensions.resolve("id:pixel_6_pro").density)
       .isGreaterThan(DeviceDimensions.resolve("id:pixel_6").density)
   }
 
-  @Test
-  fun `tv 4k renders at 4x density`() {
+  test("tv 4k renders at 4x density") {
     // Same dp surface as 1080p but rendered at 640dpi vs 320dpi — the dp/density
     // pair is what makes "4K" 4K.
     assertThat(DeviceDimensions.resolve("id:tv_4k").density).isEqualTo(4.0f)
     assertThat(DeviceDimensions.resolve("id:tv_1080p").density).isEqualTo(2.0f)
   }
 
-  @Test
-  fun `automotive sub-mdpi densities are preserved`() {
+  test("automotive sub-mdpi densities are preserved") {
     // Several automotive panels run below mdpi — 120dpi is 0.75x density. Don't
     // round these up to 1.0.
     assertThat(DeviceDimensions.resolve("id:automotive_portrait").density).isEqualTo(0.75f)
   }
 
-  @Test
-  fun `unknown device falls back to AS default density`() {
+  test("unknown device falls back to AS default density") {
     // 2.625x matches Android Studio's default phone preview rather than the
     // historical 2.0x (Robolectric xhdpi).
     assertThat(DeviceDimensions.resolve(null).density).isEqualTo(DeviceDimensions.DEFAULT_DENSITY)
@@ -277,8 +244,7 @@ class DeviceDimensionsTest {
       .isEqualTo(DeviceDimensions.DEFAULT_DENSITY)
   }
 
-  @Test
-  fun `spec string honors dpi parameter`() {
+  test("spec string honors dpi parameter") {
     // Studio's spec: grammar accepts a `dpi=` clause; we honour it so consumers
     // can pin a specific density without using a known device id.
     val spec = DeviceDimensions.resolve("spec:width=411dp,height=914dp,dpi=560")
@@ -287,22 +253,19 @@ class DeviceDimensionsTest {
     assertThat(spec.density).isEqualTo(3.5f)
   }
 
-  @Test
-  fun `spec string without dpi falls back to AS default`() {
+  test("spec string without dpi falls back to AS default") {
     val spec = DeviceDimensions.resolve("spec:width=300dp,height=500dp")
     assertThat(spec.density).isEqualTo(DeviceDimensions.DEFAULT_DENSITY)
   }
 
-  @Test
-  fun `wear devices share xhdpi density`() {
+  test("wear devices share xhdpi density") {
     // All wear devices upstream are 320dpi → 2.0x.
     assertThat(DeviceDimensions.resolve("id:wearos_large_round").density).isEqualTo(2.0f)
     assertThat(DeviceDimensions.resolve("id:wearos_square").density).isEqualTo(2.0f)
     assertThat(DeviceDimensions.resolve("id:wearos_xl_round").density).isEqualTo(2.0f)
   }
 
-  @Test
-  fun `wearos_xl_round resolves`() {
+  test("wearos_xl_round resolves") {
     // 480x480 px @ xhdpi → 240x240 dp (AOSP sdklib `wear.xml`), the top of the Wear range.
     val spec = DeviceDimensions.resolve("id:wearos_xl_round")
     assertThat(spec.widthDp).isEqualTo(240)
@@ -311,8 +274,7 @@ class DeviceDimensionsTest {
       .isGreaterThan(DeviceDimensions.resolve("id:wearos_large_round").widthDp)
   }
 
-  @Test
-  fun `custom round wear spec keeps its dp size and dpi-derived density`() {
+  test("custom round wear spec keeps its dp size and dpi-derived density") {
     // A Wear-shaped spec larger than any catalog device: size, density and shape must all survive
     // the `spec:` parse rather than falling back to DEFAULT_WEAR.
     val spec = DeviceDimensions.resolve("spec:width=385dp,height=385dp,dpi=360,isRound=true")
@@ -322,8 +284,7 @@ class DeviceDimensionsTest {
     assertThat(spec.isRound).isTrue()
   }
 
-  @Test
-  fun `WearPreviewRealDevices spec strings keep their per-device density`() {
+  test("WearPreviewRealDevices spec strings keep their per-device density") {
     // Pins `:samples:wear`'s @WearPreviewRealDevices: real watches' (screenWidthDp, densityDpi)
     // pairs; Google ships 320dpi and Samsung 340dpi, so density must survive parsing. Triple is
     // (spec, expected density, panel px).
@@ -349,8 +310,7 @@ class DeviceDimensionsTest {
     }
   }
 
-  @Test
-  fun `the same wear panel resolves to different dp at different densities`() {
+  test("the same wear panel resolves to different dp at different densities") {
     // dp isn't derivable from pixels: a 450px panel is 225dp at 320dpi but 211dp at 340dpi.
     val pixelWatch = DeviceDimensions.resolve("spec:width=225dp,height=225dp,dpi=320,isRound=true")
     val galaxyWatch = DeviceDimensions.resolve("spec:width=211dp,height=211dp,dpi=340,isRound=true")

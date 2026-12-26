@@ -1,8 +1,8 @@
 package com.example.samplewear
 
 import com.google.common.truth.Truth.assertThat
+import de.infix.testBalloon.framework.core.testSuite
 import java.io.File
-import org.junit.Test
 
 /**
  * End-to-end verification that a clean component can expose its public one-handed-gesture indicator
@@ -14,22 +14,24 @@ import org.junit.Test
  * true`. Both paths use `OneHandedGestureClickIndicatorState.showIndicator()`; there is no
  * alternate hint UI to overlap the button content.
  */
-class GestureHintPreviewPixelTest {
+val GestureHintPreviewPixelTest by testSuite {
+  testFixture {
+    object {
+      val rendersDir = File("build/compose-previews/renders")
+      val hintOffPng = renderFile(rendersDir, "MediaGestureScreenPreview_Media_hints_off")
 
-  private val rendersDir = File("build/compose-previews/renders")
-
-  private val hintOffPng = renderFile(rendersDir, "MediaGestureScreenPreview_Media_hints_off")
-
-  private val hintOnPng =
-    renderFile(rendersDir, "MediaGestureScreenHintPreview_Media_hints_on", "_TIME_800ms")
-
-  @Test
-  fun `hint-off and hint-on renders differ`() {
-    assertThat(hintOffPng.exists()).isTrue()
-    assertThat(hintOnPng.exists()).isTrue()
-
-    val offHash = hintOffPng.readBytes().contentHashCode()
-    val onHash = hintOnPng.readBytes().contentHashCode()
-    assertThat(offHash).isNotEqualTo(onHash)
+      val hintOnPng =
+        renderFile(rendersDir, "MediaGestureScreenHintPreview_Media_hints_on", "_TIME_800ms")
+    }
   }
+    .asContextForEach {
+      test("hint-off and hint-on renders differ") {
+        assertThat(hintOffPng.exists()).isTrue()
+        assertThat(hintOnPng.exists()).isTrue()
+
+        val offHash = hintOffPng.readBytes().contentHashCode()
+        val onHash = hintOnPng.readBytes().contentHashCode()
+        assertThat(offHash).isNotEqualTo(onHash)
+      }
+    }
 }

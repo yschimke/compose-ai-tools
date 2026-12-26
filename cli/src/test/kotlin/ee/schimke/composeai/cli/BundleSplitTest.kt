@@ -1,11 +1,11 @@
 package ee.schimke.composeai.cli
 
+import de.infix.testBalloon.framework.core.testSuite
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
-import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -20,63 +20,8 @@ import kotlinx.serialization.json.jsonPrimitive
  * Coverage for [splitBundleZip]: a synthetic three-preview sheet (one without a baked image) split
  * in both modes, inspected entry by entry.
  */
-class BundleSplitTest {
-
-  private val json = Json { ignoreUnknownKeys = true }
-
-  private fun sheetZip(): ByteArray {
-    val entries =
-      linkedMapOf(
-        "bundle.json" to
-          """
-          {"schemaVersion":9,"backend":"desktop","previewIds":["A","B","C"],
-           "coverPreviewId":"A","resolution":"coordinates",
-           "repositories":["https://androidx.dev/snapshots/builds/16113093/artifacts/repository"],
-           "classpath":[{"kind":"module","path":"classes/app.jar"}],
-           "intermediateRepresentations":[],"dataExtensions":[{"extensionId":"a11y","path":"extensions/a11y.json"}]}
-          """
-            .trimIndent()
-            .encodeToByteArray(),
-        "previews.json" to
-          """{"schemaVersion":8,"previews":[{"id":"A"},{"id":"B"},{"id":"C"}]}"""
-            .encodeToByteArray(),
-        "previews/A.png" to "PNG-A".encodeToByteArray(),
-        "previews/A.semantics.json" to """{"nodes":["a"]}""".encodeToByteArray(),
-        "previews/A.figma.svg" to "<svg>A</svg>".encodeToByteArray(),
-        "previews/A.figma-fonts.warnings.json" to
-          """{"unnamedRenderedFamilies":["Orbitron"]}""".encodeToByteArray(),
-        "previews/B.png" to "PNG-B".encodeToByteArray(),
-        // C has NO baked image on purpose — it must be skipped.
-        "previews/C.semantics.json" to """{"nodes":["c"]}""".encodeToByteArray(),
-        "classes/app.jar" to ByteArray(2048) { 1 },
-        "libs/dep.jar" to ByteArray(4096) { 2 },
-        "report.json" to """{"reachableClassCount":1}""".encodeToByteArray(),
-      )
-    val baos = ByteArrayOutputStream()
-    ZipOutputStream(baos).use { zout ->
-      for ((name, bytes) in entries) {
-        zout.putNextEntry(ZipEntry(name))
-        zout.write(bytes)
-        zout.closeEntry()
-      }
-    }
-    return baos.toByteArray()
-  }
-
-  private fun readEntries(zip: ByteArray): Map<String, ByteArray> {
-    val out = LinkedHashMap<String, ByteArray>()
-    ZipInputStream(ByteArrayInputStream(zip)).use { zin ->
-      while (true) {
-        val e = zin.nextEntry ?: break
-        if (!e.isDirectory) out[e.name] = zin.readBytes()
-        zin.closeEntry()
-      }
-    }
-    return out
-  }
-
-  @Test
-  fun `a full split keeps the bundle repositories and a view-only split drops them`() {
+val BundleSplitTest by testSuite {
+  test("a full split keeps the bundle repositories and a view-only split drops them") {
     // The per-preview bundles ARE the live lane for a `split-mode: full` catalog, so a repository
     // list the sheet needed to resolve its coordinates has to survive the split — dropping it puts
     // the daemon back on the incomplete classpath of #4259 / #4265. A view-only bundle carries no
@@ -91,11 +36,7 @@ class BundleSplitTest {
     assertNull(viewOnly["repositories"])
   }
 
-  private fun manifestOf(zip: ByteArray) =
-    json.parseToJsonElement(readEntries(zip).getValue("bundle.json").decodeToString()).jsonObject
-
-  @Test
-  fun `full split emits one re-renderable bundle per preview with a baked image`() {
+  test("full split emits one re-renderable bundle per preview with a baked image") {
     val split = splitBundleZip(sheetZip(), SplitMode.FULL)
 
     // C is skipped (no baked image); A and B remain, in manifest order.
@@ -134,8 +75,7 @@ class BundleSplitTest {
     )
   }
 
-  @Test
-  fun `view-only split drops the classpath and is smaller`() {
+  test("view-only split drops the classpath and is smaller") {
     val full = splitBundleZip(sheetZip(), SplitMode.FULL).first { it.id == "A" }
     val viewOnly = splitBundleZip(sheetZip(), SplitMode.VIEW_ONLY).first { it.id == "A" }
 
@@ -160,8 +100,7 @@ class BundleSplitTest {
     )
   }
 
-  @Test
-  fun `shared classpath split publishes app jar once and records its digest`() {
+  test("shared classpath split publishes app jar once and records its digest") {
     val pooled = LinkedHashMap<SharedClasspathEntry, ByteArray>()
     val split = ArrayList<SplitPreview>()
     forEachSplitPreview(
@@ -189,53 +128,15 @@ class BundleSplitTest {
     assertEquals("2048", external["size"]!!.jsonPrimitive.content)
   }
 
-  @Test
-  fun `split is deterministic`() {
+  test("split is deterministic") {
     val a1 = splitBundleZip(sheetZip(), SplitMode.VIEW_ONLY).first { it.id == "A" }
     val a2 = splitBundleZip(sheetZip(), SplitMode.VIEW_ONLY).first { it.id == "A" }
     assertContentEquals(a1.zipBytes, a2.zipBytes)
   }
 
-  /**
-   * An Android sheet also carries `android/` (`resources.ap_`, manifest, R classes) and an
-   * `androidResources` pointer, needed for `stringResource(R.string.…)` in a detached daemon.
-   */
-  private fun androidSheetZip(): ByteArray {
-    val entries =
-      linkedMapOf(
-        "bundle.json" to
-          """
-          {"schemaVersion":8,"backend":"android","previewIds":["A"],
-           "coverPreviewId":"A","resolution":"coordinates",
-           "classpath":[{"kind":"module","path":"classes/app.jar"}],
-           "androidResources":{"resourceApkPath":"android/resources.ap_",
-             "mergedManifestPath":"android/AndroidManifest.xml",
-             "rClassesJarPath":"android/r-classes.jar",
-             "applicationPackage":"com.example.app"},
-           "intermediateRepresentations":[],"dataExtensions":[]}
-          """
-            .trimIndent()
-            .encodeToByteArray(),
-        "previews.json" to """{"schemaVersion":8,"previews":[{"id":"A"}]}""".encodeToByteArray(),
-        "previews/A.png" to "PNG-A".encodeToByteArray(),
-        "classes/app.jar" to ByteArray(2048) { 1 },
-        "android/resources.ap_" to ByteArray(1024) { 7 },
-        "android/AndroidManifest.xml" to "<manifest/>".encodeToByteArray(),
-        "android/r-classes.jar" to ByteArray(512) { 9 },
-      )
-    val baos = ByteArrayOutputStream()
-    ZipOutputStream(baos).use { zout ->
-      for ((name, bytes) in entries) {
-        zout.putNextEntry(ZipEntry(name))
-        zout.write(bytes)
-        zout.closeEntry()
-      }
-    }
-    return baos.toByteArray()
-  }
-
-  @Test
-  fun `full split carries the android app-resource payload so a detached daemon resolves stringResource`() {
+  test(
+    "full split carries the android app-resource payload so a detached daemon resolves stringResource",
+  ) {
     val a = splitBundleZip(androidSheetZip(), SplitMode.FULL).first { it.id == "A" }
     val entries = readEntries(a.zipBytes)
 
@@ -254,8 +155,7 @@ class BundleSplitTest {
     assertEquals("com.example.app", res["applicationPackage"]!!.jsonPrimitive.content)
   }
 
-  @Test
-  fun `view-only split drops the android payload and its manifest pointer`() {
+  test("view-only split drops the android payload and its manifest pointer") {
     val a = splitBundleZip(androidSheetZip(), SplitMode.VIEW_ONLY).first { it.id == "A" }
     val entries = readEntries(a.zipBytes)
 
@@ -273,8 +173,7 @@ class BundleSplitTest {
    * The splitter must not retain bundles (each FULL bundle carries the shared payload, so retaining
    * N OOMs). Pinned structurally: the streaming pass must emit exactly what the list API returns.
    */
-  @Test
-  fun `streaming split emits the same bundles as the list API`() {
+  test("streaming split emits the same bundles as the list API") {
     val zip = sheetZip()
     val seen = mutableListOf<String>()
     var everyBundleCarriedItsZip = true
@@ -291,18 +190,11 @@ class BundleSplitTest {
     assertTrue(everyBundleCarriedItsZip, "each emitted bundle is complete when handed over")
   }
 
-  private fun carriageOf(zip: ByteArray, mode: SplitMode): SplitCarriage {
-    var carriage = SplitCarriage.NONE
-    forEachSplitPreview(zip, mode, onCarriage = { carriage = it }) {}
-    return carriage
-  }
-
   /**
    * A FULL split's size scales with preview count (a fixed per-bundle carriage), so the split
    * reports it before writing.
    */
-  @Test
-  fun `full split measures the carriage it copies into every bundle`() {
+  test("full split measures the carriage it copies into every bundle") {
     val carriage = carriageOf(sheetZip(), SplitMode.FULL)
 
     assertEquals(
@@ -321,13 +213,11 @@ class BundleSplitTest {
     )
   }
 
-  @Test
-  fun `view-only split carries nothing, so its carriage is zero`() {
+  test("view-only split carries nothing, so its carriage is zero") {
     assertEquals(SplitCarriage.NONE, carriageOf(sheetZip(), SplitMode.VIEW_ONLY))
   }
 
-  @Test
-  fun `pooling app jar takes it out of the per-bundle carriage`() {
+  test("pooling app jar takes it out of the per-bundle carriage") {
     val carriage = carriageOf(sheetZip(), SplitMode.FULL_SHARED_CLASSPATH)
 
     assertFalse(
@@ -345,8 +235,7 @@ class BundleSplitTest {
    * The warning fires on the carriage share and names a remedy that fits the mode, not
    * `--view-only` for a live tier.
    */
-  @Test
-  fun `a dominant carriage is reported with the remedy for its mode`() {
+  test("a dominant carriage is reported with the remedy for its mode") {
     val carriage = SplitCarriage(625_114L, listOf(SplitCarriageEntry("classes/app.jar", 620_000L)))
     val summary =
       SplitCarriageSummary(SplitMode.FULL, carriage, bundles = 1296, totalBytes = 828_091_478L)
@@ -368,8 +257,7 @@ class BundleSplitTest {
     assertTrue(pooled.warning()!!.contains("already pooled"), "the remedy fits the mode")
   }
 
-  @Test
-  fun `a carriage that is not the story stays quiet`() {
+  test("a carriage that is not the story stays quiet") {
     val summary =
       SplitCarriageSummary(
         SplitMode.FULL,
@@ -383,8 +271,7 @@ class BundleSplitTest {
   }
 
   /** A single-bundle split repeats nothing by definition, whatever the share arithmetic says. */
-  @Test
-  fun `one bundle never counts as repetition`() {
+  test("one bundle never counts as repetition") {
     val summary =
       SplitCarriageSummary(
         SplitMode.FULL,
@@ -397,8 +284,7 @@ class BundleSplitTest {
   }
 
   /** The publisher gates on this JSON, so its shape is part of the contract. */
-  @Test
-  fun `the carriage report carries the numbers a publisher gates on`() {
+  test("the carriage report carries the numbers a publisher gates on") {
     val summary =
       SplitCarriageSummary(
         SplitMode.FULL,
@@ -420,4 +306,103 @@ class BundleSplitTest {
       report["carriageEntries"]!!.jsonArray.single().jsonObject["path"]!!.jsonPrimitive.content,
     )
   }
+}
+
+private val json = Json { ignoreUnknownKeys = true }
+
+private fun sheetZip(): ByteArray {
+  val entries =
+    linkedMapOf(
+      "bundle.json" to
+        """
+        {"schemaVersion":9,"backend":"desktop","previewIds":["A","B","C"],
+         "coverPreviewId":"A","resolution":"coordinates",
+         "repositories":["https://androidx.dev/snapshots/builds/16113093/artifacts/repository"],
+         "classpath":[{"kind":"module","path":"classes/app.jar"}],
+         "intermediateRepresentations":[],"dataExtensions":[{"extensionId":"a11y","path":"extensions/a11y.json"}]}
+        """
+          .trimIndent()
+          .encodeToByteArray(),
+      "previews.json" to
+        """{"schemaVersion":8,"previews":[{"id":"A"},{"id":"B"},{"id":"C"}]}""".encodeToByteArray(),
+      "previews/A.png" to "PNG-A".encodeToByteArray(),
+      "previews/A.semantics.json" to """{"nodes":["a"]}""".encodeToByteArray(),
+      "previews/A.figma.svg" to "<svg>A</svg>".encodeToByteArray(),
+      "previews/A.figma-fonts.warnings.json" to
+        """{"unnamedRenderedFamilies":["Orbitron"]}""".encodeToByteArray(),
+      "previews/B.png" to "PNG-B".encodeToByteArray(),
+      // C has NO baked image on purpose — it must be skipped.
+      "previews/C.semantics.json" to """{"nodes":["c"]}""".encodeToByteArray(),
+      "classes/app.jar" to ByteArray(2048) { 1 },
+      "libs/dep.jar" to ByteArray(4096) { 2 },
+      "report.json" to """{"reachableClassCount":1}""".encodeToByteArray(),
+    )
+  val baos = ByteArrayOutputStream()
+  ZipOutputStream(baos).use { zout ->
+    for ((name, bytes) in entries) {
+      zout.putNextEntry(ZipEntry(name))
+      zout.write(bytes)
+      zout.closeEntry()
+    }
+  }
+  return baos.toByteArray()
+}
+
+private fun readEntries(zip: ByteArray): Map<String, ByteArray> {
+  val out = LinkedHashMap<String, ByteArray>()
+  ZipInputStream(ByteArrayInputStream(zip)).use { zin ->
+    while (true) {
+      val e = zin.nextEntry ?: break
+      if (!e.isDirectory) out[e.name] = zin.readBytes()
+      zin.closeEntry()
+    }
+  }
+  return out
+}
+
+private fun manifestOf(zip: ByteArray) =
+  json.parseToJsonElement(readEntries(zip).getValue("bundle.json").decodeToString()).jsonObject
+
+/**
+ * An Android sheet also carries `android/` (`resources.ap_`, manifest, R classes) and an
+ * `androidResources` pointer, needed for `stringResource(R.string.…)` in a detached daemon.
+ */
+private fun androidSheetZip(): ByteArray {
+  val entries =
+    linkedMapOf(
+      "bundle.json" to
+        """
+        {"schemaVersion":8,"backend":"android","previewIds":["A"],
+         "coverPreviewId":"A","resolution":"coordinates",
+         "classpath":[{"kind":"module","path":"classes/app.jar"}],
+         "androidResources":{"resourceApkPath":"android/resources.ap_",
+           "mergedManifestPath":"android/AndroidManifest.xml",
+           "rClassesJarPath":"android/r-classes.jar",
+           "applicationPackage":"com.example.app"},
+         "intermediateRepresentations":[],"dataExtensions":[]}
+        """
+          .trimIndent()
+          .encodeToByteArray(),
+      "previews.json" to """{"schemaVersion":8,"previews":[{"id":"A"}]}""".encodeToByteArray(),
+      "previews/A.png" to "PNG-A".encodeToByteArray(),
+      "classes/app.jar" to ByteArray(2048) { 1 },
+      "android/resources.ap_" to ByteArray(1024) { 7 },
+      "android/AndroidManifest.xml" to "<manifest/>".encodeToByteArray(),
+      "android/r-classes.jar" to ByteArray(512) { 9 },
+    )
+  val baos = ByteArrayOutputStream()
+  ZipOutputStream(baos).use { zout ->
+    for ((name, bytes) in entries) {
+      zout.putNextEntry(ZipEntry(name))
+      zout.write(bytes)
+      zout.closeEntry()
+    }
+  }
+  return baos.toByteArray()
+}
+
+private fun carriageOf(zip: ByteArray, mode: SplitMode): SplitCarriage {
+  var carriage = SplitCarriage.NONE
+  forEachSplitPreview(zip, mode, onCarriage = { carriage = it }) {}
+  return carriage
 }

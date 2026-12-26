@@ -1,5 +1,6 @@
 package ee.schimke.composeai.cli
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.daemon.protocol.ChangeType
 import ee.schimke.composeai.daemon.protocol.DataFetchResult
 import ee.schimke.composeai.daemon.protocol.DataSubscribeResult
@@ -32,7 +33,6 @@ import ee.schimke.composeai.render.session.RenderSessionConfig
 import ee.schimke.composeai.render.session.RenderSessionException
 import ee.schimke.composeai.render.session.RenderSessionFactory
 import java.io.File
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
@@ -46,18 +46,8 @@ import kotlinx.serialization.json.putJsonObject
  * writes `compose-semantics.json` sidecars, the fetcher returns each requested preview's sidecar
  * bytes keyed by preview id.
  */
-class DaemonSemanticsFetcherTest {
-
-  private fun newTempFolder(prefix: String): File =
-    java.nio.file.Files.createTempDirectory(prefix).toFile().also { it.deleteOnExit() }
-
-  private fun writeDescriptor(projectDir: File) {
-    File(projectDir, "build/compose-previews").mkdirs()
-    File(projectDir, "build/compose-previews/daemon-launch.json").writeText("{}")
-  }
-
-  @Test
-  fun `renders previews and returns their semantics sidecars`() {
+val DaemonSemanticsFetcherTest by testSuite {
+  test("renders previews and returns their semantics sidecars") {
     val projectDir = newTempFolder("semantics-module")
     writeDescriptor(projectDir)
 
@@ -66,7 +56,7 @@ class DaemonSemanticsFetcherTest {
         "AlphaPreview" to """{"root":{"nodeId":"1","boundsInRoot":"0,0,4,8"}}""",
         "BetaPreview" to """{"root":{"nodeId":"2","boundsInRoot":"0,0,6,6"}}""",
       )
-    val fetcher = DaemonSemanticsFetcher(factory = FakeFactory(produced))
+    val fetcher = DaemonSemanticsFetcher(factory = DaemonSemanticsFetcherFakeFactory(produced))
 
     val outcome =
       fetcher.fetch(
@@ -87,8 +77,7 @@ class DaemonSemanticsFetcherTest {
     )
   }
 
-  @Test
-  fun `carries a PreviewParameter fan-out's semantics from the bare id`() {
+  test("carries a PreviewParameter fan-out's semantics from the bare id") {
     // The daemon renders a `@PreviewParameter` preview's first provider value under the bare
     // function id, so its sidecar lands at `build/compose-previews/data/<id>/` like a plain
     // preview's; the fetcher must carry the id without per-value resolution.
@@ -101,7 +90,7 @@ class DaemonSemanticsFetcherTest {
       DaemonSemanticsFetcher(
         // The daemon writes the first value's sidecar under the bare id, keyed just like any other
         // preview — no `SearchBarPreview_Light` / `_PARAM_0` leaf is ever produced.
-        factory = FakeFactory(mapOf("SearchBarPreview" to fanoutTree)),
+        factory = DaemonSemanticsFetcherFakeFactory(mapOf("SearchBarPreview" to fanoutTree)),
         onLog = { logs += it },
       )
 
@@ -124,8 +113,7 @@ class DaemonSemanticsFetcherTest {
     )
   }
 
-  @Test
-  fun `carries the fonts-used sidecar for previews whose backend records it`() {
+  test("carries the fonts-used sidecar for previews whose backend records it") {
     val projectDir = newTempFolder("semantics-fonts")
     writeDescriptor(projectDir)
 
@@ -133,7 +121,7 @@ class DaemonSemanticsFetcherTest {
     val fetcher =
       DaemonSemanticsFetcher(
         factory =
-          FakeFactory(
+          DaemonSemanticsFetcherFakeFactory(
             produced =
               mapOf(
                 "AlphaPreview" to """{"root":{"nodeId":"1","boundsInRoot":"0,0,4,8"}}""",
@@ -159,8 +147,7 @@ class DaemonSemanticsFetcherTest {
     )
   }
 
-  @Test
-  fun `previews whose sidecar never materialised are simply absent`() {
+  test("previews whose sidecar never materialised are simply absent") {
     val projectDir = newTempFolder("semantics-partial")
     writeDescriptor(projectDir)
 
@@ -169,7 +156,7 @@ class DaemonSemanticsFetcherTest {
     val fetcher =
       DaemonSemanticsFetcher(
         factory =
-          FakeFactory(
+          DaemonSemanticsFetcherFakeFactory(
             mapOf("AlphaPreview" to """{"root":{"nodeId":"1","boundsInRoot":"0,0,1,1"}}"""),
           ),
       )
@@ -185,8 +172,7 @@ class DaemonSemanticsFetcherTest {
     assertEquals(setOf("AlphaPreview"), outcome.semanticsById.keys)
   }
 
-  @Test
-  fun `clears a stale sidecar so a render that produces nothing carries no cross-run data`() {
+  test("clears a stale sidecar so a render that produces nothing carries no cross-run data") {
     val projectDir = newTempFolder("semantics-stale")
     writeDescriptor(projectDir)
     // A stale sidecar from a previous run that this render does NOT reproduce (no canned content).
@@ -194,7 +180,7 @@ class DaemonSemanticsFetcherTest {
     File(staleDir, "compose-semantics.json")
       .writeText("""{"root":{"nodeId":"STALE","boundsInRoot":"0,0,1,1"}}""")
 
-    val fetcher = DaemonSemanticsFetcher(factory = FakeFactory(emptyMap()))
+    val fetcher = DaemonSemanticsFetcher(factory = DaemonSemanticsFetcherFakeFactory(emptyMap()))
     val outcome =
       fetcher.fetch(
         projectDir = projectDir,
@@ -210,8 +196,7 @@ class DaemonSemanticsFetcherTest {
     )
   }
 
-  @Test
-  fun `a renderFailed preview releases the wait instead of burning the render budget`() {
+  test("a renderFailed preview releases the wait instead of burning the render budget") {
     val projectDir = newTempFolder("semantics-render-failed")
     writeDescriptor(projectDir)
 
@@ -221,7 +206,7 @@ class DaemonSemanticsFetcherTest {
     val fetcher =
       DaemonSemanticsFetcher(
         factory =
-          FakeFactory(
+          DaemonSemanticsFetcherFakeFactory(
             produced =
               mapOf("AlphaPreview" to """{"root":{"nodeId":"1","boundsInRoot":"0,0,4,8"}}"""),
             failedIds = mapOf("BetaPreview" to "java.lang.ClassCastException: GlanceNode"),
@@ -253,15 +238,18 @@ class DaemonSemanticsFetcherTest {
     assertTrue(elapsedMs < 30_000, "fetch should return promptly, took ${elapsedMs}ms")
   }
 
-  @Test
-  fun `uses the configured render timeout while waiting for terminal notifications`() {
+  test("uses the configured render timeout while waiting for terminal notifications") {
     val projectDir = newTempFolder("semantics-timeout")
     writeDescriptor(projectDir)
 
     val logs = mutableListOf<String>()
     val fetcher =
       DaemonSemanticsFetcher(
-        factory = FakeFactory(produced = emptyMap(), silentIds = setOf("SlowPreview")),
+        factory =
+          DaemonSemanticsFetcherFakeFactory(
+            produced = emptyMap(),
+            silentIds = setOf("SlowPreview"),
+          ),
         onLog = { logs += it },
         renderTimeout = 10.milliseconds,
       )
@@ -283,8 +271,7 @@ class DaemonSemanticsFetcherTest {
     assertTrue(elapsedMs < 5_000, "configured timeout should return promptly, took ${elapsedMs}ms")
   }
 
-  @Test
-  fun `render timeout is an inactivity window, not a batch-wide budget`() {
+  test("render timeout is an inactivity window, not a batch-wide budget") {
     // A wide catalog takes far longer than one window in total while each render lands quickly (one
     // every 20ms across 100 previews, ~2s, vs a 1s window); every sidecar must still be collected.
     //
@@ -299,7 +286,7 @@ class DaemonSemanticsFetcherTest {
     val logs = mutableListOf<String>()
     val fetcher =
       DaemonSemanticsFetcher(
-        factory = FakeFactory(produced = produced, staggerMs = 20),
+        factory = DaemonSemanticsFetcherFakeFactory(produced = produced, staggerMs = 20),
         onLog = { logs += it },
         renderTimeout = 1.seconds,
       )
@@ -318,14 +305,13 @@ class DaemonSemanticsFetcherTest {
     )
   }
 
-  @Test
-  fun `long render timeout is forwarded to the daemon session`() {
+  test("long render timeout is forwarded to the daemon session") {
     // Issue #3197: the fetcher honored --timeout while waiting for notifications, but the daemon
     // still used its fixed 300-second host.submit deadline. Tail previews in a bounded sandbox pool
     // therefore failed while queued even when the command was run with --timeout 600.
     val projectDir = newTempFolder("semantics-daemon-timeout")
     writeDescriptor(projectDir)
-    val factory = FakeFactory(produced = emptyMap())
+    val factory = DaemonSemanticsFetcherFakeFactory(produced = emptyMap())
 
     DaemonSemanticsFetcher(factory = factory, renderTimeout = 600_000.milliseconds)
       .fetch(projectDir = projectDir, moduleName = "sample", previewIds = listOf("Preview"))
@@ -334,15 +320,14 @@ class DaemonSemanticsFetcherTest {
     assertEquals(2.seconds, factory.openedConfig?.shutdownTimeout)
   }
 
-  @Test
-  fun `short inactivity timeout does not reduce the daemon render deadline`() {
+  test("short inactivity timeout does not reduce the daemon render deadline") {
     // Review follow-up for #3198: released daemons start host.submit's deadline while a render
     // waits behind earlier previews (desktop times from dequeue only since compose-preview-daemon
     // #247). Forwarding a short inactivity window directly would turn it back into a batch-wide
     // cutoff for queued tail previews even when renders keep completing.
     val projectDir = newTempFolder("semantics-short-daemon-timeout")
     writeDescriptor(projectDir)
-    val factory = FakeFactory(produced = emptyMap())
+    val factory = DaemonSemanticsFetcherFakeFactory(produced = emptyMap())
 
     DaemonSemanticsFetcher(factory = factory, renderTimeout = 150.milliseconds)
       .fetch(projectDir = projectDir, moduleName = "sample", previewIds = listOf("Preview"))
@@ -351,8 +336,7 @@ class DaemonSemanticsFetcherTest {
     assertEquals(2.seconds, factory.openedConfig?.shutdownTimeout)
   }
 
-  @Test
-  fun `renders are submitted in bounded windows, refilled as each finishes`() {
+  test("renders are submitted in bounded windows, refilled as each finishes") {
     // Released daemons start a render's deadline when it is queued, so a catalog handed over in
     // one renderNow shares one deadline and its tail fails together. Never more than the window may
     // be
@@ -361,7 +345,7 @@ class DaemonSemanticsFetcherTest {
     writeDescriptor(projectDir)
     val ids = (1..40).map { "Preview$it" }
     val factory =
-      FakeFactory(
+      DaemonSemanticsFetcherFakeFactory(
         produced = ids.associateWith { """{"root":{"nodeId":"$it"}}""" },
         staggerMs = 2,
       )
@@ -386,15 +370,14 @@ class DaemonSemanticsFetcherTest {
     assertEquals(ids, factory.submitted.toList())
   }
 
-  @Test
-  fun `a rejected render frees its window slot`() {
+  test("a rejected render frees its window slot") {
     val projectDir = newTempFolder("semantics-window-rejected")
     writeDescriptor(projectDir)
     val ids = listOf("A", "B", "C", "D")
     val factory =
       RejectingFactory(
         rejected = setOf("A", "B"),
-        delegate = FakeFactory(produced = ids.associateWith { "{}" }),
+        delegate = DaemonSemanticsFetcherFakeFactory(produced = ids.associateWith { "{}" }),
       )
     val logs = mutableListOf<String>()
 
@@ -412,13 +395,12 @@ class DaemonSemanticsFetcherTest {
     assertTrue(logs.none { "timed out" in it }, "a rejection must not stall the window: $logs")
   }
 
-  @Test
-  fun `workers split the previews across daemons, each rendered exactly once`() {
+  test("workers split the previews across daemons, each rendered exactly once") {
     val projectDir = newTempFolder("semantics-workers")
     writeDescriptor(projectDir)
     val ids = (1..60).map { "Preview$it" }
     val produced = ids.associateWith { """{"root":{"nodeId":"$it"}}""" }
-    val factory = FakeFactory(produced = produced, staggerMs = 1)
+    val factory = DaemonSemanticsFetcherFakeFactory(produced = produced, staggerMs = 1)
     val logs = java.util.Collections.synchronizedList(mutableListOf<String>())
 
     val outcome =
@@ -456,11 +438,10 @@ class DaemonSemanticsFetcherTest {
     )
   }
 
-  @Test
-  fun `a single worker keeps the module's workspace name and the daemon's history`() {
+  test("a single worker keeps the module's workspace name and the daemon's history") {
     val projectDir = newTempFolder("semantics-one-worker")
     writeDescriptor(projectDir)
-    val factory = FakeFactory(produced = emptyMap())
+    val factory = DaemonSemanticsFetcherFakeFactory(produced = emptyMap())
 
     DaemonSemanticsFetcher(factory = factory)
       .fetch(projectDir = projectDir, moduleName = "sample", previewIds = listOf("A"))
@@ -472,13 +453,12 @@ class DaemonSemanticsFetcherTest {
     )
   }
 
-  @Test
-  fun `a stalled daemon gives up only its own renders, the others drain the queue`() {
+  test("a stalled daemon gives up only its own renders, the others drain the queue") {
     val projectDir = newTempFolder("semantics-worker-stall")
     writeDescriptor(projectDir)
     val ids = (1..30).map { "Preview$it" }
     val factory =
-      FakeFactory(
+      DaemonSemanticsFetcherFakeFactory(
         produced = ids.associateWith { "{}" },
         // Whichever daemon draws Preview1 never reports it, and goes quiet with it in flight.
         silentIds = setOf("Preview1"),
@@ -502,12 +482,15 @@ class DaemonSemanticsFetcherTest {
     assertTrue(logs.any { "1 stalled" in it }, "the summary must count the stall, got: $logs")
   }
 
-  @Test
-  fun `a daemon that fails to open leaves its share to the others`() {
+  test("a daemon that fails to open leaves its share to the others") {
     val projectDir = newTempFolder("semantics-worker-open-fails")
     writeDescriptor(projectDir)
     val ids = (1..10).map { "Preview$it" }
-    val factory = FakeFactory(produced = ids.associateWith { "{}" }, failingOpens = setOf(0))
+    val factory =
+      DaemonSemanticsFetcherFakeFactory(
+        produced = ids.associateWith { "{}" },
+        failingOpens = setOf(0),
+      )
     val logs = java.util.Collections.synchronizedList(mutableListOf<String>())
 
     val outcome =
@@ -519,11 +502,11 @@ class DaemonSemanticsFetcherTest {
     assertTrue(logs.any { "failed to open" in it }, "got: $logs")
   }
 
-  @Test
-  fun `every daemon failing to open is OpenFailed`() {
+  test("every daemon failing to open is OpenFailed") {
     val projectDir = newTempFolder("semantics-workers-all-fail")
     writeDescriptor(projectDir)
-    val factory = FakeFactory(produced = emptyMap(), failingOpens = setOf(0, 1))
+    val factory =
+      DaemonSemanticsFetcherFakeFactory(produced = emptyMap(), failingOpens = setOf(0, 1))
 
     val outcome =
       DaemonSemanticsFetcher(factory = factory, workers = 2)
@@ -532,11 +515,10 @@ class DaemonSemanticsFetcherTest {
     assertTrue(outcome is DaemonSemanticsFetcher.Outcome.OpenFailed, "got $outcome")
   }
 
-  @Test
-  fun `the pack's data kinds are requested from the daemon`() {
+  test("the pack's data kinds are requested from the daemon") {
     val projectDir = newTempFolder("semantics-kinds")
     writeDescriptor(projectDir)
-    val factory = FakeFactory(produced = emptyMap())
+    val factory = DaemonSemanticsFetcherFakeFactory(produced = emptyMap())
 
     DaemonSemanticsFetcher(factory = factory)
       .fetch(projectDir = projectDir, moduleName = "sample", previewIds = listOf("A"))
@@ -556,13 +538,12 @@ class DaemonSemanticsFetcherTest {
     )
   }
 
-  @Test
-  fun `the desktop post-capture allowlist matches the requested kinds`() {
+  test("the desktop post-capture allowlist matches the requested kinds") {
     // compose-preview-daemon#247: desktop gates post-capture work only on this launch property;
     // attachDataProducts alone leaves every extension running.
     val projectDir = newTempFolder("semantics-post-capture-kinds")
     writeDescriptor(projectDir)
-    val factory = FakeFactory(produced = emptyMap())
+    val factory = DaemonSemanticsFetcherFakeFactory(produced = emptyMap())
     val prop = "composeai.daemon.postCaptureKinds"
 
     DaemonSemanticsFetcher(factory = factory)
@@ -596,8 +577,7 @@ class DaemonSemanticsFetcherTest {
     assertEquals(null, factory.openedConfig?.systemPropertyOverrides?.get(prop))
   }
 
-  @Test
-  fun `a stale figma font-warning sidecar never reaches a run without the export`() {
+  test("a stale figma font-warning sidecar never reaches a run without the export") {
     // A previous run degraded and left `figma-fonts.warnings.json`; this run passes --no-figma-svg,
     // so nothing rewrites it. Reading it would fail the lost-font-family check on old data.
     val projectDir = newTempFolder("semantics-stale-font-warnings")
@@ -609,7 +589,10 @@ class DaemonSemanticsFetcherTest {
 
     val outcome =
       DaemonSemanticsFetcher(
-          factory = FakeFactory(mapOf("AlphaPreview" to """{"root":{"nodeId":"1"}}""")),
+          factory =
+            DaemonSemanticsFetcherFakeFactory(
+              mapOf("AlphaPreview" to """{"root":{"nodeId":"1"}}"""),
+            ),
           requestedKinds = DaemonSemanticsFetcher.kindsFor(figmaSvg = false),
         )
         .fetch(projectDir = projectDir, moduleName = "sample", previewIds = listOf("AlphaPreview"))
@@ -623,13 +606,13 @@ class DaemonSemanticsFetcherTest {
     )
   }
 
-  @Test
-  fun `figma artefacts are still carried when the export is requested`() {
+  test("figma artefacts are still carried when the export is requested") {
     val projectDir = newTempFolder("semantics-figma-requested")
     writeDescriptor(projectDir)
     val factory =
       object : RenderSessionFactory {
-        val inner = FakeFactory(mapOf("AlphaPreview" to """{"root":{"nodeId":"1"}}"""))
+        val inner =
+          DaemonSemanticsFetcherFakeFactory(mapOf("AlphaPreview" to """{"root":{"nodeId":"1"}}"""))
         override val backendKind = RenderSessionBackend.Subprocess
 
         override fun open(config: RenderSessionConfig): RenderSession {
@@ -655,10 +638,9 @@ class DaemonSemanticsFetcherTest {
     assertEquals(setOf("AlphaPreview"), outcome.figmaFontWarningsById.keys)
   }
 
-  @Test
-  fun `missing descriptor returns DescriptorMissing`() {
+  test("missing descriptor returns DescriptorMissing") {
     val projectDir = newTempFolder("semantics-no-descriptor")
-    val fetcher = DaemonSemanticsFetcher(factory = FakeFactory(emptyMap()))
+    val fetcher = DaemonSemanticsFetcher(factory = DaemonSemanticsFetcherFakeFactory(emptyMap()))
 
     val outcome =
       fetcher.fetch(projectDir = projectDir, moduleName = "sample", previewIds = listOf("Alpha"))
@@ -666,11 +648,10 @@ class DaemonSemanticsFetcherTest {
     assertTrue(outcome is DaemonSemanticsFetcher.Outcome.DescriptorMissing)
   }
 
-  @Test
-  fun `open failure returns OpenFailed`() {
+  test("open failure returns OpenFailed") {
     val projectDir = newTempFolder("semantics-open-fails")
     writeDescriptor(projectDir)
-    val fetcher = DaemonSemanticsFetcher(factory = OpenFailFactory())
+    val fetcher = DaemonSemanticsFetcher(factory = DaemonSemanticsFetcherOpenFailFactory())
 
     val outcome =
       fetcher.fetch(projectDir = projectDir, moduleName = "sample", previewIds = listOf("Alpha"))
@@ -678,10 +659,9 @@ class DaemonSemanticsFetcherTest {
     assertTrue(outcome is DaemonSemanticsFetcher.Outcome.OpenFailed)
   }
 
-  @Test
-  fun `empty preview list short-circuits to an empty Ok`() {
+  test("empty preview list short-circuits to an empty Ok") {
     val projectDir = newTempFolder("semantics-empty")
-    val fetcher = DaemonSemanticsFetcher(factory = OpenFailFactory())
+    val fetcher = DaemonSemanticsFetcher(factory = DaemonSemanticsFetcherOpenFailFactory())
 
     val outcome =
       fetcher.fetch(projectDir = projectDir, moduleName = "sample", previewIds = emptyList())
@@ -689,274 +669,281 @@ class DaemonSemanticsFetcherTest {
     assertTrue(outcome is DaemonSemanticsFetcher.Outcome.Ok)
     assertTrue(outcome.semanticsById.isEmpty())
   }
+}
 
-  // -------------------------------------------------------------------------
-  // Fake factory + session
+// -------------------------------------------------------------------------
+// Fake factory + session
 
-  private class FakeFactory(
-    private val produced: Map<String, String>,
-    private val fontsProduced: Map<String, String> = emptyMap(),
-    private val failedIds: Map<String, String> = emptyMap(),
-    private val silentIds: Set<String> = emptySet(),
-    private val staggerMs: Long = 0,
-    /** Open attempts (0-based, in call order) that throw, as a daemon failing to start would. */
-    private val failingOpens: Set<Int> = emptySet(),
-  ) : RenderSessionFactory {
-    override val backendKind: RenderSessionBackend = RenderSessionBackend.Subprocess
-    @Volatile var openedConfig: RenderSessionConfig? = null
-    val openedConfigs = java.util.concurrent.CopyOnWriteArrayList<RenderSessionConfig>()
-    val sessions = java.util.concurrent.CopyOnWriteArrayList<FakeSession>()
-    /** Every id any session was asked to render, across sessions, in submission order. */
-    val submitted = java.util.concurrent.ConcurrentLinkedQueue<String>()
-    private val opens = java.util.concurrent.atomic.AtomicInteger()
+private class DaemonSemanticsFetcherFakeFactory(
+  private val produced: Map<String, String>,
+  private val fontsProduced: Map<String, String> = emptyMap(),
+  private val failedIds: Map<String, String> = emptyMap(),
+  private val silentIds: Set<String> = emptySet(),
+  private val staggerMs: Long = 0,
+  /** Open attempts (0-based, in call order) that throw, as a daemon failing to start would. */
+  private val failingOpens: Set<Int> = emptySet(),
+) : RenderSessionFactory {
+  override val backendKind: RenderSessionBackend = RenderSessionBackend.Subprocess
+  @Volatile var openedConfig: RenderSessionConfig? = null
+  val openedConfigs = java.util.concurrent.CopyOnWriteArrayList<RenderSessionConfig>()
+  val sessions = java.util.concurrent.CopyOnWriteArrayList<DaemonSemanticsFetcherFakeSession>()
+  /** Every id any session was asked to render, across sessions, in submission order. */
+  val submitted = java.util.concurrent.ConcurrentLinkedQueue<String>()
+  private val opens = java.util.concurrent.atomic.AtomicInteger()
 
-    override fun open(config: RenderSessionConfig): RenderSession {
-      if (opens.getAndIncrement() in failingOpens) {
-        throw RenderSessionException("simulated daemon open failure")
-      }
-      openedConfig = config
-      openedConfigs += config
-      return FakeSession(
-          workspaceRoot = config.workspaceRoot.absolutePath,
-          produced = produced,
-          fontsProduced = fontsProduced,
-          failedIds = failedIds,
-          silentIds = silentIds,
-          staggerMs = staggerMs,
-          dataRoot = File(config.workspaceRoot, "build/compose-previews/data"),
-          submitted = submitted,
-        )
-        .also { sessions += it }
-    }
-  }
-
-  /** Wraps [delegate]'s sessions so `renderNow` reports [rejected] ids as rejected, unrendered. */
-  private class RejectingFactory(
-    private val rejected: Set<String>,
-    private val delegate: FakeFactory,
-  ) : RenderSessionFactory {
-    override val backendKind: RenderSessionBackend = RenderSessionBackend.Subprocess
-
-    override fun open(config: RenderSessionConfig): RenderSession {
-      val inner = delegate.open(config)
-      return object : RenderSession by inner {
-        override fun renderNow(
-          previewIds: List<String>,
-          tier: RenderTier,
-          reason: String?,
-          overrides: PreviewOverrides?,
-          timeout: kotlin.time.Duration,
-        ): RenderNowResult {
-          val accepted = previewIds.filterNot { it in rejected }
-          val ack =
-            if (accepted.isEmpty()) RenderNowResult(queued = emptyList(), rejected = emptyList())
-            else inner.renderNow(accepted, tier, reason, overrides, timeout)
-          return RenderNowResult(
-            queued = ack.queued,
-            rejected =
-              previewIds.filter { it in rejected }.map { RejectedRender(it, "unknown preview") },
-          )
-        }
-      }
-    }
-  }
-
-  private class OpenFailFactory : RenderSessionFactory {
-    override val backendKind: RenderSessionBackend = RenderSessionBackend.Subprocess
-
-    override fun open(config: RenderSessionConfig): RenderSession =
+  override fun open(config: RenderSessionConfig): RenderSession {
+    if (opens.getAndIncrement() in failingOpens) {
       throw RenderSessionException("simulated daemon open failure")
-  }
-
-  /**
-   * Minimal [RenderSession] modelling the daemon's async render: [renderNow] writes the sidecar for
-   * every canned preview, then emits one terminal notification per id (`renderFailed` for
-   * [failedIds], `renderFinished` otherwise). Everything else throws.
-   */
-  private class FakeSession(
-    override val workspaceRoot: String,
-    private val produced: Map<String, String>,
-    private val dataRoot: File,
-    private val fontsProduced: Map<String, String> = emptyMap(),
-    private val failedIds: Map<String, String> = emptyMap(),
-    private val silentIds: Set<String> = emptySet(),
-    private val staggerMs: Long = 0,
-    private val submitted: java.util.Queue<String> = java.util.concurrent.ConcurrentLinkedQueue(),
-  ) : RenderSession {
-    private val listeners = java.util.concurrent.CopyOnWriteArrayList<NotificationListener>()
-
-    /** Each `renderNow` call's ids, in call order. */
-    val batches = java.util.concurrent.CopyOnWriteArrayList<List<String>>()
-    private val outstanding = java.util.concurrent.atomic.AtomicInteger()
-    /** The most renders this session ever held between `renderNow` and a terminal event. */
-    val maxOutstanding = java.util.concurrent.atomic.AtomicInteger()
-
-    override val modulePath: String = ":sample"
-    override val initializeResult: InitializeResult =
-      InitializeResult(
-        protocolVersion = 2,
-        daemonVersion = "fake",
-        pid = 0,
-        capabilities =
-          ServerCapabilities(
-            incrementalDiscovery = false,
-            sandboxRecycle = false,
-            leakDetection = emptyList(),
-          ),
-        classpathFingerprint = "",
-        manifest = Manifest(path = "", previewCount = 0),
+    }
+    openedConfig = config
+    openedConfigs += config
+    return DaemonSemanticsFetcherFakeSession(
+        workspaceRoot = config.workspaceRoot.absolutePath,
+        produced = produced,
+        fontsProduced = fontsProduced,
+        failedIds = failedIds,
+        silentIds = silentIds,
+        staggerMs = staggerMs,
+        dataRoot = File(config.workspaceRoot, "build/compose-previews/data"),
+        submitted = submitted,
       )
-    override val backendKind: RenderSessionBackend = RenderSessionBackend.Subprocess
+      .also { sessions += it }
+  }
+}
 
-    override fun setVisible(previewIds: List<String>) = Unit
+/** Wraps [delegate]'s sessions so `renderNow` reports [rejected] ids as rejected, unrendered. */
+private class RejectingFactory(
+  private val rejected: Set<String>,
+  private val delegate: DaemonSemanticsFetcherFakeFactory,
+) : RenderSessionFactory {
+  override val backendKind: RenderSessionBackend = RenderSessionBackend.Subprocess
 
-    override fun setFocus(previewIds: List<String>) = Unit
-
-    override fun fileChanged(path: String, kind: FileKind, changeType: ChangeType) = Unit
-
-    override fun renderNow(
-      previewIds: List<String>,
-      tier: RenderTier,
-      reason: String?,
-      overrides: PreviewOverrides?,
-      timeout: kotlin.time.Duration,
-    ): RenderNowResult {
-      batches += previewIds
-      submitted.addAll(previewIds)
-      maxOutstanding.accumulateAndGet(outstanding.addAndGet(previewIds.size), ::maxOf)
-      // With a stagger, model the real daemon: `renderNow` acks, then terminal notifications land
-      // one at a time on a background thread, so total time can exceed the inactivity window while
-      // each gap stays inside it.
-      if (staggerMs > 0) {
-        Thread {
-          for (id in previewIds) {
-            Thread.sleep(staggerMs)
-            emitTerminal(id)
-          }
-        }
-          .apply { isDaemon = true }
-          .start()
-        return RenderNowResult(queued = previewIds, rejected = emptyList())
+  override fun open(config: RenderSessionConfig): RenderSession {
+    val inner = delegate.open(config)
+    return object : RenderSession by inner {
+      override fun renderNow(
+        previewIds: List<String>,
+        tier: RenderTier,
+        reason: String?,
+        overrides: PreviewOverrides?,
+        timeout: kotlin.time.Duration,
+      ): RenderNowResult {
+        val accepted = previewIds.filterNot { it in rejected }
+        val ack =
+          if (accepted.isEmpty()) RenderNowResult(queued = emptyList(), rejected = emptyList())
+          else inner.renderNow(accepted, tier, reason, overrides, timeout)
+        return RenderNowResult(
+          queued = ack.queued,
+          rejected =
+            previewIds.filter { it in rejected }.map { RejectedRender(it, "unknown preview") },
+        )
       }
-      for (id in previewIds) emitTerminal(id)
+    }
+  }
+}
+
+private class DaemonSemanticsFetcherOpenFailFactory : RenderSessionFactory {
+  override val backendKind: RenderSessionBackend = RenderSessionBackend.Subprocess
+
+  override fun open(config: RenderSessionConfig): RenderSession =
+    throw RenderSessionException("simulated daemon open failure")
+}
+
+/**
+ * Minimal [RenderSession] modelling the daemon's async render: [renderNow] writes the sidecar for
+ * every canned preview, then emits one terminal notification per id (`renderFailed` for
+ * [failedIds], `renderFinished` otherwise). Everything else throws.
+ */
+private class DaemonSemanticsFetcherFakeSession(
+  override val workspaceRoot: String,
+  private val produced: Map<String, String>,
+  private val dataRoot: File,
+  private val fontsProduced: Map<String, String> = emptyMap(),
+  private val failedIds: Map<String, String> = emptyMap(),
+  private val silentIds: Set<String> = emptySet(),
+  private val staggerMs: Long = 0,
+  private val submitted: java.util.Queue<String> = java.util.concurrent.ConcurrentLinkedQueue(),
+) : RenderSession {
+  private val listeners = java.util.concurrent.CopyOnWriteArrayList<NotificationListener>()
+
+  /** Each `renderNow` call's ids, in call order. */
+  val batches = java.util.concurrent.CopyOnWriteArrayList<List<String>>()
+  private val outstanding = java.util.concurrent.atomic.AtomicInteger()
+  /** The most renders this session ever held between `renderNow` and a terminal event. */
+  val maxOutstanding = java.util.concurrent.atomic.AtomicInteger()
+
+  override val modulePath: String = ":sample"
+  override val initializeResult: InitializeResult =
+    InitializeResult(
+      protocolVersion = 2,
+      daemonVersion = "fake",
+      pid = 0,
+      capabilities =
+        ServerCapabilities(
+          incrementalDiscovery = false,
+          sandboxRecycle = false,
+          leakDetection = emptyList(),
+        ),
+      classpathFingerprint = "",
+      manifest = Manifest(path = "", previewCount = 0),
+    )
+  override val backendKind: RenderSessionBackend = RenderSessionBackend.Subprocess
+
+  override fun setVisible(previewIds: List<String>) = Unit
+
+  override fun setFocus(previewIds: List<String>) = Unit
+
+  override fun fileChanged(path: String, kind: FileKind, changeType: ChangeType) = Unit
+
+  override fun renderNow(
+    previewIds: List<String>,
+    tier: RenderTier,
+    reason: String?,
+    overrides: PreviewOverrides?,
+    timeout: kotlin.time.Duration,
+  ): RenderNowResult {
+    batches += previewIds
+    submitted.addAll(previewIds)
+    maxOutstanding.accumulateAndGet(outstanding.addAndGet(previewIds.size), ::maxOf)
+    // With a stagger, model the real daemon: `renderNow` acks, then terminal notifications land
+    // one at a time on a background thread, so total time can exceed the inactivity window while
+    // each gap stays inside it.
+    if (staggerMs > 0) {
+      Thread {
+        for (id in previewIds) {
+          Thread.sleep(staggerMs)
+          emitTerminal(id)
+        }
+      }
+        .apply { isDaemon = true }
+        .start()
       return RenderNowResult(queued = previewIds, rejected = emptyList())
     }
+    for (id in previewIds) emitTerminal(id)
+    return RenderNowResult(queued = previewIds, rejected = emptyList())
+  }
 
-    private fun emitTerminal(id: String) {
-      if (id in silentIds) return
-      outstanding.decrementAndGet()
-      val failure = failedIds[id]
-      if (failure != null) {
-        // A render whose composition throws emits `renderFailed` and *no* `renderFinished` — the
-        // daemon owes exactly one terminal event per queued render.
-        val params =
-          kotlinx.serialization.json.buildJsonObject {
-            put("id", id)
-            putJsonObject("error") { put("message", failure) }
-          }
-        listeners.forEach { it.onNotification("renderFailed", params) }
-        return
-      }
-      produced[id]?.let { content ->
-        val dir = File(dataRoot, id).also { it.mkdirs() }
-        File(dir, "compose-semantics.json").writeText(content)
-      }
-      fontsProduced[id]?.let { content ->
-        val dir = File(dataRoot, id).also { it.mkdirs() }
-        File(dir, "fonts-used.json").writeText(content)
-      }
-      // Emit renderFinished for every remaining id — including ones that wrote no sidecar — so
-      // the fetcher's wait completes rather than timing out.
+  private fun emitTerminal(id: String) {
+    if (id in silentIds) return
+    outstanding.decrementAndGet()
+    val failure = failedIds[id]
+    if (failure != null) {
+      // A render whose composition throws emits `renderFailed` and *no* `renderFinished` — the
+      // daemon owes exactly one terminal event per queued render.
       val params =
         kotlinx.serialization.json.buildJsonObject {
           put("id", id)
-          put("pngPath", "$id.png")
-          put("tookMs", 100L + id.length)
-          putJsonObject("workTrace") { putJsonObject("stepMs") { put("compose/semantics", 7L) } }
+          putJsonObject("error") { put("message", failure) }
         }
-      listeners.forEach { it.onNotification("renderFinished", params) }
+      listeners.forEach { it.onNotification("renderFailed", params) }
+      return
     }
-
-    override fun fetchData(
-      previewId: String,
-      kind: String,
-      inline: Boolean,
-      params: JsonElement?,
-      timeout: kotlin.time.Duration,
-    ): DataFetchResult = error("unused")
-
-    override fun subscribeData(
-      previewId: String,
-      kind: String,
-      params: JsonElement?,
-      timeout: kotlin.time.Duration,
-    ): DataSubscribeResult = error("unused")
-
-    override fun unsubscribeData(
-      previewId: String,
-      kind: String,
-      timeout: kotlin.time.Duration,
-    ): DataSubscribeResult = error("unused")
-
-    override fun listExtensions(timeout: kotlin.time.Duration): ExtensionsListResult =
-      error("unused")
-
-    override fun enableExtensions(
-      ids: List<String>,
-      timeout: kotlin.time.Duration,
-    ): ExtensionsEnableResult =
-      ExtensionsEnableResult.Builder().also { it.newlyEnabled = ids }.build()
-
-    override fun disableExtensions(
-      ids: List<String>,
-      timeout: kotlin.time.Duration,
-    ): ExtensionsDisableResult = error("unused")
-
-    override fun historyList(
-      params: HistoryListParams,
-      timeout: kotlin.time.Duration,
-    ): HistoryListResult = error("unused")
-
-    override fun historyRead(
-      entryId: String,
-      inline: Boolean,
-      timeout: kotlin.time.Duration,
-    ): HistoryReadResultDto = error("unused")
-
-    override fun historyDiff(
-      fromId: String,
-      toId: String,
-      mode: HistoryDiffMode,
-      timeout: kotlin.time.Duration,
-    ): HistoryDiffResult = error("unused")
-
-    override fun recordingStart(
-      previewId: String,
-      fps: Int?,
-      scale: Float?,
-      overrides: PreviewOverrides?,
-      timeout: kotlin.time.Duration,
-    ): RecordingStartResult = error("unused")
-
-    override fun recordingScript(recordingId: String, events: List<RecordingScriptEvent>) =
-      error("unused")
-
-    override fun recordingStop(
-      recordingId: String,
-      timeout: kotlin.time.Duration,
-    ): RecordingStopResult = error("unused")
-
-    override fun recordingEncode(
-      recordingId: String,
-      format: RecordingFormat,
-      timeout: kotlin.time.Duration,
-    ): RecordingEncodeResult = error("unused")
-
-    override fun onNotification(listener: NotificationListener): AutoCloseable {
-      listeners.add(listener)
-      return AutoCloseable { listeners.remove(listener) }
+    produced[id]?.let { content ->
+      val dir = File(dataRoot, id).also { it.mkdirs() }
+      File(dir, "compose-semantics.json").writeText(content)
     }
-
-    override fun close() = Unit
+    fontsProduced[id]?.let { content ->
+      val dir = File(dataRoot, id).also { it.mkdirs() }
+      File(dir, "fonts-used.json").writeText(content)
+    }
+    // Emit renderFinished for every remaining id — including ones that wrote no sidecar — so
+    // the fetcher's wait completes rather than timing out.
+    val params =
+      kotlinx.serialization.json.buildJsonObject {
+        put("id", id)
+        put("pngPath", "$id.png")
+        put("tookMs", 100L + id.length)
+        putJsonObject("workTrace") { putJsonObject("stepMs") { put("compose/semantics", 7L) } }
+      }
+    listeners.forEach { it.onNotification("renderFinished", params) }
   }
+
+  override fun fetchData(
+    previewId: String,
+    kind: String,
+    inline: Boolean,
+    params: JsonElement?,
+    timeout: kotlin.time.Duration,
+  ): DataFetchResult = error("unused")
+
+  override fun subscribeData(
+    previewId: String,
+    kind: String,
+    params: JsonElement?,
+    timeout: kotlin.time.Duration,
+  ): DataSubscribeResult = error("unused")
+
+  override fun unsubscribeData(
+    previewId: String,
+    kind: String,
+    timeout: kotlin.time.Duration,
+  ): DataSubscribeResult = error("unused")
+
+  override fun listExtensions(timeout: kotlin.time.Duration): ExtensionsListResult = error("unused")
+
+  override fun enableExtensions(
+    ids: List<String>,
+    timeout: kotlin.time.Duration,
+  ): ExtensionsEnableResult =
+    ExtensionsEnableResult.Builder().also { it.newlyEnabled = ids }.build()
+
+  override fun disableExtensions(
+    ids: List<String>,
+    timeout: kotlin.time.Duration,
+  ): ExtensionsDisableResult = error("unused")
+
+  override fun historyList(
+    params: HistoryListParams,
+    timeout: kotlin.time.Duration,
+  ): HistoryListResult = error("unused")
+
+  override fun historyRead(
+    entryId: String,
+    inline: Boolean,
+    timeout: kotlin.time.Duration,
+  ): HistoryReadResultDto = error("unused")
+
+  override fun historyDiff(
+    fromId: String,
+    toId: String,
+    mode: HistoryDiffMode,
+    timeout: kotlin.time.Duration,
+  ): HistoryDiffResult = error("unused")
+
+  override fun recordingStart(
+    previewId: String,
+    fps: Int?,
+    scale: Float?,
+    overrides: PreviewOverrides?,
+    timeout: kotlin.time.Duration,
+  ): RecordingStartResult = error("unused")
+
+  override fun recordingScript(recordingId: String, events: List<RecordingScriptEvent>) =
+    error("unused")
+
+  override fun recordingStop(
+    recordingId: String,
+    timeout: kotlin.time.Duration,
+  ): RecordingStopResult = error("unused")
+
+  override fun recordingEncode(
+    recordingId: String,
+    format: RecordingFormat,
+    timeout: kotlin.time.Duration,
+  ): RecordingEncodeResult = error("unused")
+
+  override fun onNotification(listener: NotificationListener): AutoCloseable {
+    listeners.add(listener)
+    return AutoCloseable { listeners.remove(listener) }
+  }
+
+  override fun close() = Unit
+}
+
+private fun newTempFolder(prefix: String): File =
+  java.nio.file.Files.createTempDirectory(prefix).toFile().also { it.deleteOnExit() }
+
+private fun writeDescriptor(projectDir: File) {
+  File(projectDir, "build/compose-previews").mkdirs()
+  File(projectDir, "build/compose-previews/daemon-launch.json").writeText("{}")
 }

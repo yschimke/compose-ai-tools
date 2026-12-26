@@ -1,6 +1,6 @@
 package ee.schimke.composeai.cli.serve
 
-import kotlin.test.Test
+import de.infix.testBalloon.framework.core.testSuite
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
@@ -13,10 +13,8 @@ import kotlin.test.assertTrue
  * missing file.** That confusion is what made a rate-limited read indistinguishable from an
  * unpublished asset, and it is what let a permanent negative cache remember a transient blip.
  */
-class ServeBranchFetchTest {
-
-  @Test
-  fun `only a real absence is permanent`() {
+val ServeBranchFetchTest by testSuite {
+  test("only a real absence is permanent") {
     assertEquals(BranchFetch.NotFound, BranchFetch.ofStatus(404))
     assertEquals(BranchFetch.NotFound, BranchFetch.ofStatus(410))
     assertFalse(BranchFetch.NotFound.isTransient, "404 is a fact, not a moment")
@@ -30,15 +28,13 @@ class ServeBranchFetchTest {
     }
   }
 
-  @Test
-  fun `403 is read as a throttle, not an absence`() {
+  test("403 is read as a throttle, not an absence") {
     // GitHub answers 403 for some rate-limit conditions. Guessing wrong in this direction costs one
     // wasted retry; guessing wrong the other way caches a throttle as a permanently missing file.
     assertTrue(BranchFetch.ofStatus(403) is BranchFetch.Throttled)
   }
 
-  @Test
-  fun `a served response carries its bytes and nothing to retry`() {
+  test("a served response carries its bytes and nothing to retry") {
     val ok = BranchFetch.Ok(byteArrayOf(1, 2, 3))
     assertFalse(ok.isTransient)
     assertNull(BranchFetch.retryDelayMillis(ok, attempt = 1))
@@ -46,16 +42,14 @@ class ServeBranchFetchTest {
     assertNull(BranchFetch.NotFound.bytesOrNull)
   }
 
-  @Test
-  fun `a missing file is never retried`() {
+  test("a missing file is never retried") {
     assertNull(
       BranchFetch.retryDelayMillis(BranchFetch.NotFound, attempt = 1),
       "retrying a 404 is how a catalog of absent assets becomes a thundering herd",
     )
   }
 
-  @Test
-  fun `backoff grows and then gives up`() {
+  test("backoff grows and then gives up") {
     val outcome = BranchFetch.Unavailable(503)
     assertEquals(BranchFetch.BASE_BACKOFF_MILLIS, BranchFetch.retryDelayMillis(outcome, 1))
     assertEquals(BranchFetch.BASE_BACKOFF_MILLIS * 2, BranchFetch.retryDelayMillis(outcome, 2))
@@ -65,8 +59,7 @@ class ServeBranchFetchTest {
     )
   }
 
-  @Test
-  fun `the server's own Retry-After wins when it is longer`() {
+  test("the server's own Retry-After wins when it is longer") {
     // It is the only party that knows when it will serve again.
     val throttled = BranchFetch.Throttled(retryAfterSeconds = 5)
     assertEquals(5_000L, BranchFetch.retryDelayMillis(throttled, 1))
@@ -83,8 +76,7 @@ class ServeBranchFetchTest {
     )
   }
 
-  @Test
-  fun `a 503 that says when to come back is believed too`() {
+  test("a 503 that says when to come back is believed too") {
     // `Retry-After` is defined on 503 as much as on 429 (RFC 9110 10.2.3). Dropping it there meant
     // a host asking for ten seconds got 250ms and 500ms instead — both retries spent inside the
     // outage, and the asset then reported as missing, which is the confusion this type exists
@@ -105,8 +97,7 @@ class ServeBranchFetchTest {
     )
   }
 
-  @Test
-  fun `Retry-After parses only what it can trust`() {
+  test("Retry-After parses only what it can trust") {
     assertEquals(7L, BranchFetch.parseRetryAfter("7"))
     assertEquals(7L, BranchFetch.parseRetryAfter("  7 "))
     assertNull(BranchFetch.parseRetryAfter(null))
@@ -117,8 +108,7 @@ class ServeBranchFetchTest {
     assertNull(BranchFetch.parseRetryAfter("Wed, 21 Oct 2026 07:28:00 GMT"))
   }
 
-  @Test
-  fun `every outcome says why in one line`() {
+  test("every outcome says why in one line") {
     assertEquals("not found", BranchFetch.NotFound.summary)
     assertEquals("throttled (retry after 3s)", BranchFetch.Throttled(3).summary)
     assertEquals("throttled", BranchFetch.Throttled(null).summary)

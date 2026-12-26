@@ -1,7 +1,7 @@
 package ee.schimke.composeai.wear.preview
 
 import com.google.common.truth.Truth.assertThat
-import org.junit.Test
+import de.infix.testBalloon.framework.core.testSuite
 
 /**
  * Pins the player selection `CapturingWearWidgetPreview` reads out of
@@ -10,10 +10,8 @@ import org.junit.Test
  * The default is the load-bearing case: it is what issue #5259 changed, so a silent flip back to
  * the View-backed lane would restore an unlabelled `RemoteComposePlayer` on every widget preview.
  */
-class WearWidgetPreviewPlayerTest {
-
-  @Test
-  fun `nothing selected draws with the AndroidX embedded player`() {
+val WearWidgetPreviewPlayerTest by testSuite {
+  test("nothing selected draws with the AndroidX embedded player") {
     val embedded = WearWidgetPreviewPlayer.ANDROIDX_EMBEDDED
     assertThat(WearWidgetPreviewPlayer.DEFAULT).isEqualTo(embedded)
     assertThat(WearWidgetPreviewPlayer.resolve(null)).isEqualTo(embedded)
@@ -21,8 +19,7 @@ class WearWidgetPreviewPlayerTest {
     assertThat(WearWidgetPreviewPlayer.resolve("   ")).isEqualTo(embedded)
   }
 
-  @Test
-  fun `each lane answers to its canonical implementation name`() {
+  test("each lane answers to its canonical implementation name") {
     assertThat(WearWidgetPreviewPlayer.ANDROIDX_EMBEDDED.wire).isEqualTo("androidx-embedded")
     assertThat(WearWidgetPreviewPlayer.ANDROIDX_VIEW.wire).isEqualTo("androidx-view")
     for (lane in WearWidgetPreviewPlayer.entries) {
@@ -30,8 +27,7 @@ class WearWidgetPreviewPlayerTest {
     }
   }
 
-  @Test
-  fun `the legacy spellings the daemon still accepts select the same players`() {
+  test("the legacy spellings the daemon still accepts select the same players") {
     // Kept in lockstep with `RemoteComposePlayerSelection.fromWire`.
     for (raw in listOf("embedded", "EMBEDDED", " Androidx-Embedded ")) {
       assertThat(WearWidgetPreviewPlayer.fromWire(raw))
@@ -43,8 +39,7 @@ class WearWidgetPreviewPlayerTest {
     }
   }
 
-  @Test
-  fun `cmp-android is the CMP player and selects no capture lane`() {
+  test("cmp-android is the CMP player and selects no capture lane") {
     // `cmp-android` names rc-player-compose on Android, a replay-only daemon backend; it used to
     // name the embedded player, and must not silently keep doing so here. The bare `cmp` is
     // retired.
@@ -52,8 +47,7 @@ class WearWidgetPreviewPlayerTest {
     assertThat(WearWidgetPreviewPlayer.fromWire("cmp")).isNull()
   }
 
-  @Test
-  fun `an unrecognised value names no lane and falls back to the default`() {
+  test("an unrecognised value names no lane and falls back to the default") {
     assertThat(WearWidgetPreviewPlayer.fromWire("camaelon-js")).isNull()
     assertThat(WearWidgetPreviewPlayer.fromWire("js")).isNull()
     assertThat(WearWidgetPreviewPlayer.fromWire("cmp-jvm")).isNull()
@@ -61,8 +55,7 @@ class WearWidgetPreviewPlayerTest {
       .isEqualTo(WearWidgetPreviewPlayer.DEFAULT)
   }
 
-  @Test
-  fun `the property is the shared one the Gradle plugin forwards`() {
+  test("the property is the shared one the Gradle plugin forwards") {
     // Deliberately the same literal `RemoteComposePlayerSelection.PROPERTY` carries in
     // `:data-remotecompose-connector`, which this module cannot depend on: one
     // `-PcomposePreview.rcPlayer=androidx-view` has to move widget previews and ordinary Remote

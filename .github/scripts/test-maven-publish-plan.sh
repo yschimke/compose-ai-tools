@@ -230,9 +230,26 @@ check root_code "${ALL}"
 change_root_trailing_comment() { sed -i 's/apply false }/apply false } \/\/ root plugins/' build.gradle.kts; }
 check root_trailing_comment "${ALL}"
 
+# build-logic's own tests get a framework: a marked plugin splits its one-line `plugins` block.
+change_build_logic_test_plugin() {
+  printf '%s\n' 'plugins {' '  `kotlin-dsl`' '  // test-only: begin' \
+    '  alias(libs.plugins.testballoon)' '  // test-only: end' '}' > build-logic/build.gradle.kts
+}
+check build_logic_test_plugin ""
+
+# ...and an unmarked plugin still publishes everything.
+change_build_logic_plugin() {
+  printf '%s\n' 'plugins {' '  `kotlin-dsl`' '  alias(libs.plugins.wire)' '}' > build-logic/build.gradle.kts
+}
+check build_logic_plugin "${ALL}"
+
 # v2.21.1: a build-logic test change on its own.
 change_build_logic_test_only() { echo 'class AnotherTest' >> build-logic/src/test/kotlin/ConventionsTest.kt; }
 check build_logic_test_only ""
+
+# The sources every module's tests share.
+change_shared_test_support() { mkdir -p gradle/test-support && echo 'class Session' > gradle/test-support/Session.kt; }
+check shared_test_support ""
 
 # build-logic's main sources still publish everything.
 change_build_logic_main() { echo 'val x = 1' >> build-logic/src/main/kotlin/Conventions.kt; }

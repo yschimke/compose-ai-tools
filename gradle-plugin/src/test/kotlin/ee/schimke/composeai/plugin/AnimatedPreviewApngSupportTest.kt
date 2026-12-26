@@ -1,10 +1,9 @@
 package ee.schimke.composeai.plugin
 
 import com.google.common.truth.Truth.assertThat
+import de.infix.testBalloon.framework.core.testSuite
+import ee.schimke.composeai.testsupport.TempFolder
 import org.gradle.testfixtures.ProjectBuilder
-import org.junit.Rule
-import org.junit.Test
-import org.junit.rules.TemporaryFolder
 
 /**
  * Both discover tasks the plugin registers declare an APNG-capable backend, so
@@ -18,41 +17,46 @@ import org.junit.rules.TemporaryFolder
  * own — now gets `true`. A regression back to `false` would silently write every Android APNG
  * request as a `.gif` again.
  */
-class AnimatedPreviewApngSupportTest {
-
-  @get:Rule val tmp = TemporaryFolder()
-
-  @Test
-  fun `the discover task the Android backend registers declares APNG support`() {
-    val project = ProjectBuilder.builder().withProjectDir(tmp.root).build()
-    val extension = project.extensions.create("composePreview", PreviewExtension::class.java)
-    project.configurations.create("debugRuntimeClasspath") {
-      isCanBeResolved = true
-      isCanBeConsumed = false
+val AnimatedPreviewApngSupportTest by testSuite {
+  testFixture {
+    object {
+      val tmp = TempFolder()
     }
-
-    // The same arguments `AndroidPreviewSupport` passes — notably no
-    // `animatedPreviewApngSupported`.
-    val discover =
-      ComposePreviewTasks.registerDiscoverTask(
-        project,
-        project.files(),
-        { "debugRuntimeClasspath" },
-        project.layout.buildDirectory.dir("compose-previews"),
-        extension,
-      ) {}
-
-    assertThat(discover.get().animatedPreviewApngSupported.get()).isTrue()
   }
+    .closeWith {
+      tmp.close()
+    }
+    .asContextForEach {
+      test("the discover task the Android backend registers declares APNG support") {
+        val project = ProjectBuilder.builder().withProjectDir(tmp.root).build()
+        val extension = project.extensions.create("composePreview", PreviewExtension::class.java)
+        project.configurations.create("debugRuntimeClasspath") {
+          isCanBeResolved = true
+          isCanBeConsumed = false
+        }
 
-  @Test
-  fun `the desktop discover task declares APNG support`() {
-    val project = ProjectBuilder.builder().withProjectDir(tmp.root).build()
-    val extension = project.extensions.create("composePreview", PreviewExtension::class.java)
+        // The same arguments `AndroidPreviewSupport` passes — notably no
+        // `animatedPreviewApngSupported`.
+        val discover =
+          ComposePreviewTasks.registerDiscoverTask(
+            project,
+            project.files(),
+            { "debugRuntimeClasspath" },
+            project.layout.buildDirectory.dir("compose-previews"),
+            extension,
+          ) {}
 
-    ComposePreviewTasks.registerDesktopTasks(project, extension)
+        assertThat(discover.get().animatedPreviewApngSupported.get()).isTrue()
+      }
 
-    val discover = project.tasks.getByName("composePreviewDiscover") as DiscoverPreviewsTask
-    assertThat(discover.animatedPreviewApngSupported.get()).isTrue()
-  }
+      test("the desktop discover task declares APNG support") {
+        val project = ProjectBuilder.builder().withProjectDir(tmp.root).build()
+        val extension = project.extensions.create("composePreview", PreviewExtension::class.java)
+
+        ComposePreviewTasks.registerDesktopTasks(project, extension)
+
+        val discover = project.tasks.getByName("composePreviewDiscover") as DiscoverPreviewsTask
+        assertThat(discover.animatedPreviewApngSupported.get()).isTrue()
+      }
+    }
 }

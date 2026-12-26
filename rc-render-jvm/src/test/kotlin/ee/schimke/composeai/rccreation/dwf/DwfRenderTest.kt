@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.asComposeImageBitmap
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.sun.net.httpserver.HttpServer
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.rcjvm.ConfiguredUrlRcImageLoader
 import ee.schimke.composeai.rcjvm.DwfSampleUrlAssets
 import ee.schimke.composeai.rcjvm.defaultDwfImageLoader
@@ -31,62 +32,14 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.net.InetSocketAddress
 import javax.imageio.ImageIO
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
-import kotlinx.coroutines.runBlocking
 import org.jetbrains.skia.Bitmap
 
-class DwfRenderTest {
-  private val watchFaceXml =
-    """
-    <WatchFace width="450" height="450" clipShape="CIRCLE">
-      <Metadata key="PREVIEW_TIME" value="10:10:30" />
-      <UserConfigurations>
-        <ColorConfiguration id="accent" defaultValue="cyan">
-          <ColorOption id="cyan" colors="#FF00E5FF" />
-        </ColorConfiguration>
-      </UserConfigurations>
-      <Scene backgroundColor="#FF10141C">
-        <Variant mode="AMBIENT" target="backgroundColor" value="#FF000000" />
-        <PartDraw x="20" y="20" width="410" height="410">
-          <Arc centerX="205" centerY="205" width="380" height="380" startAngle="0" endAngle="180">
-            <Transform target="endAngle" value="clamp([STEP_PERCENT] * 3.6, 0, 360)" />
-            <Stroke color="[CONFIGURATION.accent.0]" thickness="16" cap="ROUND" />
-          </Arc>
-        </PartDraw>
-        <PartImage x="209" y="64" width="32" height="32" resource="badge_dot" />
-        <DigitalClock x="125" y="120" width="200" height="54">
-          <TimeText format="HH:mm:ss" hourFormat="TWENTY_FOUR" align="CENTER">
-            <Font family="SYNC_TO_DEVICE" size="36" weight="BOLD" color="#FFFFFFFF" />
-          </TimeText>
-        </DigitalClock>
-        <ComplicationSlot x="150" y="295" width="150" height="64" slotId="1"
-            supportedTypes="SHORT_TEXT" defaultSystemProvider="STEP_COUNT" defaultSystemProviderType="SHORT_TEXT">
-          <Complication type="SHORT_TEXT">
-            <PartText x="0" y="0" width="150" height="64">
-              <Text align="CENTER">
-                <Font size="24" weight="MEDIUM" color="#FF80D8FF">
-                  <Parameter expression="[COMPLICATION.TEXT]" />
-                </Font>
-              </Text>
-            </PartText>
-          </Complication>
-        </ComplicationSlot>
-        <AnalogClock x="0" y="0" width="450" height="450">
-          <HourHand x="217" y="115" width="16" height="130" pivotX="0.5" pivotY="0.85" />
-          <MinuteHand x="219" y="75" width="12" height="170" pivotX="0.5" pivotY="0.88" />
-          <SecondHand x="222" y="55" width="6" height="195" pivotX="0.5" pivotY="0.87" />
-        </AnalogClock>
-      </Scene>
-    </WatchFace>
-    """
-      .trimIndent()
-
-  @Test
-  fun rendersWatchFaceAndReactsToClockAmbientStepAndThemeVariables() = runBlocking {
+val DwfRenderTest by testSuite {
+  test("renders watch face and reacts to clock ambient step and theme variables") {
     val badge = ImageBitmap(16, 16)
     Canvas(badge)
       .drawCircle(
@@ -178,8 +131,7 @@ class DwfRenderTest {
     )
   }
 
-  @Test
-  fun rendersRobotoFlexWeightedStrokesFakeComplicationsAndSafeLiveEllipsis() = runBlocking {
+  test("renders roboto flex weighted strokes fake complications and safe live ellipsis") {
     val xml =
       """
       <WatchFace width="450" height="450" clipShape="CIRCLE">
@@ -308,7 +260,7 @@ class DwfRenderTest {
       "Expected SYNC_TO_DEVICE text to query 'default' family on RcTypefaceLoader, got $requestedFamilies",
     )
 
-    val classLoader = DwfRenderTest::class.java.classLoader
+    val classLoader = object {}.javaClass.classLoader
     assertNotNull(
       classLoader.getResource("dwf-fonts/fonts.json"),
       "Expected staged dwf-fonts/fonts.json on test runtime classpath",
@@ -331,8 +283,7 @@ class DwfRenderTest {
     )
   }
 
-  @Test
-  fun rendersHttpUrlImagesViaConfiguredImageLoader() = runBlocking {
+  test("renders http url images via configured image loader") {
     val redPng = solidArgbPng(120, 120, 0xFFFF1744.toInt())
     val cyanPng = solidArgbPng(120, 120, 0xFF00E5FF.toInt())
     val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
@@ -401,104 +352,149 @@ class DwfRenderTest {
       server.stop(0)
     }
   }
+}
 
-  private fun solidArgbPng(width: Int, height: Int, argb: Int): ByteArray {
-    val img = BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB)
-    for (y in 0 until height) {
-      for (x in 0 until width) {
-        img.setRGB(x, y, argb)
-      }
+private val watchFaceXml =
+  """
+  <WatchFace width="450" height="450" clipShape="CIRCLE">
+    <Metadata key="PREVIEW_TIME" value="10:10:30" />
+    <UserConfigurations>
+      <ColorConfiguration id="accent" defaultValue="cyan">
+        <ColorOption id="cyan" colors="#FF00E5FF" />
+      </ColorConfiguration>
+    </UserConfigurations>
+    <Scene backgroundColor="#FF10141C">
+      <Variant mode="AMBIENT" target="backgroundColor" value="#FF000000" />
+      <PartDraw x="20" y="20" width="410" height="410">
+        <Arc centerX="205" centerY="205" width="380" height="380" startAngle="0" endAngle="180">
+          <Transform target="endAngle" value="clamp([STEP_PERCENT] * 3.6, 0, 360)" />
+          <Stroke color="[CONFIGURATION.accent.0]" thickness="16" cap="ROUND" />
+        </Arc>
+      </PartDraw>
+      <PartImage x="209" y="64" width="32" height="32" resource="badge_dot" />
+      <DigitalClock x="125" y="120" width="200" height="54">
+        <TimeText format="HH:mm:ss" hourFormat="TWENTY_FOUR" align="CENTER">
+          <Font family="SYNC_TO_DEVICE" size="36" weight="BOLD" color="#FFFFFFFF" />
+        </TimeText>
+      </DigitalClock>
+      <ComplicationSlot x="150" y="295" width="150" height="64" slotId="1"
+          supportedTypes="SHORT_TEXT" defaultSystemProvider="STEP_COUNT" defaultSystemProviderType="SHORT_TEXT">
+        <Complication type="SHORT_TEXT">
+          <PartText x="0" y="0" width="150" height="64">
+            <Text align="CENTER">
+              <Font size="24" weight="MEDIUM" color="#FF80D8FF">
+                <Parameter expression="[COMPLICATION.TEXT]" />
+              </Font>
+            </Text>
+          </PartText>
+        </Complication>
+      </ComplicationSlot>
+      <AnalogClock x="0" y="0" width="450" height="450">
+        <HourHand x="217" y="115" width="16" height="130" pivotX="0.5" pivotY="0.85" />
+        <MinuteHand x="219" y="75" width="12" height="170" pivotX="0.5" pivotY="0.88" />
+        <SecondHand x="222" y="55" width="6" height="195" pivotX="0.5" pivotY="0.87" />
+      </AnalogClock>
+    </Scene>
+  </WatchFace>
+  """
+    .trimIndent()
+
+private fun solidArgbPng(width: Int, height: Int, argb: Int): ByteArray {
+  val img = BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB)
+  for (y in 0 until height) {
+    for (x in 0 until width) {
+      img.setRGB(x, y, argb)
     }
-    val out = ByteArrayOutputStream()
-    ImageIO.write(img, "PNG", out)
-    return out.toByteArray()
   }
+  val out = ByteArrayOutputStream()
+  ImageIO.write(img, "PNG", out)
+  return out.toByteArray()
+}
 
-  private fun assertEqualsArgbAlpha(expectedAlpha: Int, argb: Int) {
-    val actualAlpha = (argb ushr 24) and 0xFF
-    assertEquals(expectedAlpha, actualAlpha)
-  }
+private fun assertEqualsArgbAlpha(expectedAlpha: Int, argb: Int) {
+  val actualAlpha = (argb ushr 24) and 0xFF
+  assertEquals(expectedAlpha, actualAlpha)
+}
 
-  private fun renderFrame(
-    rcBytes: ByteArray,
-    hour: Int,
-    minute: Int,
-    second: Int,
-    overrides: Map<String, RcNamedValue> = emptyMap(),
-    typefaces: ee.schimke.composeai.rcplayer.compose.RcTypefaceLoader? = null,
-    imageLoader: RcImageLoader = defaultDwfImageLoader(),
-  ): Bitmap {
-    val fixedTime =
-      object : RcTimeSource {
-        override fun currentTimeMillis(): Long = 1_763_000_000_000L
+private fun renderFrame(
+  rcBytes: ByteArray,
+  hour: Int,
+  minute: Int,
+  second: Int,
+  overrides: Map<String, RcNamedValue> = emptyMap(),
+  typefaces: ee.schimke.composeai.rcplayer.compose.RcTypefaceLoader? = null,
+  imageLoader: RcImageLoader = defaultDwfImageLoader(),
+): Bitmap {
+  val fixedTime =
+    object : RcTimeSource {
+      override fun currentTimeMillis(): Long = 1_763_000_000_000L
 
-        override fun snapshot(epochMillis: Long): RcTimeSnapshot =
-          RcTimeSnapshot(
-            epochMillis = epochMillis,
-            year = 2026,
-            month = 11,
-            dayOfMonth = 18,
-            dayOfYear = 322,
-            hour = hour,
-            minute = minute,
-            second = second,
-            isoDayOfWeek = 3,
-            offsetSeconds = 0,
+      override fun snapshot(epochMillis: Long): RcTimeSnapshot =
+        RcTimeSnapshot(
+          epochMillis = epochMillis,
+          year = 2026,
+          month = 11,
+          dayOfMonth = 18,
+          dayOfYear = 322,
+          hour = hour,
+          minute = minute,
+          second = second,
+          isoDayOfWeek = 3,
+          offsetSeconds = 0,
+        )
+    }
+  val scene = ImageComposeScene(width = 450, height = 450, density = Density(1f))
+  try {
+    val stateMap = mutableStateMapOf<String, RcNamedValue>().apply { putAll(overrides) }
+    scene.setContent {
+      CompositionLocalProvider(
+        LocalRcTimeSource provides fixedTime,
+        LocalRcImageLoader provides imageLoader,
+      ) {
+        if (typefaces == null) {
+          RcComposePlayer(
+            bytes = rcBytes,
+            modifier = Modifier.size(450.dp, 450.dp),
+            namedValues = stateMap,
           )
-      }
-    val scene = ImageComposeScene(width = 450, height = 450, density = Density(1f))
-    try {
-      val stateMap = mutableStateMapOf<String, RcNamedValue>().apply { putAll(overrides) }
-      scene.setContent {
-        CompositionLocalProvider(
-          LocalRcTimeSource provides fixedTime,
-          LocalRcImageLoader provides imageLoader,
-        ) {
-          if (typefaces == null) {
-            RcComposePlayer(
-              bytes = rcBytes,
-              modifier = Modifier.size(450.dp, 450.dp),
-              namedValues = stateMap,
-            )
-          } else {
-            RcComposePlayer(
-              bytes = rcBytes,
-              modifier = Modifier.size(450.dp, 450.dp),
-              namedValues = stateMap,
-              typefaces = typefaces,
-            )
-          }
+        } else {
+          RcComposePlayer(
+            bytes = rcBytes,
+            modifier = Modifier.size(450.dp, 450.dp),
+            namedValues = stateMap,
+            typefaces = typefaces,
+          )
         }
       }
-      val skiaImage = scene.render(0L)
-      return Bitmap.makeFromImage(skiaImage)
-    } finally {
-      scene.close()
     }
+    val skiaImage = scene.render(0L)
+    return Bitmap.makeFromImage(skiaImage)
+  } finally {
+    scene.close()
   }
+}
 
-  private fun countNonDarkPixels(bitmap: Bitmap): Int {
-    var count = 0
-    for (y in 0 until bitmap.height step 2) {
-      for (x in 0 until bitmap.width step 2) {
-        val c = bitmap.getColor(x, y)
-        val a = (c ushr 24) and 0xFF
-        val r = (c ushr 16) and 0xFF
-        val g = (c ushr 8) and 0xFF
-        val b = c and 0xFF
-        if (a > 32 && (r > 32 || g > 32 || b > 32)) count++
-      }
+private fun countNonDarkPixels(bitmap: Bitmap): Int {
+  var count = 0
+  for (y in 0 until bitmap.height step 2) {
+    for (x in 0 until bitmap.width step 2) {
+      val c = bitmap.getColor(x, y)
+      val a = (c ushr 24) and 0xFF
+      val r = (c ushr 16) and 0xFF
+      val g = (c ushr 8) and 0xFF
+      val b = c and 0xFF
+      if (a > 32 && (r > 32 || g > 32 || b > 32)) count++
     }
-    return count
   }
+  return count
+}
 
-  private fun pixelDigest(bitmap: Bitmap): Long {
-    var h = 1125899906842597L
-    for (y in 0 until bitmap.height step 3) {
-      for (x in 0 until bitmap.width step 3) {
-        h = 31L * h + bitmap.getColor(x, y).toLong()
-      }
+private fun pixelDigest(bitmap: Bitmap): Long {
+  var h = 1125899906842597L
+  for (y in 0 until bitmap.height step 3) {
+    for (x in 0 until bitmap.width step 3) {
+      h = 31L * h + bitmap.getColor(x, y).toLong()
     }
-    return h
   }
+  return h
 }

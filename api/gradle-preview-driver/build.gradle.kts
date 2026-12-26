@@ -28,9 +28,6 @@ dependencies {
   // SLF4J no-op so the Tooling API doesn't warn about a missing impl. Pinned to the `slf4j-api`
   // version `gradle-tooling-api` strictly requires.
   runtimeOnly("org.slf4j:slf4j-nop:2.0.17")
-
-  testImplementation(libs.junit)
-  testImplementation(kotlin("test"))
 }
 
 tasks.withType<Test>().configureEach {

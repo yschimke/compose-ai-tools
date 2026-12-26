@@ -1,12 +1,12 @@
 package ee.schimke.composeai.cli.serve
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.daemon.protocol.FileKind
 import ee.schimke.composeai.daemon.protocol.PreviewOverrides
 import ee.schimke.composeai.daemon.protocol.StreamFrameParams
 import java.io.File
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicBoolean
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
@@ -18,18 +18,8 @@ import kotlin.test.assertTrue
  * An edit rebuilt the classes behind a session: [ServeRenderHost.sourcesChanged] must make the next
  * request render them, not serve what the old classes drew.
  */
-class ServeRenderHostSourcesChangedTest {
-
-  private val previewId = "com.example.Red"
-
-  private fun newRenderRoot(): File =
-    java.nio.file.Files.createTempDirectory("serve-host-reload").toFile().also { it.deleteOnExit() }
-
-  private fun host(session: FakeRenderSession): ServeRenderHost =
-    ServeRenderHost(session, listOf(ServePreview(previewId, "Red")), renderTimeoutSeconds = 30)
-
-  @Test
-  fun `the daemon loads the new classes and the next request renders again`() {
+val ServeRenderHostSourcesChangedTest by testSuite {
+  test("the daemon loads the new classes and the next request renders again") {
     val session = FakeRenderSession(newRenderRoot())
     host(session).use { h ->
       val before = h.render(previewId, PreviewOverrides())
@@ -49,8 +39,7 @@ class ServeRenderHostSourcesChangedTest {
     }
   }
 
-  @Test
-  fun `unknown paths still swap the classes`() {
+  test("unknown paths still swap the classes") {
     val session = FakeRenderSession(newRenderRoot())
     host(session).use { h ->
       assertTrue(h.sourcesChanged(emptyList()))
@@ -59,8 +48,7 @@ class ServeRenderHostSourcesChangedTest {
     }
   }
 
-  @Test
-  fun `a fault in the old classes no longer latches the lane`() {
+  test("a fault in the old classes no longer latches the lane") {
     // A linkage fault trips the breaker for good, but the fix is often the very edit being loaded.
     val broken = AtomicBoolean(true)
     lateinit var session: FakeRenderSession
@@ -84,8 +72,7 @@ class ServeRenderHostSourcesChangedTest {
     }
   }
 
-  @Test
-  fun `a held stream reopens on the new classes and keeps its watcher`() {
+  test("a held stream reopens on the new classes and keeps its watcher") {
     val session = FakeRenderSession(newRenderRoot(), streaming = true)
     host(session).use { h ->
       val frames = CopyOnWriteArrayList<StreamFrameParams>()
@@ -111,3 +98,11 @@ class ServeRenderHostSourcesChangedTest {
     }
   }
 }
+
+private val previewId = "com.example.Red"
+
+private fun newRenderRoot(): File =
+  java.nio.file.Files.createTempDirectory("serve-host-reload").toFile().also { it.deleteOnExit() }
+
+private fun host(session: FakeRenderSession): ServeRenderHost =
+  ServeRenderHost(session, listOf(ServePreview(previewId, "Red")), renderTimeoutSeconds = 30)

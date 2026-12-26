@@ -252,7 +252,6 @@ dependencies {
     }
   }
 
-  testImplementation(kotlin("test"))
   // In-memory FileSystem for tests; okio itself comes transitively via `common:io`.
   testImplementation(libs.okio.fakefilesystem)
 

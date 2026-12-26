@@ -47,8 +47,8 @@ density cases. Source and all captures are committed beside these images.
 ```sh
 ./gradlew :screen-model:jvmTest :screen-model:compileKotlinWasmJs :gradle-plugin:preview-discovery:test
 ./gradlew :gradle-plugin:functionalTest \
-  --tests '*ScreenGeneratorCompileFunctionalTest.reusable composables*' \
-  --tests '*ScreenGeneratorCompileFunctionalTest.typed repetition*'
+  --tests '*ScreenGeneratorCompileFunctionalTest*reusable composables*' \
+  --tests '*ScreenGeneratorCompileFunctionalTest*typed repetition*'
 ```
 
 Value parameters currently use concrete non-generic, non-nullable types. Callbacks have no value

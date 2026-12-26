@@ -1,31 +1,18 @@
 package ee.schimke.composeai.render.matrix
 
 import com.google.common.truth.Truth.assertThat
+import de.infix.testBalloon.framework.core.testSuite
 import java.awt.Color
 import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
 import javax.imageio.ImageIO
-import org.junit.Test
 
-class ContactSheetTest {
-  private fun pngOf(w: Int, h: Int, color: Color): ByteArray {
-    val img = BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB)
-    val g = img.createGraphics()
-    g.color = color
-    g.fillRect(0, 0, w, h)
-    g.dispose()
-    val out = ByteArrayOutputStream()
-    ImageIO.write(img, "png", out)
-    return out.toByteArray()
-  }
-
-  @Test
-  fun `empty input returns null`() {
+val ContactSheetTest by testSuite {
+  test("empty input returns null") {
     assertThat(ContactSheet.stitch(emptyList())).isNull()
   }
 
-  @Test
-  fun `stitches cells into a single decodable grid larger than any one tile`() {
+  test("stitches cells into a single decodable grid larger than any one tile") {
     val cells =
       listOf(
         ContactSheet.Cell("light", pngOf(40, 30, Color.RED)),
@@ -41,8 +28,7 @@ class ContactSheetTest {
     assertThat(decoded.height).isGreaterThan(30)
   }
 
-  @Test
-  fun `an undecodable cell renders a placeholder without failing the sheet`() {
+  test("an undecodable cell renders a placeholder without failing the sheet") {
     val cells =
       listOf(
         ContactSheet.Cell("good", pngOf(40, 30, Color.RED)),
@@ -52,4 +38,15 @@ class ContactSheetTest {
     assertThat(sheet).isNotNull()
     assertThat(ImageIO.read(sheet!!.inputStream())).isNotNull()
   }
+}
+
+private fun pngOf(w: Int, h: Int, color: Color): ByteArray {
+  val img = BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB)
+  val g = img.createGraphics()
+  g.color = color
+  g.fillRect(0, 0, w, h)
+  g.dispose()
+  val out = ByteArrayOutputStream()
+  ImageIO.write(img, "png", out)
+  return out.toByteArray()
 }

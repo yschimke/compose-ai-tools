@@ -1,12 +1,11 @@
 package ee.schimke.composeai.plugin
 
 import com.google.common.truth.Truth.assertThat
+import de.infix.testBalloon.framework.core.testSuite
+import ee.schimke.composeai.testsupport.TempFolder
+import ee.schimke.composeai.testsupport.skipUnless
 import java.io.File
 import org.gradle.testkit.runner.GradleRunner
-import org.junit.Assume.assumeTrue
-import org.junit.Rule
-import org.junit.Test
-import org.junit.rules.TemporaryFolder
 
 /**
  * The plugin must never realize tasks it does not depend on. AGP 9.5 registers
@@ -20,85 +19,64 @@ import org.junit.rules.TemporaryFolder
  * 9.5 on the AGP version the plugin builds against. A `--dry-run` builds the full task graph (where
  * the failure happened) without compiling or rendering.
  */
-class UnrealizedTasksFunctionalTest {
+val UnrealizedTasksFunctionalTest by testSuite {
+  testFixture {
+    object {
+      val tempDir = TempFolder()
 
-  @get:Rule val tempDir = TemporaryFolder()
+      /** Same AGP + Compose compiler classloader arrangement as [DaemonBootstrapFunctionalTest]. */
+      fun androidPluginClasspath(): List<File> {
+        val metadata = java.util.Properties()
+        object {}
+          .javaClass
+          .classLoader
+          .getResourceAsStream("plugin-under-test-metadata.properties")!!
+          .use {
+            metadata.load(it)
+          }
+        val plugin = metadata.getProperty("implementation-classpath").split(File.pathSeparator)
+        val android =
+          System.getProperty("ee.schimke.composeai.functionalTest.androidPluginClasspath", "")
+            .split(File.pathSeparator)
+            .filter { it.isNotBlank() }
+        return (plugin + android).map(::File)
+      }
 
-  @Test
-  fun `android preview tasks build their graph without realizing unrelated tasks`() {
-    val projectDir = createAndroidTestProject()
-
-    val result =
-      GradleRunner.create()
-        .withProjectDir(projectDir)
-        .withArguments(
-          "composePreviewDiscover",
-          "composePreviewRender",
-          "composePreviewRenderAll",
-          "composePreviewCompile",
-          "--dry-run",
-          "--stacktrace",
-        )
-        .withPluginClasspath(androidPluginClasspath())
-        .build()
-
-    assertThat(result.output).doesNotContain(REALIZED_MARKER)
-    assertThat(result.output).contains(":composePreviewDiscover SKIPPED")
-    assertThat(result.output).contains(":composePreviewRender SKIPPED")
-    // The name-filtered dependencies still resolve to the real producers.
-    assertThat(result.output).contains(":compileDebugKotlin SKIPPED")
-    assertThat(result.output).contains(":generateDebugUnitTestConfig SKIPPED")
-  }
-
-  /** Same AGP + Compose compiler classloader arrangement as [DaemonBootstrapFunctionalTest]. */
-  private fun androidPluginClasspath(): List<File> {
-    val metadata = java.util.Properties()
-    javaClass.classLoader.getResourceAsStream("plugin-under-test-metadata.properties")!!.use {
-      metadata.load(it)
-    }
-    val plugin = metadata.getProperty("implementation-classpath").split(File.pathSeparator)
-    val android =
-      System.getProperty("ee.schimke.composeai.functionalTest.androidPluginClasspath", "")
-        .split(File.pathSeparator)
-        .filter { it.isNotBlank() }
-    return (plugin + android).map(::File)
-  }
-
-  private fun createAndroidTestProject(): File {
-    val androidSdkDir = System.getProperty("ee.schimke.composeai.functionalTest.androidSdkDir", "")
-    assumeTrue(
-      "Skipping: no Android SDK reachable via ANDROID_HOME / local.properties",
-      androidSdkDir.isNotBlank() && File(androidSdkDir).isDirectory,
-    )
-    val projectDir = tempDir.root
-
-    File(projectDir, "settings.gradle.kts")
-      .writeText(
-        """
-        pluginManagement {
-            repositories {
-                google()
-                gradlePluginPortal()
-                mavenCentral()
-            }
+      fun createAndroidTestProject(): File {
+        val androidSdkDir =
+          System.getProperty("ee.schimke.composeai.functionalTest.androidSdkDir", "")
+        skipUnless(androidSdkDir.isNotBlank() && File(androidSdkDir).isDirectory) {
+          "Skipping: no Android SDK reachable via ANDROID_HOME / local.properties"
         }
-        dependencyResolutionManagement {
-            repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
-            repositories {
-                google()
-                mavenCentral()
+        val projectDir = tempDir.root
+
+        File(projectDir, "settings.gradle.kts")
+          .writeText(
+            """
+            pluginManagement {
+                repositories {
+                    google()
+                    gradlePluginPortal()
+                    mavenCentral()
+                }
             }
-        }
-        rootProject.name = "unrealized-tasks-android-test"
-        """
-          .trimIndent(),
-      )
+            dependencyResolutionManagement {
+                repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+                repositories {
+                    google()
+                    mavenCentral()
+                }
+            }
+            rootProject.name = "unrealized-tasks-android-test"
+            """
+              .trimIndent(),
+          )
 
-    File(projectDir, "local.properties").writeText("sdk.dir=$androidSdkDir\n")
+        File(projectDir, "local.properties").writeText("sdk.dir=$androidSdkDir\n")
 
-    File(projectDir, "build.gradle.kts")
-      .writeText(
-        """
+        File(projectDir, "build.gradle.kts")
+          .writeText(
+            """
         plugins {
             id("com.android.application")
             id("org.jetbrains.kotlin.plugin.compose")
@@ -132,50 +110,79 @@ class UnrealizedTasksFunctionalTest {
             throw GradleException("$REALIZED_MARKER")
         }
         """
-          .trimIndent(),
-      )
+              .trimIndent(),
+          )
 
-    File(projectDir, "gradle.properties")
-      .writeText(
-        """
-        org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
-        android.useAndroidX=true
-        """
-          .trimIndent(),
-      )
+        File(projectDir, "gradle.properties")
+          .writeText(
+            """
+            org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
+            android.useAndroidX=true
+            """
+              .trimIndent(),
+          )
 
-    File(projectDir, "src/main").mkdirs()
-    File(projectDir, "src/main/AndroidManifest.xml").writeText("<manifest />\n")
+        File(projectDir, "src/main").mkdirs()
+        File(projectDir, "src/main/AndroidManifest.xml").writeText("<manifest />\n")
 
-    val srcDir = File(projectDir, "src/main/kotlin/ee/schimke/composeai/functionaltest")
-    srcDir.mkdirs()
-    File(srcDir, "Previews.kt")
-      .writeText(
-        """
-        package ee.schimke.composeai.functionaltest
+        val srcDir = File(projectDir, "src/main/kotlin/ee/schimke/composeai/functionaltest")
+        srcDir.mkdirs()
+        File(srcDir, "Previews.kt")
+          .writeText(
+            """
+            package ee.schimke.composeai.functionaltest
 
-        import androidx.compose.foundation.background
-        import androidx.compose.foundation.layout.Box
-        import androidx.compose.foundation.layout.size
-        import androidx.compose.runtime.Composable
-        import androidx.compose.ui.Modifier
-        import androidx.compose.ui.graphics.Color
-        import androidx.compose.ui.tooling.preview.Preview
-        import androidx.compose.ui.unit.dp
+            import androidx.compose.foundation.background
+            import androidx.compose.foundation.layout.Box
+            import androidx.compose.foundation.layout.size
+            import androidx.compose.runtime.Composable
+            import androidx.compose.ui.Modifier
+            import androidx.compose.ui.graphics.Color
+            import androidx.compose.ui.tooling.preview.Preview
+            import androidx.compose.ui.unit.dp
 
-        @Preview
-        @Composable
-        fun RedBoxPreview() {
-            Box(modifier = Modifier.size(100.dp).background(Color.Red))
-        }
-        """
-          .trimIndent(),
-      )
+            @Preview
+            @Composable
+            fun RedBoxPreview() {
+                Box(modifier = Modifier.size(100.dp).background(Color.Red))
+            }
+            """
+              .trimIndent(),
+          )
 
-    return projectDir
+        return projectDir
+      }
+    }
   }
+    .closeWith {
+      tempDir.close()
+    }
+    .asContextForEach {
+      test("android preview tasks build their graph without realizing unrelated tasks") {
+        val projectDir = createAndroidTestProject()
 
-  private companion object {
-    const val REALIZED_MARKER = "unrelated task was realized"
-  }
+        val result =
+          GradleRunner.create()
+            .withProjectDir(projectDir)
+            .withArguments(
+              "composePreviewDiscover",
+              "composePreviewRender",
+              "composePreviewRenderAll",
+              "composePreviewCompile",
+              "--dry-run",
+              "--stacktrace",
+            )
+            .withPluginClasspath(androidPluginClasspath())
+            .build()
+
+        assertThat(result.output).doesNotContain(REALIZED_MARKER)
+        assertThat(result.output).contains(":composePreviewDiscover SKIPPED")
+        assertThat(result.output).contains(":composePreviewRender SKIPPED")
+        // The name-filtered dependencies still resolve to the real producers.
+        assertThat(result.output).contains(":compileDebugKotlin SKIPPED")
+        assertThat(result.output).contains(":generateDebugUnitTestConfig SKIPPED")
+      }
+    }
 }
+
+private const val REALIZED_MARKER = "unrelated task was realized"

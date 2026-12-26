@@ -1,43 +1,15 @@
 package ee.schimke.composeai.discovery
 
+import de.infix.testBalloon.framework.core.testSuite
 import java.io.File
 import kotlin.io.path.createTempDirectory
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
-class AppTourDiscoveryTest {
-
-  private val manifestXml =
-    """
-    <?xml version="1.0" encoding="utf-8"?>
-    <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-        package="com.example.app">
-        <application android:label="Sample">
-            <activity android:name=".MainActivity" android:exported="true">
-                <intent-filter>
-                    <action android:name="android.intent.action.MAIN" />
-                    <category android:name="android.intent.category.LAUNCHER" />
-                </intent-filter>
-            </activity>
-            <activity android:name="com.example.app.DetailActivity" android:label="Detail">
-                <intent-filter>
-                    <action android:name="android.intent.action.VIEW" />
-                    <category android:name="android.intent.category.DEFAULT" />
-                    <data android:scheme="sample" android:host="detail" />
-                </intent-filter>
-            </activity>
-            <activity android:name=".DisabledActivity" android:enabled="false" />
-            <receiver android:name=".SomeReceiver" />
-        </application>
-    </manifest>
-    """
-      .trimIndent()
-
-  @Test
-  fun `parses activities with launcher flag and intent filters`() {
+val AppTourDiscoveryTest by testSuite {
+  test("parses activities with launcher flag and intent filters") {
     val activities = AppTourDiscovery.parseManifestActivities(manifestXml.byteInputStream())
 
     assertEquals(2, activities.size)
@@ -57,13 +29,11 @@ class AppTourDiscoveryTest {
     assertEquals(listOf("detail"), filter.dataHosts)
   }
 
-  @Test
-  fun `malformed manifest yields empty list`() {
+  test("malformed manifest yields empty list") {
     assertTrue(AppTourDiscovery.parseManifestActivities("<manifest".byteInputStream()).isEmpty())
   }
 
-  @Test
-  fun `activity previews mark only non-launcher captures optional`() {
+  test("activity previews mark only non-launcher captures optional") {
     val activities = AppTourDiscovery.parseManifestActivities(manifestXml.byteInputStream())
     val previews = AppTourDiscovery.buildActivityPreviews(activities, isWear = false)
 
@@ -78,8 +48,7 @@ class AppTourDiscoveryTest {
     assertTrue(detail.captures.single().optional)
   }
 
-  @Test
-  fun `tour spec becomes an APP_TOUR preview with a synthesized launch step`() {
+  test("tour spec becomes an APP_TOUR preview with a synthesized launch step") {
     val dir = createTempDirectory("tours").toFile()
     val spec = File(dir, "checkout.json")
     spec.writeText(
@@ -126,8 +95,7 @@ class AppTourDiscoveryTest {
     assertEquals("sample://detail", tour.captures[3].tourStep?.intent?.data)
   }
 
-  @Test
-  fun `tour without start intent and no launcher is skipped with a warning`() {
+  test("tour without start intent and no launcher is skipped with a warning") {
     val dir = createTempDirectory("tours").toFile()
     val spec = File(dir, "orphan.json")
     spec.writeText("""{ "steps": [ { "label": "x", "back": true } ] }""")
@@ -145,8 +113,7 @@ class AppTourDiscoveryTest {
     assertEquals(1, warnings.size)
   }
 
-  @Test
-  fun `library-injected activities are dropped`() {
+  test("library-injected activities are dropped") {
     // A merged manifest carries every library's activities alongside the app's own. None of them
     // are app screens; Firebase Auth's two headless trampolines in particular NPE on launch and
     // used to land in the Confetti catalogs as permanently-broken cards.
@@ -180,8 +147,7 @@ class AppTourDiscoveryTest {
     )
   }
 
-  @Test
-  fun `an app that owns a library-adjacent namespace keeps its own activities`() {
+  test("an app that owns a library-adjacent namespace keeps its own activities") {
     // The exclusion list matches by prefix, so it has to name LIBRARY namespaces, never whole
     // vendor ones. Now in Android really does ship as `com.google.samples.apps.nowinandroid`: a
     // bare `com.google.` prefix would classify every one of its screens as library-injected and
@@ -214,33 +180,7 @@ class AppTourDiscoveryTest {
     )
   }
 
-  private val spatialManifestXml =
-    """
-    <?xml version="1.0" encoding="utf-8"?>
-    <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-        package="com.example.quest">
-        <application>
-            <activity android:name=".QuestActivity" android:exported="true">
-                <meta-data android:name="com.meta.spatial.sdk.Theme" android:value="true" />
-                <intent-filter>
-                    <action android:name="android.intent.action.MAIN" />
-                    <category android:name="android.intent.category.LAUNCHER" />
-                </intent-filter>
-            </activity>
-            <activity android:name=".SpatialPanelActivity">
-                <meta-data android:name="ee.schimke.composeai.preview.skip" android:value="true" />
-            </activity>
-            <activity android:name=".NotSkippedActivity">
-                <meta-data android:name="ee.schimke.composeai.preview.skip" android:value="false" />
-            </activity>
-            <activity android:name="com.example.quest.SettingsActivity" />
-        </application>
-    </manifest>
-    """
-      .trimIndent()
-
-  @Test
-  fun `skip meta-data drops the activity preview but keeps the activity`() {
+  test("skip meta-data drops the activity preview but keeps the activity") {
     val activities = AppTourDiscovery.parseManifestActivities(spatialManifestXml.byteInputStream())
 
     assertEquals(4, activities.size)
@@ -260,8 +200,7 @@ class AppTourDiscoveryTest {
     )
   }
 
-  @Test
-  fun `excludeActivities drops matching activity previews, launcher included`() {
+  test("excludeActivities drops matching activity previews, launcher included") {
     val activities = AppTourDiscovery.parseManifestActivities(spatialManifestXml.byteInputStream())
 
     val previews =
@@ -278,19 +217,17 @@ class AppTourDiscoveryTest {
     )
   }
 
-  @Test
-  fun `the skip flag is not written to previews json`() {
+  test("the skip flag is not written to previews json") {
     val activity = ManifestActivity(className = "com.example.A", skipPreview = true)
     val encoded =
       kotlinx.serialization.json
         .Json { encodeDefaults = true }
         .encodeToString(ManifestActivity.serializer(), activity)
 
-    assertFalse(encoded, encoded.contains("skipPreview"))
+    assertFalse(encoded.contains("skipPreview"), encoded)
   }
 
-  @Test
-  fun `resolveActivityClassName resolves relative and bare names against the package`() {
+  test("resolveActivityClassName resolves relative and bare names against the package") {
     val pkg = "com.example.quest"
     assertEquals(
       "com.example.quest.QuestActivity",
@@ -311,8 +248,7 @@ class AppTourDiscoveryTest {
     )
   }
 
-  @Test
-  fun `discovery honours excludeActivities and still tours an excluded launcher`() {
+  test("discovery honours excludeActivities and still tours an excluded launcher") {
     val dir = createTempDirectory("exclude-activities").toFile()
     val manifest = File(dir, "AndroidManifest.xml").apply { writeText(spatialManifestXml) }
     val tour =
@@ -338,9 +274,9 @@ class AppTourDiscoveryTest {
 
     val result = outcome as PreviewDiscovery.Outcome.Success
     val ids = result.manifest.previews.map { it.id }
-    assertFalse(ids.toString(), "activity__QuestActivity" in ids)
-    assertFalse(ids.toString(), "activity__SpatialPanelActivity" in ids)
-    assertTrue(ids.toString(), "activity__SettingsActivity" in ids)
+    assertFalse("activity__QuestActivity" in ids, ids.toString())
+    assertFalse("activity__SpatialPanelActivity" in ids, ids.toString())
+    assertTrue("activity__SettingsActivity" in ids, ids.toString())
     // The index keeps every entry point, and the tour's default start is still the launcher.
     assertEquals(4, result.manifest.activities.size)
     val tourPreview = result.manifest.previews.single { it.id == "apptour__home" }
@@ -350,3 +286,54 @@ class AppTourDiscoveryTest {
     )
   }
 }
+
+private val manifestXml =
+  """
+  <?xml version="1.0" encoding="utf-8"?>
+  <manifest xmlns:android="http://schemas.android.com/apk/res/android"
+      package="com.example.app">
+      <application android:label="Sample">
+          <activity android:name=".MainActivity" android:exported="true">
+              <intent-filter>
+                  <action android:name="android.intent.action.MAIN" />
+                  <category android:name="android.intent.category.LAUNCHER" />
+              </intent-filter>
+          </activity>
+          <activity android:name="com.example.app.DetailActivity" android:label="Detail">
+              <intent-filter>
+                  <action android:name="android.intent.action.VIEW" />
+                  <category android:name="android.intent.category.DEFAULT" />
+                  <data android:scheme="sample" android:host="detail" />
+              </intent-filter>
+          </activity>
+          <activity android:name=".DisabledActivity" android:enabled="false" />
+          <receiver android:name=".SomeReceiver" />
+      </application>
+  </manifest>
+  """
+    .trimIndent()
+
+private val spatialManifestXml =
+  """
+  <?xml version="1.0" encoding="utf-8"?>
+  <manifest xmlns:android="http://schemas.android.com/apk/res/android"
+      package="com.example.quest">
+      <application>
+          <activity android:name=".QuestActivity" android:exported="true">
+              <meta-data android:name="com.meta.spatial.sdk.Theme" android:value="true" />
+              <intent-filter>
+                  <action android:name="android.intent.action.MAIN" />
+                  <category android:name="android.intent.category.LAUNCHER" />
+              </intent-filter>
+          </activity>
+          <activity android:name=".SpatialPanelActivity">
+              <meta-data android:name="ee.schimke.composeai.preview.skip" android:value="true" />
+          </activity>
+          <activity android:name=".NotSkippedActivity">
+              <meta-data android:name="ee.schimke.composeai.preview.skip" android:value="false" />
+          </activity>
+          <activity android:name="com.example.quest.SettingsActivity" />
+      </application>
+  </manifest>
+  """
+    .trimIndent()

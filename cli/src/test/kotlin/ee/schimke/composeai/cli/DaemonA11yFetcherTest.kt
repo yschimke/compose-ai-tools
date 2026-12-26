@@ -1,5 +1,6 @@
 package ee.schimke.composeai.cli
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.daemon.protocol.ChangeType
 import ee.schimke.composeai.daemon.protocol.DataFetchParams
 import ee.schimke.composeai.daemon.protocol.DataFetchResult
@@ -36,7 +37,6 @@ import ee.schimke.composeai.render.session.RenderSessionConfig
 import ee.schimke.composeai.render.session.RenderSessionException
 import ee.schimke.composeai.render.session.RenderSessionFactory
 import java.io.File
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
@@ -52,18 +52,8 @@ import kotlinx.serialization.json.put
  * a11y/atf payloads, the fetcher writes `accessibility.json` in the shape [A11yReportRenderer]
  * reads — one entry per preview, in input order, findings preserved.
  */
-class DaemonA11yFetcherTest {
-
-  /** Plain declared previews — no `--permutations` in play, so entry id == fetch id. */
-  private fun declared(vararg ids: String): List<ReportCommand.RequestedPreview> = ids.map {
-    ReportCommand.RequestedPreview(previewId = it, entryId = it)
-  }
-
-  private fun newTempFolder(prefix: String): File =
-    java.nio.file.Files.createTempDirectory(prefix).toFile().also { it.deleteOnExit() }
-
-  @Test
-  fun `writes accessibility report with one entry per preview`() {
+val DaemonA11yFetcherTest by testSuite {
+  test("writes accessibility report with one entry per preview") {
     val projectDir = newTempFolder("module")
     File(projectDir, "build/compose-previews").mkdirs()
     File(projectDir, "build/compose-previews/daemon-launch.json").writeText("{}")
@@ -73,7 +63,7 @@ class DaemonA11yFetcherTest {
         "AlphaPreview" to atfPayload(listOf(finding("ERROR", "TouchTargetSize", "too small"))),
         "BetaPreview" to atfPayload(emptyList()),
       )
-    val fetcher = DaemonA11yFetcher(factory = FakeFactory(payloads))
+    val fetcher = DaemonA11yFetcher(factory = DaemonA11yFetcherFakeFactory(payloads))
 
     val outcome =
       fetcher.fetch(
@@ -86,7 +76,7 @@ class DaemonA11yFetcherTest {
     assertTrue(outcome is DaemonA11yFetcher.Outcome.Ok, "expected Ok, got $outcome")
     assertTrue(outcome.atfAvailable, "expected atfAvailable=true on successful fetches")
     val report =
-      Companion.json.decodeFromString(
+      json.decodeFromString(
         AccessibilityReport.serializer(),
         File(projectDir, "build/compose-previews/accessibility.json").readText(),
       )
@@ -99,8 +89,7 @@ class DaemonA11yFetcherTest {
     assertEquals(0, report.entries[1].findings.size)
   }
 
-  @Test
-  fun `preserves per-node ref from a11y-hierarchy into the aggregated report`() {
+  test("preserves per-node ref from a11y-hierarchy into the aggregated report") {
     // The AccessibilityNode mirror must carry `ref`, or stable handles drop out of `compose-preview
     // a11y` output.
     val projectDir = newTempFolder("module-ref")
@@ -114,7 +103,9 @@ class DaemonA11yFetcherTest {
       )
 
     val fetcher =
-      DaemonA11yFetcher(factory = FakeFactory(mapOf("AlphaPreview" to atfPayload(emptyList()))))
+      DaemonA11yFetcher(
+        factory = DaemonA11yFetcherFakeFactory(mapOf("AlphaPreview" to atfPayload(emptyList()))),
+      )
     val outcome =
       fetcher.fetch(
         projectDir = projectDir,
@@ -125,17 +116,18 @@ class DaemonA11yFetcherTest {
 
     assertTrue(outcome is DaemonA11yFetcher.Outcome.Ok, "expected Ok, got $outcome")
     val report =
-      Companion.json.decodeFromString(
+      json.decodeFromString(
         AccessibilityReport.serializer(),
         File(projectDir, "build/compose-previews/accessibility.json").readText(),
       )
     assertEquals("a/role:Button[0]", report.entries.single().nodes.single().ref)
   }
 
-  @Test
-  fun `returns DescriptorMissing when daemon-launch_json is absent and writes atf-unavailable sidecar`() {
+  test(
+    "returns DescriptorMissing when daemon-launch_json is absent and writes atf-unavailable sidecar",
+  ) {
     val projectDir = newTempFolder("module-no-descriptor")
-    val fetcher = DaemonA11yFetcher(factory = FakeFactory(emptyMap()))
+    val fetcher = DaemonA11yFetcher(factory = DaemonA11yFetcherFakeFactory(emptyMap()))
 
     val outcome =
       fetcher.fetch(
@@ -150,21 +142,22 @@ class DaemonA11yFetcherTest {
     // module tried" from "descriptor missing".
     val reportFile = File(projectDir, "build/compose-previews/accessibility.json")
     assertTrue(reportFile.exists(), "expected an atf-unavailable sidecar")
-    val report =
-      Companion.json.decodeFromString(AccessibilityReport.serializer(), reportFile.readText())
+    val report = json.decodeFromString(AccessibilityReport.serializer(), reportFile.readText())
     assertEquals(A11Y_REPORT_STATUS_ATF_UNAVAILABLE, report.status)
     assertEquals(emptyList(), report.entries.map { it.previewId })
   }
 
-  @Test
-  fun `stamps atf-unavailable status when every per-preview fetch errors`() {
+  test("stamps atf-unavailable status when every per-preview fetch errors") {
     val projectDir = newTempFolder("module-fetches-fail")
     File(projectDir, "build/compose-previews").mkdirs()
     File(projectDir, "build/compose-previews/daemon-launch.json").writeText("{}")
 
     // A null payload simulates an errored fetch (the production fetcher maps exceptions to null).
     val fetcher =
-      DaemonA11yFetcher(factory = FakeFactory(mapOf("AlphaPreview" to null, "BetaPreview" to null)))
+      DaemonA11yFetcher(
+        factory =
+          DaemonA11yFetcherFakeFactory(mapOf("AlphaPreview" to null, "BetaPreview" to null)),
+      )
 
     val outcome =
       fetcher.fetch(
@@ -177,15 +170,14 @@ class DaemonA11yFetcherTest {
     assertTrue(outcome is DaemonA11yFetcher.Outcome.Ok, "expected Ok, got $outcome")
     assertFalse(outcome.atfAvailable, "no fetches succeeded → atfAvailable should be false")
     val report =
-      Companion.json.decodeFromString(
+      json.decodeFromString(
         AccessibilityReport.serializer(),
         File(projectDir, "build/compose-previews/accessibility.json").readText(),
       )
     assertEquals(A11Y_REPORT_STATUS_ATF_UNAVAILABLE, report.status)
   }
 
-  @Test
-  fun `partial fetch success leaves status null`() {
+  test("partial fetch success leaves status null") {
     val projectDir = newTempFolder("module-partial")
     File(projectDir, "build/compose-previews").mkdirs()
     File(projectDir, "build/compose-previews/daemon-launch.json").writeText("{}")
@@ -193,7 +185,9 @@ class DaemonA11yFetcherTest {
     val fetcher =
       DaemonA11yFetcher(
         factory =
-          FakeFactory(mapOf("AlphaPreview" to atfPayload(emptyList()), "BetaPreview" to null)),
+          DaemonA11yFetcherFakeFactory(
+            mapOf("AlphaPreview" to atfPayload(emptyList()), "BetaPreview" to null),
+          ),
       )
 
     val outcome =
@@ -207,7 +201,7 @@ class DaemonA11yFetcherTest {
     assertTrue(outcome is DaemonA11yFetcher.Outcome.Ok, "expected Ok, got $outcome")
     assertTrue(outcome.atfAvailable, "one successful fetch is enough to keep atfAvailable=true")
     val report =
-      Companion.json.decodeFromString(
+      json.decodeFromString(
         AccessibilityReport.serializer(),
         File(projectDir, "build/compose-previews/accessibility.json").readText(),
       )
@@ -215,14 +209,12 @@ class DaemonA11yFetcherTest {
   }
 
   // ---------- permutations are fetched at their own overrides (#3762) ----------
-
-  @Test
-  fun `a permutation is addressed as its declared preview and filed under its own id`() {
+  test("a permutation is addressed as its declared preview and filed under its own id") {
     val projectDir = newTempFolder("module-permutation")
     File(projectDir, "build/compose-previews").mkdirs()
     File(projectDir, "build/compose-previews/daemon-launch.json").writeText("{}")
 
-    val factory = FakeFactory(mapOf("Foo" to atfPayload(emptyList())))
+    val factory = DaemonA11yFetcherFakeFactory(mapOf("Foo" to atfPayload(emptyList())))
     val outcome =
       DaemonA11yFetcher(factory = factory)
         .fetch(
@@ -265,8 +257,7 @@ class DaemonA11yFetcherTest {
     )
   }
 
-  @Test
-  fun `the declared preview is fetched last so its artefacts are the ones left on disk`() {
+  test("the declared preview is fetched last so its artefacts are the ones left on disk") {
     val projectDir = newTempFolder("module-permutation-order")
     File(projectDir, "build/compose-previews").mkdirs()
     File(projectDir, "build/compose-previews/daemon-launch.json").writeText("{}")
@@ -275,7 +266,7 @@ class DaemonA11yFetcherTest {
     // Like the daemon, every render writes to `data/<previewId>/` keyed by the addressed id, which
     // is why permutations collide.
     val factory =
-      FakeFactory(
+      DaemonA11yFetcherFakeFactory(
         payloads = mapOf("Foo" to atfPayload(emptyList())),
         onFetch = { _, ordinal ->
           dataDir.mkdirs()
@@ -313,8 +304,7 @@ class DaemonA11yFetcherTest {
     )
   }
 
-  @Test
-  fun `each permutation keeps the findings of its own render`() {
+  test("each permutation keeps the findings of its own render") {
     val projectDir = newTempFolder("module-permutation-findings")
     File(projectDir, "build/compose-previews").mkdirs()
     File(projectDir, "build/compose-previews/daemon-launch.json").writeText("{}")
@@ -322,7 +312,7 @@ class DaemonA11yFetcherTest {
     // Findings come back inline, so they are per-render. Call 1 is the permutation, call 2 the
     // base.
     val factory =
-      FakeFactory(
+      DaemonA11yFetcherFakeFactory(
         payloads = emptyMap(),
         payloadByCall =
           mapOf(
@@ -359,13 +349,12 @@ class DaemonA11yFetcherTest {
     )
   }
 
-  @Test
-  fun `the declared preview is re-rendered at its own configuration after a permutation`() {
+  test("the declared preview is re-rendered at its own configuration after a permutation") {
     val projectDir = newTempFolder("module-permutation-force-base")
     File(projectDir, "build/compose-previews").mkdirs()
     File(projectDir, "build/compose-previews/daemon-launch.json").writeText("{}")
 
-    val factory = FakeFactory(mapOf("Foo" to atfPayload(emptyList())))
+    val factory = DaemonA11yFetcherFakeFactory(mapOf("Foo" to atfPayload(emptyList())))
     DaemonA11yFetcher(factory = factory)
       .fetch(
         projectDir = projectDir,
@@ -392,13 +381,12 @@ class DaemonA11yFetcherTest {
     )
   }
 
-  @Test
-  fun `a permutation-only request still restores the declared preview's render`() {
+  test("a permutation-only request still restores the declared preview's render") {
     val projectDir = newTempFolder("module-permutation-only")
     File(projectDir, "build/compose-previews").mkdirs()
     File(projectDir, "build/compose-previews/daemon-launch.json").writeText("{}")
 
-    val factory = FakeFactory(mapOf("Foo" to atfPayload(emptyList())))
+    val factory = DaemonA11yFetcherFakeFactory(mapOf("Foo" to atfPayload(emptyList())))
     DaemonA11yFetcher(factory = factory)
       .fetch(
         projectDir = projectDir,
@@ -433,8 +421,7 @@ class DaemonA11yFetcherTest {
     )
   }
 
-  @Test
-  fun `a failed permutation does not inherit the previous permutation's artefacts`() {
+  test("a failed permutation does not inherit the previous permutation's artefacts") {
     val projectDir = newTempFolder("module-permutation-failed-snapshot")
     File(projectDir, "build/compose-previews").mkdirs()
     File(projectDir, "build/compose-previews/daemon-launch.json").writeText("{}")
@@ -442,7 +429,7 @@ class DaemonA11yFetcherTest {
 
     // The second fetch errors, so `data/Foo/` still holds the first permutation's overlay.
     val factory =
-      FakeFactory(
+      DaemonA11yFetcherFakeFactory(
         payloads = emptyMap(),
         payloadByCall =
           mapOf(1 to atfPayload(emptyList()), 2 to null, 3 to atfPayload(emptyList())),
@@ -479,8 +466,7 @@ class DaemonA11yFetcherTest {
     assertNull(readReport(projectDir).entries.single { it.previewId == "Foo_rtl" }.annotatedPath)
   }
 
-  @Test
-  fun `a snapshot drops a stale artefact the latest render did not produce`() {
+  test("a snapshot drops a stale artefact the latest render did not produce") {
     val projectDir = newTempFolder("module-permutation-stale-snapshot")
     File(projectDir, "build/compose-previews").mkdirs()
     File(projectDir, "build/compose-previews/daemon-launch.json").writeText("{}")
@@ -492,7 +478,7 @@ class DaemonA11yFetcherTest {
     // A hierarchy but no overlay: the earlier run's PNG must be removed, or `annotatedPath` points
     // at the wrong render.
     val factory =
-      FakeFactory(
+      DaemonA11yFetcherFakeFactory(
         payloads = mapOf("Foo" to atfPayload(emptyList())),
         onFetch = { _, _ ->
           dataDir.mkdirs()
@@ -517,15 +503,14 @@ class DaemonA11yFetcherTest {
     assertNull(readReport(projectDir).entries.single().annotatedPath)
   }
 
-  @Test
-  fun `a permutation whose overrides collapse to the base is still forced`() {
+  test("a permutation whose overrides collapse to the base is still forced") {
     val projectDir = newTempFolder("module-permutation-no-op")
     File(projectDir, "build/compose-previews").mkdirs()
     File(projectDir, "build/compose-previews/daemon-launch.json").writeText("{}")
 
     // A `_fontscale-2x` variant whose params equal the base's gets null overrides; unforced it
     // would serve the previous permutation's cached file.
-    val factory = FakeFactory(mapOf("Foo" to atfPayload(emptyList())))
+    val factory = DaemonA11yFetcherFakeFactory(mapOf("Foo" to atfPayload(emptyList())))
     DaemonA11yFetcher(factory = factory)
       .fetch(
         projectDir = projectDir,
@@ -549,8 +534,7 @@ class DaemonA11yFetcherTest {
     assertNull(noOp?.get(DataFetchParams.PARAM_OVERRIDES), "...at the base configuration")
   }
 
-  @Test
-  fun `a failed restore discards the permutation's artefacts instead of filing them as the base`() {
+  test("a failed restore discards the permutation's artefacts instead of filing them as the base") {
     val projectDir = newTempFolder("module-permutation-restore-fails")
     File(projectDir, "build/compose-previews").mkdirs()
     File(projectDir, "build/compose-previews/daemon-launch.json").writeText("{}")
@@ -559,7 +543,7 @@ class DaemonA11yFetcherTest {
     // The permutation's artefacts (including `a11y-atf.json`) land under `Foo`, then the restoring
     // fetch errors.
     val factory =
-      FakeFactory(
+      DaemonA11yFetcherFakeFactory(
         payloads = emptyMap(),
         payloadByCall = mapOf(1 to atfPayload(emptyList()), 2 to null),
         onFetch = { _, ordinal ->
@@ -597,8 +581,7 @@ class DaemonA11yFetcherTest {
     )
   }
 
-  @Test
-  fun `artefacts survive when no permutation ever rendered`() {
+  test("artefacts survive when no permutation ever rendered") {
     val projectDir = newTempFolder("module-permutation-none-rendered")
     File(projectDir, "build/compose-previews").mkdirs()
     File(projectDir, "build/compose-previews/daemon-launch.json").writeText("{}")
@@ -609,7 +592,7 @@ class DaemonA11yFetcherTest {
 
     // Every fetch fails, so no render happened and `data/Foo/` is still Foo's own; deleting it
     // would lose a valid cache and strand a carried entry.
-    DaemonA11yFetcher(factory = FakeFactory(mapOf("Foo" to null)))
+    DaemonA11yFetcher(factory = DaemonA11yFetcherFakeFactory(mapOf("Foo" to null)))
       .fetch(
         projectDir = projectDir,
         modulePath = "",
@@ -629,8 +612,7 @@ class DaemonA11yFetcherTest {
     assertEquals(emptyList(), base.findings)
   }
 
-  @Test
-  fun `a failed restore rolls back to the base's own render, not to nothing`() {
+  test("a failed restore rolls back to the base's own render, not to nothing") {
     val projectDir = newTempFolder("module-permutation-rollback")
     File(projectDir, "build/compose-previews").mkdirs()
     File(projectDir, "build/compose-previews/daemon-launch.json").writeText("{}")
@@ -650,7 +632,7 @@ class DaemonA11yFetcherTest {
 
     // The permutation renders as `Foo` and overwrites its artefacts; the restoring fetch errors.
     val factory =
-      FakeFactory(
+      DaemonA11yFetcherFakeFactory(
         payloads = emptyMap(),
         payloadByCall = mapOf(1 to atfPayload(emptyList()), 2 to null),
         onFetch = { _, ordinal ->
@@ -687,8 +669,7 @@ class DaemonA11yFetcherTest {
     assertFalse(File(projectDir, "build/compose-previews/.a11y-pre-permutation/Foo").exists())
   }
 
-  @Test
-  fun `a render that landed but did not report is still rolled back`() {
+  test("a render that landed but did not report is still rolled back") {
     val projectDir = newTempFolder("module-permutation-render-no-payload")
     File(projectDir, "build/compose-previews").mkdirs()
     File(projectDir, "build/compose-previews/daemon-launch.json").writeText("{}")
@@ -699,7 +680,7 @@ class DaemonA11yFetcherTest {
     // A render can land and its fetch still fail (unparseable payload); the roll-back must not key
     // off a returned payload.
     val factory =
-      FakeFactory(
+      DaemonA11yFetcherFakeFactory(
         payloads = emptyMap(),
         payloadByCall = mapOf(1 to null, 2 to null),
         onFetch = { _, ordinal ->
@@ -728,8 +709,7 @@ class DaemonA11yFetcherTest {
     )
   }
 
-  @Test
-  fun `a hold left by an earlier run is not reinstated`() {
+  test("a hold left by an earlier run is not reinstated") {
     val projectDir = newTempFolder("module-permutation-stale-hold")
     File(projectDir, "build/compose-previews").mkdirs()
     File(projectDir, "build/compose-previews/daemon-launch.json").writeText("{}")
@@ -744,7 +724,7 @@ class DaemonA11yFetcherTest {
 
     DaemonA11yFetcher(
         factory =
-          FakeFactory(
+          DaemonA11yFetcherFakeFactory(
             payloads = emptyMap(),
             payloadByCall = mapOf(1 to atfPayload(emptyList()), 2 to null),
           ),
@@ -770,9 +750,7 @@ class DaemonA11yFetcherTest {
   }
 
   // ---------- narrowed runs merge rather than clobber (#3742) ----------
-
-  @Test
-  fun `a narrowed fetch carries forward the entries it did not refetch`() {
+  test("a narrowed fetch carries forward the entries it did not refetch") {
     val projectDir = newTempFolder("module-merge")
     File(projectDir, "build/compose-previews").mkdirs()
     File(projectDir, "build/compose-previews/daemon-launch.json").writeText("{}")
@@ -785,7 +763,7 @@ class DaemonA11yFetcherTest {
     val fetcher =
       DaemonA11yFetcher(
         factory =
-          FakeFactory(
+          DaemonA11yFetcherFakeFactory(
             mapOf(
               "AlphaPreview" to atfPayload(listOf(finding("ERROR", "TouchTargetSize", "fresh"))),
             ),
@@ -811,8 +789,7 @@ class DaemonA11yFetcherTest {
     assertFalse(report.partial, "merged entries cover the module")
   }
 
-  @Test
-  fun `a partial-but-unnarrowed run still rewrites wholesale`() {
+  test("a partial-but-unnarrowed run still rewrites wholesale") {
     val projectDir = newTempFolder("module-partial-unnarrowed")
     File(projectDir, "build/compose-previews").mkdirs()
     File(projectDir, "build/compose-previews/daemon-launch.json").writeText("{}")
@@ -821,7 +798,9 @@ class DaemonA11yFetcherTest {
     // The `--permutations` shape: every declared preview is fetched (nothing to carry forward) but
     // synthetic ids stay uncovered, so the report is partial. Deriving "merge?" from coverage would
     // keep deleted previews' findings forever.
-    DaemonA11yFetcher(factory = FakeFactory(mapOf("AlphaPreview" to atfPayload(emptyList()))))
+    DaemonA11yFetcher(
+        factory = DaemonA11yFetcherFakeFactory(mapOf("AlphaPreview" to atfPayload(emptyList()))),
+      )
       .fetch(
         projectDir = projectDir,
         modulePath = "",
@@ -836,14 +815,15 @@ class DaemonA11yFetcherTest {
     assertTrue(report.partial, "the synthetic id is still uncovered")
   }
 
-  @Test
-  fun `a first-ever narrowed fetch marks the report partial`() {
+  test("a first-ever narrowed fetch marks the report partial") {
     val projectDir = newTempFolder("module-partial-flag")
     File(projectDir, "build/compose-previews").mkdirs()
     File(projectDir, "build/compose-previews/daemon-launch.json").writeText("{}")
 
     val fetcher =
-      DaemonA11yFetcher(factory = FakeFactory(mapOf("AlphaPreview" to atfPayload(emptyList()))))
+      DaemonA11yFetcher(
+        factory = DaemonA11yFetcherFakeFactory(mapOf("AlphaPreview" to atfPayload(emptyList()))),
+      )
     fetcher.fetch(
       projectDir = projectDir,
       modulePath = "",
@@ -858,8 +838,7 @@ class DaemonA11yFetcherTest {
     assertTrue(report.partial, "a report covering 1 of 2 previews is partial")
   }
 
-  @Test
-  fun `a full fetch clears the partial flag`() {
+  test("a full fetch clears the partial flag") {
     val projectDir = newTempFolder("module-partial-cleared")
     File(projectDir, "build/compose-previews").mkdirs()
     File(projectDir, "build/compose-previews/daemon-launch.json").writeText("{}")
@@ -867,7 +846,7 @@ class DaemonA11yFetcherTest {
     val fetcher =
       DaemonA11yFetcher(
         factory =
-          FakeFactory(
+          DaemonA11yFetcherFakeFactory(
             mapOf(
               "AlphaPreview" to atfPayload(emptyList()),
               "BetaPreview" to atfPayload(emptyList()),
@@ -884,8 +863,7 @@ class DaemonA11yFetcherTest {
     assertFalse(readReport(projectDir).partial)
   }
 
-  @Test
-  fun `an empty entry from an unavailable report is not carried forward as clean`() {
+  test("an empty entry from an unavailable report is not carried forward as clean") {
     val projectDir = newTempFolder("module-merge-status")
     File(projectDir, "build/compose-previews").mkdirs()
     File(projectDir, "build/compose-previews/daemon-launch.json").writeText("{}")
@@ -895,7 +873,9 @@ class DaemonA11yFetcherTest {
       entries = arrayOf(entry("AlphaPreview"), entry("BetaPreview")),
     )
 
-    DaemonA11yFetcher(factory = FakeFactory(mapOf("AlphaPreview" to atfPayload(emptyList()))))
+    DaemonA11yFetcher(
+        factory = DaemonA11yFetcherFakeFactory(mapOf("AlphaPreview" to atfPayload(emptyList()))),
+      )
       .fetch(
         projectDir = projectDir,
         modulePath = "",
@@ -913,8 +893,7 @@ class DaemonA11yFetcherTest {
     assertTrue(report.partial, "Beta is uncovered once its uninformative entry is dropped")
   }
 
-  @Test
-  fun `a failed refetch keeps what the last run found`() {
+  test("a failed refetch keeps what the last run found") {
     val projectDir = newTempFolder("module-refetch-fails")
     File(projectDir, "build/compose-previews").mkdirs()
     File(projectDir, "build/compose-previews/daemon-launch.json").writeText("{}")
@@ -928,7 +907,9 @@ class DaemonA11yFetcherTest {
     // delete its real finding.
     DaemonA11yFetcher(
         factory =
-          FakeFactory(mapOf("AlphaPreview" to null, "GammaPreview" to atfPayload(emptyList()))),
+          DaemonA11yFetcherFakeFactory(
+            mapOf("AlphaPreview" to null, "GammaPreview" to atfPayload(emptyList())),
+          ),
       )
       .fetch(
         projectDir = projectDir,
@@ -947,14 +928,13 @@ class DaemonA11yFetcherTest {
     )
   }
 
-  @Test
-  fun `a failed first fetch still records the attempt`() {
+  test("a failed first fetch still records the attempt") {
     val projectDir = newTempFolder("module-first-fetch-fails")
     File(projectDir, "build/compose-previews").mkdirs()
     File(projectDir, "build/compose-previews/daemon-launch.json").writeText("{}")
 
     // Nothing on disk to protect, so #1453's "the preview was attempted" entry still lands.
-    DaemonA11yFetcher(factory = FakeFactory(mapOf("AlphaPreview" to null)))
+    DaemonA11yFetcher(factory = DaemonA11yFetcherFakeFactory(mapOf("AlphaPreview" to null)))
       .fetch(
         projectDir = projectDir,
         modulePath = "",
@@ -967,8 +947,7 @@ class DaemonA11yFetcherTest {
     assertEquals(A11Y_REPORT_STATUS_ATF_UNAVAILABLE, report.status)
   }
 
-  @Test
-  fun `hierarchy nodes are not proof that ATF ran`() {
+  test("hierarchy nodes are not proof that ATF ran") {
     val projectDir = newTempFolder("module-merge-nodes")
     File(projectDir, "build/compose-previews").mkdirs()
     File(projectDir, "build/compose-previews/daemon-launch.json").writeText("{}")
@@ -987,7 +966,9 @@ class DaemonA11yFetcherTest {
         ),
     )
 
-    DaemonA11yFetcher(factory = FakeFactory(mapOf("AlphaPreview" to atfPayload(emptyList()))))
+    DaemonA11yFetcher(
+        factory = DaemonA11yFetcherFakeFactory(mapOf("AlphaPreview" to atfPayload(emptyList()))),
+      )
       .fetch(
         projectDir = projectDir,
         modulePath = "",
@@ -1002,8 +983,7 @@ class DaemonA11yFetcherTest {
     assertTrue(report.partial, "Beta is uncovered — its node list proves nothing about ATF")
   }
 
-  @Test
-  fun `real findings under an unavailable stamp still carry forward`() {
+  test("real findings under an unavailable stamp still carry forward") {
     val projectDir = newTempFolder("module-merge-status-real")
     File(projectDir, "build/compose-previews").mkdirs()
     File(projectDir, "build/compose-previews/daemon-launch.json").writeText("{}")
@@ -1016,7 +996,9 @@ class DaemonA11yFetcherTest {
         arrayOf(entry("AlphaPreview"), entry("BetaPreview", finding("ERROR", "Contrast", "real"))),
     )
 
-    DaemonA11yFetcher(factory = FakeFactory(mapOf("AlphaPreview" to atfPayload(emptyList()))))
+    DaemonA11yFetcher(
+        factory = DaemonA11yFetcherFakeFactory(mapOf("AlphaPreview" to atfPayload(emptyList()))),
+      )
       .fetch(
         projectDir = projectDir,
         modulePath = "",
@@ -1037,15 +1019,16 @@ class DaemonA11yFetcherTest {
     assertFalse(report.partial, "both previews are covered")
   }
 
-  @Test
-  fun `a full fetch still replaces the report wholesale`() {
+  test("a full fetch still replaces the report wholesale") {
     val projectDir = newTempFolder("module-no-merge")
     File(projectDir, "build/compose-previews").mkdirs()
     File(projectDir, "build/compose-previews/daemon-launch.json").writeText("{}")
     writeExistingReport(projectDir, entry("GonePreview", finding("ERROR", "Stale", "deleted")))
 
     val fetcher =
-      DaemonA11yFetcher(factory = FakeFactory(mapOf("AlphaPreview" to atfPayload(emptyList()))))
+      DaemonA11yFetcher(
+        factory = DaemonA11yFetcherFakeFactory(mapOf("AlphaPreview" to atfPayload(emptyList()))),
+      )
     fetcher.fetch(
       projectDir = projectDir,
       modulePath = "",
@@ -1057,8 +1040,7 @@ class DaemonA11yFetcherTest {
     assertEquals(listOf("AlphaPreview"), readReport(projectDir).entries.map { it.previewId })
   }
 
-  @Test
-  fun `a narrowed run that cannot open the session keeps the existing entries and flags itself`() {
+  test("a narrowed run that cannot open the session keeps the existing entries and flags itself") {
     val projectDir = newTempFolder("module-merge-open-fails")
     File(projectDir, "build/compose-previews").mkdirs()
     File(projectDir, "build/compose-previews/daemon-launch.json").writeText("{}")
@@ -1068,7 +1050,7 @@ class DaemonA11yFetcherTest {
     )
 
     val outcome =
-      DaemonA11yFetcher(factory = OpenFailFactory())
+      DaemonA11yFetcher(factory = DaemonA11yFetcherOpenFailFactory())
         .fetch(
           projectDir = projectDir,
           modulePath = "",
@@ -1086,15 +1068,16 @@ class DaemonA11yFetcherTest {
     assertEquals(A11Y_REPORT_STATUS_ATF_UNAVAILABLE, report.status)
   }
 
-  @Test
-  fun `an unreadable existing report degrades to a plain write`() {
+  test("an unreadable existing report degrades to a plain write") {
     val projectDir = newTempFolder("module-merge-corrupt")
     File(projectDir, "build/compose-previews").mkdirs()
     File(projectDir, "build/compose-previews/daemon-launch.json").writeText("{}")
     File(projectDir, "build/compose-previews/accessibility.json").writeText("{ not json")
 
     val fetcher =
-      DaemonA11yFetcher(factory = FakeFactory(mapOf("AlphaPreview" to atfPayload(emptyList()))))
+      DaemonA11yFetcher(
+        factory = DaemonA11yFetcherFakeFactory(mapOf("AlphaPreview" to atfPayload(emptyList()))),
+      )
     val outcome =
       fetcher.fetch(
         projectDir = projectDir,
@@ -1109,13 +1092,12 @@ class DaemonA11yFetcherTest {
     assertEquals(listOf("AlphaPreview"), readReport(projectDir).entries.map { it.previewId })
   }
 
-  @Test
-  fun `OpenFailed writes atf-unavailable sidecar`() {
+  test("OpenFailed writes atf-unavailable sidecar") {
     val projectDir = newTempFolder("module-open-fails")
     File(projectDir, "build/compose-previews").mkdirs()
     File(projectDir, "build/compose-previews/daemon-launch.json").writeText("{}")
 
-    val fetcher = DaemonA11yFetcher(factory = OpenFailFactory())
+    val fetcher = DaemonA11yFetcher(factory = DaemonA11yFetcherOpenFailFactory())
 
     val outcome =
       fetcher.fetch(
@@ -1128,221 +1110,225 @@ class DaemonA11yFetcherTest {
     assertTrue(outcome is DaemonA11yFetcher.Outcome.OpenFailed)
     val reportFile = File(projectDir, "build/compose-previews/accessibility.json")
     assertTrue(reportFile.exists())
-    val report =
-      Companion.json.decodeFromString(AccessibilityReport.serializer(), reportFile.readText())
+    val report = json.decodeFromString(AccessibilityReport.serializer(), reportFile.readText())
     assertEquals(A11Y_REPORT_STATUS_ATF_UNAVAILABLE, report.status)
   }
+}
 
-  /** One `data/fetch` the fetcher made: the id it addressed and the params bag it sent. */
-  data class FetchCall(val previewId: String, val params: JsonElement?)
+/** One `data/fetch` the fetcher made: the id it addressed and the params bag it sent. */
+private data class FetchCall(val previewId: String, val params: JsonElement?)
 
-  private class FakeFactory(
-    private val payloads: Map<String, JsonElement?>,
-    /** Records every fetch, in order, so a test can assert on ids, order and params. */
-    val calls: MutableList<FetchCall> = mutableListOf(),
-    /** Runs before each fetch returns — lets a test simulate the daemon writing artefacts. */
-    private val onFetch: (String, Int) -> Unit = { _, _ -> },
-    /** Payload override by call ordinal, for asserting per-permutation results differ. */
-    private val payloadByCall: Map<Int, JsonElement?> = emptyMap(),
-  ) : RenderSessionFactory {
-    override val backendKind: RenderSessionBackend = RenderSessionBackend.Subprocess
+private class DaemonA11yFetcherFakeFactory(
+  private val payloads: Map<String, JsonElement?>,
+  /** Records every fetch, in order, so a test can assert on ids, order and params. */
+  val calls: MutableList<FetchCall> = mutableListOf(),
+  /** Runs before each fetch returns — lets a test simulate the daemon writing artefacts. */
+  private val onFetch: (String, Int) -> Unit = { _, _ -> },
+  /** Payload override by call ordinal, for asserting per-permutation results differ. */
+  private val payloadByCall: Map<Int, JsonElement?> = emptyMap(),
+) : RenderSessionFactory {
+  override val backendKind: RenderSessionBackend = RenderSessionBackend.Subprocess
 
-    override fun open(config: RenderSessionConfig): RenderSession =
-      FakeSession(
-        workspaceRoot = config.workspaceRoot.absolutePath,
-        modulePath = ":sample",
-        payloads = payloads,
-        calls = calls,
-        onFetch = onFetch,
-        payloadByCall = payloadByCall,
-      )
+  override fun open(config: RenderSessionConfig): RenderSession =
+    DaemonA11yFetcherFakeSession(
+      workspaceRoot = config.workspaceRoot.absolutePath,
+      modulePath = ":sample",
+      payloads = payloads,
+      calls = calls,
+      onFetch = onFetch,
+      payloadByCall = payloadByCall,
+    )
+}
+
+/**
+ * Factory that always fails `open()` — drives the [DaemonA11yFetcher.Outcome.OpenFailed] branch.
+ */
+private class DaemonA11yFetcherOpenFailFactory : RenderSessionFactory {
+  override val backendKind: RenderSessionBackend = RenderSessionBackend.Subprocess
+
+  override fun open(config: RenderSessionConfig): RenderSession =
+    throw RenderSessionException("simulated daemon open failure")
+}
+
+/**
+ * Minimal [RenderSession] that returns canned a11y/atf payloads. Every other method throws — the
+ * fetcher only calls fetchData and close.
+ */
+private class DaemonA11yFetcherFakeSession(
+  override val workspaceRoot: String,
+  override val modulePath: String,
+  private val payloads: Map<String, JsonElement?>,
+  val calls: MutableList<FetchCall> = mutableListOf(),
+  private val onFetch: (String, Int) -> Unit = { _, _ -> },
+  private val payloadByCall: Map<Int, JsonElement?> = emptyMap(),
+) : RenderSession {
+  fun payloadFor(previewId: String, ordinal: Int): JsonElement? =
+    if (payloadByCall.containsKey(ordinal)) payloadByCall[ordinal] else payloads[previewId]
+
+  override val initializeResult: InitializeResult =
+    InitializeResult(
+      protocolVersion = 2,
+      daemonVersion = "fake",
+      pid = 0,
+      capabilities =
+        ServerCapabilities(
+          incrementalDiscovery = false,
+          sandboxRecycle = false,
+          leakDetection = emptyList(),
+        ),
+      classpathFingerprint = "",
+      manifest = Manifest(path = "", previewCount = 0),
+    )
+  override val backendKind: RenderSessionBackend = RenderSessionBackend.Subprocess
+
+  override fun setVisible(previewIds: List<String>) = error("unused")
+
+  override fun setFocus(previewIds: List<String>) = error("unused")
+
+  override fun fileChanged(path: String, kind: FileKind, changeType: ChangeType) = error("unused")
+
+  override fun renderNow(
+    previewIds: List<String>,
+    tier: RenderTier,
+    reason: String?,
+    overrides: PreviewOverrides?,
+    timeout: kotlin.time.Duration,
+  ): RenderNowResult = error("unused")
+
+  override fun fetchData(
+    previewId: String,
+    kind: String,
+    inline: Boolean,
+    params: JsonElement?,
+    timeout: kotlin.time.Duration,
+  ): DataFetchResult {
+    calls += FetchCall(previewId, params)
+    onFetch(previewId, calls.size)
+    return DataFetchResult(
+      kind = kind,
+      schemaVersion = 1,
+      payload = payloadFor(previewId, calls.size),
+    )
   }
 
-  /**
-   * Factory that always fails `open()` — drives the [DaemonA11yFetcher.Outcome.OpenFailed] branch.
-   */
-  private class OpenFailFactory : RenderSessionFactory {
-    override val backendKind: RenderSessionBackend = RenderSessionBackend.Subprocess
+  override fun subscribeData(
+    previewId: String,
+    kind: String,
+    params: JsonElement?,
+    timeout: kotlin.time.Duration,
+  ): DataSubscribeResult = error("unused")
 
-    override fun open(config: RenderSessionConfig): RenderSession =
-      throw RenderSessionException("simulated daemon open failure")
-  }
+  override fun unsubscribeData(
+    previewId: String,
+    kind: String,
+    timeout: kotlin.time.Duration,
+  ): DataSubscribeResult = error("unused")
 
-  /**
-   * Minimal [RenderSession] that returns canned a11y/atf payloads. Every other method throws — the
-   * fetcher only calls fetchData and close.
-   */
-  private class FakeSession(
-    override val workspaceRoot: String,
-    override val modulePath: String,
-    private val payloads: Map<String, JsonElement?>,
-    val calls: MutableList<FetchCall> = mutableListOf(),
-    private val onFetch: (String, Int) -> Unit = { _, _ -> },
-    private val payloadByCall: Map<Int, JsonElement?> = emptyMap(),
-  ) : RenderSession {
-    fun payloadFor(previewId: String, ordinal: Int): JsonElement? =
-      if (payloadByCall.containsKey(ordinal)) payloadByCall[ordinal] else payloads[previewId]
+  override fun listExtensions(timeout: kotlin.time.Duration): ExtensionsListResult = error("unused")
 
-    override val initializeResult: InitializeResult =
-      InitializeResult(
-        protocolVersion = 2,
-        daemonVersion = "fake",
-        pid = 0,
-        capabilities =
-          ServerCapabilities(
-            incrementalDiscovery = false,
-            sandboxRecycle = false,
-            leakDetection = emptyList(),
-          ),
-        classpathFingerprint = "",
-        manifest = Manifest(path = "", previewCount = 0),
-      )
-    override val backendKind: RenderSessionBackend = RenderSessionBackend.Subprocess
+  override fun enableExtensions(
+    ids: List<String>,
+    timeout: kotlin.time.Duration,
+  ): ExtensionsEnableResult =
+    ExtensionsEnableResult.Builder().also { it.newlyEnabled = ids }.build()
 
-    override fun setVisible(previewIds: List<String>) = error("unused")
+  override fun disableExtensions(
+    ids: List<String>,
+    timeout: kotlin.time.Duration,
+  ): ExtensionsDisableResult = error("unused")
 
-    override fun setFocus(previewIds: List<String>) = error("unused")
+  override fun historyList(
+    params: HistoryListParams,
+    timeout: kotlin.time.Duration,
+  ): HistoryListResult = error("unused")
 
-    override fun fileChanged(path: String, kind: FileKind, changeType: ChangeType) = error("unused")
+  override fun historyRead(
+    entryId: String,
+    inline: Boolean,
+    timeout: kotlin.time.Duration,
+  ): HistoryReadResultDto = error("unused")
 
-    override fun renderNow(
-      previewIds: List<String>,
-      tier: RenderTier,
-      reason: String?,
-      overrides: PreviewOverrides?,
-      timeout: kotlin.time.Duration,
-    ): RenderNowResult = error("unused")
+  override fun historyDiff(
+    fromId: String,
+    toId: String,
+    mode: HistoryDiffMode,
+    timeout: kotlin.time.Duration,
+  ): HistoryDiffResult = error("unused")
 
-    override fun fetchData(
-      previewId: String,
-      kind: String,
-      inline: Boolean,
-      params: JsonElement?,
-      timeout: kotlin.time.Duration,
-    ): DataFetchResult {
-      calls += FetchCall(previewId, params)
-      onFetch(previewId, calls.size)
-      return DataFetchResult(
-        kind = kind,
-        schemaVersion = 1,
-        payload = payloadFor(previewId, calls.size),
-      )
-    }
+  override fun recordingStart(
+    previewId: String,
+    fps: Int?,
+    scale: Float?,
+    overrides: PreviewOverrides?,
+    timeout: kotlin.time.Duration,
+  ): RecordingStartResult = error("unused")
 
-    override fun subscribeData(
-      previewId: String,
-      kind: String,
-      params: JsonElement?,
-      timeout: kotlin.time.Duration,
-    ): DataSubscribeResult = error("unused")
+  override fun recordingScript(recordingId: String, events: List<RecordingScriptEvent>) =
+    error("unused")
 
-    override fun unsubscribeData(
-      previewId: String,
-      kind: String,
-      timeout: kotlin.time.Duration,
-    ): DataSubscribeResult = error("unused")
+  override fun recordingStop(
+    recordingId: String,
+    timeout: kotlin.time.Duration,
+  ): RecordingStopResult = error("unused")
 
-    override fun listExtensions(timeout: kotlin.time.Duration): ExtensionsListResult =
-      error("unused")
+  override fun recordingEncode(
+    recordingId: String,
+    format: RecordingFormat,
+    timeout: kotlin.time.Duration,
+  ): RecordingEncodeResult = error("unused")
 
-    override fun enableExtensions(
-      ids: List<String>,
-      timeout: kotlin.time.Duration,
-    ): ExtensionsEnableResult =
-      ExtensionsEnableResult.Builder().also { it.newlyEnabled = ids }.build()
+  override fun onNotification(listener: NotificationListener): AutoCloseable = AutoCloseable {}
 
-    override fun disableExtensions(
-      ids: List<String>,
-      timeout: kotlin.time.Duration,
-    ): ExtensionsDisableResult = error("unused")
+  override fun close() = Unit
+}
 
-    override fun historyList(
-      params: HistoryListParams,
-      timeout: kotlin.time.Duration,
-    ): HistoryListResult = error("unused")
+private val json = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
 
-    override fun historyRead(
-      entryId: String,
-      inline: Boolean,
-      timeout: kotlin.time.Duration,
-    ): HistoryReadResultDto = error("unused")
+/** Plain declared previews — no `--permutations` in play, so entry id == fetch id. */
+private fun declared(vararg ids: String): List<ReportCommand.RequestedPreview> = ids.map {
+  ReportCommand.RequestedPreview(previewId = it, entryId = it)
+}
 
-    override fun historyDiff(
-      fromId: String,
-      toId: String,
-      mode: HistoryDiffMode,
-      timeout: kotlin.time.Duration,
-    ): HistoryDiffResult = error("unused")
+private fun newTempFolder(prefix: String): File =
+  java.nio.file.Files.createTempDirectory(prefix).toFile().also { it.deleteOnExit() }
 
-    override fun recordingStart(
-      previewId: String,
-      fps: Int?,
-      scale: Float?,
-      overrides: PreviewOverrides?,
-      timeout: kotlin.time.Duration,
-    ): RecordingStartResult = error("unused")
+private fun atfPayload(findings: List<AccessibilityFinding>): JsonElement = buildJsonObject {
+  put(
+    "findings",
+    kotlinx.serialization.json.JsonArray(
+      findings.map {
+        buildJsonObject {
+          put("level", it.level)
+          put("type", it.type)
+          put("message", it.message)
+        }
+      },
+    ),
+  )
+}
 
-    override fun recordingScript(recordingId: String, events: List<RecordingScriptEvent>) =
-      error("unused")
+private fun finding(level: String, type: String, message: String) =
+  AccessibilityFinding(level = level, type = type, message = message)
 
-    override fun recordingStop(
-      recordingId: String,
-      timeout: kotlin.time.Duration,
-    ): RecordingStopResult = error("unused")
+private fun entry(previewId: String, vararg findings: AccessibilityFinding) =
+  AccessibilityEntry(previewId = previewId, findings = findings.toList())
 
-    override fun recordingEncode(
-      recordingId: String,
-      format: RecordingFormat,
-      timeout: kotlin.time.Duration,
-    ): RecordingEncodeResult = error("unused")
-
-    override fun onNotification(listener: NotificationListener): AutoCloseable = AutoCloseable {}
-
-    override fun close() = Unit
-  }
-
-  private fun atfPayload(findings: List<AccessibilityFinding>): JsonElement = buildJsonObject {
-    put(
-      "findings",
-      kotlinx.serialization.json.JsonArray(
-        findings.map {
-          buildJsonObject {
-            put("level", it.level)
-            put("type", it.type)
-            put("message", it.message)
-          }
-        },
+private fun writeExistingReport(
+  projectDir: File,
+  vararg entries: AccessibilityEntry,
+  status: String? = null,
+) {
+  File(projectDir, "build/compose-previews/accessibility.json")
+    .writeText(
+      json.encodeToString(
+        AccessibilityReport.serializer(),
+        AccessibilityReport(module = "sample", entries = entries.toList(), status = status),
       ),
     )
-  }
-
-  private fun finding(level: String, type: String, message: String) =
-    AccessibilityFinding(level = level, type = type, message = message)
-
-  private fun entry(previewId: String, vararg findings: AccessibilityFinding) =
-    AccessibilityEntry(previewId = previewId, findings = findings.toList())
-
-  private fun writeExistingReport(
-    projectDir: File,
-    vararg entries: AccessibilityEntry,
-    status: String? = null,
-  ) {
-    File(projectDir, "build/compose-previews/accessibility.json")
-      .writeText(
-        Companion.json.encodeToString(
-          AccessibilityReport.serializer(),
-          AccessibilityReport(module = "sample", entries = entries.toList(), status = status),
-        ),
-      )
-  }
-
-  private fun readReport(projectDir: File): AccessibilityReport =
-    Companion.json.decodeFromString(
-      AccessibilityReport.serializer(),
-      File(projectDir, "build/compose-previews/accessibility.json").readText(),
-    )
-
-  companion object {
-    private val json = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
-  }
 }
+
+private fun readReport(projectDir: File): AccessibilityReport =
+  json.decodeFromString(
+    AccessibilityReport.serializer(),
+    File(projectDir, "build/compose-previews/accessibility.json").readText(),
+  )

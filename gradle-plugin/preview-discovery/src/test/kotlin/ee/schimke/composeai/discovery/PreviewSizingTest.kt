@@ -1,12 +1,11 @@
 package ee.schimke.composeai.discovery
 
 import com.google.common.truth.Truth.assertThat
-import org.junit.Test
+import de.infix.testBalloon.framework.core.testSuite
 
 /** [PreviewSizing.resolveForRender] — the plugin's AS-parity fixed-vs-wrap decision per axis. */
-class PreviewSizingTest {
-  @Test
-  fun `resolveForRender wraps both axes when no hints are given`() {
+val PreviewSizingTest by testSuite {
+  test("resolveForRender wraps both axes when no hints are given") {
     val spec =
       PreviewSizing.resolveForRender(
         device = null,
@@ -22,8 +21,7 @@ class PreviewSizingTest {
     assertThat(spec.heightDp).isEqualTo(PreviewSizing.SANDBOX_HEIGHT_DP)
   }
 
-  @Test
-  fun `resolveForRender keeps device frame when device is set`() {
+  test("resolveForRender keeps device frame when device is set") {
     val spec =
       PreviewSizing.resolveForRender(
         device = "id:pixel_6",
@@ -38,8 +36,7 @@ class PreviewSizingTest {
     assertThat(spec.heightDp).isEqualTo(914)
   }
 
-  @Test
-  fun `resolveForRender keeps full frame when showSystemUi is true`() {
+  test("resolveForRender keeps full frame when showSystemUi is true") {
     val spec =
       PreviewSizing.resolveForRender(
         device = null,
@@ -53,8 +50,7 @@ class PreviewSizingTest {
     assertThat(spec.heightDp).isEqualTo(800)
   }
 
-  @Test
-  fun `resolveForRender wraps only the axis the user left unset`() {
+  test("resolveForRender wraps only the axis the user left unset") {
     val spec =
       PreviewSizing.resolveForRender(
         device = null,
@@ -68,8 +64,7 @@ class PreviewSizingTest {
     assertThat(spec.heightDp).isEqualTo(PreviewSizing.SANDBOX_HEIGHT_DP)
   }
 
-  @Test
-  fun `resolveForRender explicit dims override device frame`() {
+  test("resolveForRender explicit dims override device frame") {
     val spec =
       PreviewSizing.resolveForRender(
         device = "id:pixel_6",
@@ -83,8 +78,7 @@ class PreviewSizingTest {
     assertThat(spec.heightDp).isEqualTo(300)
   }
 
-  @Test
-  fun `resolveForRender narrows the wrap sandbox without fixing the axis`() {
+  test("resolveForRender narrows the wrap sandbox without fixing the axis") {
     // What a Wear module's device-less previews get from `retargetWearStickers`: the 227dp watch
     // screen as the measuring bound, both axes still wrapped so the capture crops to content.
     val spec =
@@ -102,8 +96,7 @@ class PreviewSizingTest {
     assertThat(spec.heightDp).isEqualTo(227)
   }
 
-  @Test
-  fun `resolveForRender lets an explicit dp win over the wrap sandbox`() {
+  test("resolveForRender lets an explicit dp win over the wrap sandbox") {
     val spec =
       PreviewSizing.resolveForRender(
         device = null,
@@ -119,8 +112,7 @@ class PreviewSizingTest {
     assertThat(spec.heightDp).isEqualTo(227)
   }
 
-  @Test
-  fun `resolveForRender ignores the wrap sandbox on a device frame`() {
+  test("resolveForRender ignores the wrap sandbox on a device frame") {
     val spec =
       PreviewSizing.resolveForRender(
         device = "id:wearos_large_round",

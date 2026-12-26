@@ -1,16 +1,14 @@
 package ee.schimke.composeai.bundle
 
-import kotlin.test.Test
+import de.infix.testBalloon.framework.core.testSuite
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-class TrustStoreRunnerTest {
-
-  @Test
-  fun `a guest entry requires the guest, and narrows a broader entry rather than widening`() {
+val TrustStoreRunnerTest by testSuite {
+  test("a guest entry requires the guest, and narrows a broader entry rather than widening") {
     val store =
       TrustStore(
         branches =
@@ -24,8 +22,7 @@ class TrustStoreRunnerTest {
     assertFalse(store.requiresGuest("yschimke/m3-catalog-out", "design-artifacts/x"))
   }
 
-  @Test
-  fun `the runner round-trips and a null runner stays off the page`() {
+  test("the runner round-trips and a null runner stays off the page") {
     val store =
       TrustStore(
         branches =
@@ -43,8 +40,7 @@ class TrustStoreRunnerTest {
     )
   }
 
-  @Test
-  fun `an unknown runner is refused`() {
+  test("an unknown runner is refused") {
     assertNotNull(TrustStore.validateBranch(TrustedBranch("a/b", "*", "host")))
     assertNull(TrustStore.validateBranch(TrustedBranch("a/b", "*", TrustedBranch.RUNNER_GUEST)))
   }

@@ -22,7 +22,6 @@ dependencies {
   implementation(libs.composeai.daemon.core)
   implementation(libs.kotlinx.serialization.json)
 
-  testImplementation(libs.junit)
   testImplementation(libs.truth)
 
   // `DescriptorSchemaVersionTest` opens a session against a descriptor that only exists in memory,

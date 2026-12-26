@@ -1,30 +1,19 @@
 package ee.schimke.composeai.cli.serve
 
-import kotlin.test.Test
+import de.infix.testBalloon.framework.core.testSuite
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNotEquals
 
-class DwfApkDaemonBridgeRuntimeCacheTest {
-  @Test
-  fun `a runtime converted before the clock rewrite is not reused`() {
+val DwfApkDaemonBridgeRuntimeCacheTest by testSuite {
+  test("a runtime converted before the clock rewrite is not reused") {
     // v3 jars were converted without ZonedDateTime.now() -> SimulatorClock; reusing one keeps a
     // pinned time out of the live draw.
     assertNotEquals("runtime-v3-abc.jar", DwfApkDaemonBridge.runtimeClassesFileName("abc"))
     assertEquals("runtime-v4-abc.jar", DwfApkDaemonBridge.runtimeClassesFileName("abc"))
   }
 
-  private fun env(apk: java.io.File) =
-    DwfApkDaemonBridge.Environment(
-      runtimeApk = apk,
-      simulatorJars = emptyList(),
-      androidDaemonJars = emptyList(),
-      dex2jarJars = emptyList(),
-      androidJar = apk,
-      aapt2 = null,
-    )
-
-  @Test
-  fun `concurrent callers convert one runtime once and never see a partial jar`() {
+  test("concurrent callers convert one runtime once and never see a partial jar") {
     val apk =
       java.io.File.createTempFile("dwf-runtime-", ".apk").apply {
         writeText("unique-${System.nanoTime()}")
@@ -67,8 +56,7 @@ class DwfApkDaemonBridgeRuntimeCacheTest {
     jar.delete()
   }
 
-  @Test
-  fun `a failed conversion leaves no jar and no temp file, and the next call retries`() {
+  test("a failed conversion leaves no jar and no temp file, and the next call retries") {
     val apk =
       java.io.File.createTempFile("dwf-runtime-", ".apk").apply {
         writeText("fail-${System.nanoTime()}")
@@ -89,3 +77,13 @@ class DwfApkDaemonBridgeRuntimeCacheTest {
     jar.delete()
   }
 }
+
+private fun env(apk: java.io.File) =
+  DwfApkDaemonBridge.Environment(
+    runtimeApk = apk,
+    simulatorJars = emptyList(),
+    androidDaemonJars = emptyList(),
+    dex2jarJars = emptyList(),
+    androidJar = apk,
+    aapt2 = null,
+  )
