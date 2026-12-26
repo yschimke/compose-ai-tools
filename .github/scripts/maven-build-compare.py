@@ -62,8 +62,24 @@ def comparable(name, data):
 def differences(artifact, version, built, fetch=fetch):
     """The files of `artifact` that differ from the ones Central serves at `version`.
 
+    A multiplatform module's own files don't change with its binaries: those are coordinates of their
+    own (`x-jvm`, `x-wasm-js`), which its Gradle metadata names. They are compared too, as `x`'s.
     None when the mirror doesn't have that version yet.
     """
+    out = coordinate_differences(artifact, version, built, fetch)
+    metadata = pathlib.Path(built, *GROUP.split("."), artifact, version, f"{artifact}-{version}.module")
+    if out is None or not metadata.is_file():
+        return out
+    variants = json.loads(metadata.read_text()).get("variants", [])
+    for target in sorted({v["available-at"]["module"] for v in variants if "available-at" in v}):
+        # The module itself is on the mirror, so a target that isn't is a new one.
+        found = coordinate_differences(target, version, built, fetch)
+        out += [f"{target}: {f}" for f in (["not on Maven Central"] if found is None else found)]
+    return out
+
+
+def coordinate_differences(artifact, version, built, fetch):
+    """`differences`, for one coordinate."""
     directory = pathlib.Path(built, *GROUP.split("."), artifact, version)
     files = sorted(p for p in directory.glob("*") if p.name.endswith(SHIPPED))
     if not files:

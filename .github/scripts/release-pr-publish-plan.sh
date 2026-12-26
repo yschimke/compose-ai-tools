@@ -3,8 +3,8 @@
 #
 # The release PR says which commits a release carries; it said nothing about what the release will
 # upload, which since the publish plan (`maven-publish-plan.sh`) is anywhere from nothing to all of
-# them. This runs that same plan against the release PR's head, with the same Maven Central
-# baseline the release job reads, and keeps one comment on the PR up to date with the answer: how
+# them. This runs that same plan against the release PR's head, against the
+# versions the newest published BOM names (the release job asks Maven Central for each), and keeps one comment on the PR up to date with the answer: how
 # many modules publish, which, and why when it is all of them.
 #
 # One comment, found by its marker and edited in place, rather than a line in the PR body:
@@ -57,9 +57,17 @@ fi
 # The plan diffs against release tags and reads the build from the working tree, so it runs in a
 # worktree of the PR head with every tag present.
 git fetch --quiet --tags origin 2>/dev/null || true
+
+# What is planned is the PR merged into the checked-out main, as the release will be, not the PR's
+# own branch. release-please leaves that branch alone when a push needs no release note, so it can
+# lack build files that main has. A PR that doesn't merge cleanly is planned as it is.
+sha="$(git rev-parse --short "${head}")"
+if tree="$(git merge-tree --write-tree HEAD "${head}" 2>/dev/null)"; then
+  head="$(git -c user.name=plan -c user.email=plan@localhost commit-tree "${tree}" -p HEAD -p "${head}" -m "release PR merged into main")"
+  sha="${sha}\` merged into \`$(git rev-parse --short HEAD)"
+fi
 git worktree add --quiet --detach "${work}/tree" "${head}" || { echo "::warning::could not check out ${head}"; exit 0; }
-sha="$(git -C "${work}/tree" rev-parse --short HEAD)"
-(cd "${work}/tree" && "${here}/maven-publish-plan.sh" --head HEAD --write-manifest "${work}/manifest.json" > "${work}/plan.out" 2> "${work}/plan.err")
+(cd "${work}/tree" && "${here}/maven-publish-plan.sh" --head HEAD --from-bom --write-manifest "${work}/manifest.json" > "${work}/plan.out" 2> "${work}/plan.err")
 status=$?
 git worktree remove --force "${work}/tree" 2>/dev/null || true
 
@@ -133,7 +141,7 @@ fi
     echo "</details>"
     echo
   fi
-  echo "_From \`.github/scripts/maven-publish-plan.sh\` on \`${sha}\`, against the versions Maven Central serves now. The release recomputes it; this comment updates whenever the release PR does._"
+  echo "_From \`.github/scripts/maven-publish-plan.sh\` on \`${sha}\`, against the versions in the newest BOM on Maven Central. The release recomputes it; this comment updates whenever the release PR does._"
 } > "${work}/body.md"
 
 if [[ "${DRY_RUN:-}" == 1 ]]; then
