@@ -238,6 +238,11 @@ public class FakeRenderSession(
     listeners.forEach { it.onNotification("renderFailed", params) }
   }
 
+  /** The daemon process went away: what a subprocess session reports when its connection ends. */
+  fun emitConnectionClosed() {
+    listeners.forEach { it.onNotification(NotificationListener.CONNECTION_CLOSED, null) }
+  }
+
   override val workspaceRoot: String = renderRoot.absolutePath
   override val modulePath: String = ":sample"
   override val initializeResult: InitializeResult =

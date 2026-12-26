@@ -19,6 +19,7 @@ import ee.schimke.composeai.data.layoutinspector.PreviewSlotsPayload
 import ee.schimke.composeai.data.theme.Material3ThemeProduct
 import ee.schimke.composeai.data.theme.ThemePayload
 import ee.schimke.composeai.io.SystemFileSystem
+import ee.schimke.composeai.render.session.NotificationListener
 import ee.schimke.composeai.render.session.RenderSession
 import ee.schimke.composeai.render.session.RenderSessionConfig
 import ee.schimke.composeai.render.session.RenderSessionException
@@ -804,6 +805,13 @@ internal constructor(
 
   /** Daemon render lifecycle events; a method so [sessionDelegate] can register it on open. */
   private fun onDaemonNotification(method: String, params: JsonObject?) {
+    if (method == NotificationListener.CONNECTION_CLOSED) {
+      // The daemon died owing this render: end the wait, or [render] holds [renderLock] for the
+      // whole cold budget and every other request reads as busy.
+      pendingFailure.set("the daemon exited during the render; its stderr says why")
+      pendingLatch.get()?.countDown()
+      return
+    }
     if (params == null) return
     val isFinished = method == "renderFinished"
     val isFailed = method == "renderFailed"

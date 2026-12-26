@@ -7,6 +7,7 @@ import ee.schimke.composeai.daemon.client.WorkspaceId
 import ee.schimke.composeai.daemon.protocol.DaemonLaunchDescriptor
 import ee.schimke.composeai.daemon.protocol.InitializeResult
 import ee.schimke.composeai.io.SystemFileSystem
+import ee.schimke.composeai.render.session.NotificationListener
 import ee.schimke.composeai.render.session.RenderSession
 import ee.schimke.composeai.render.session.RenderSessionBackend
 import ee.schimke.composeai.render.session.RenderSessionConfig
@@ -223,7 +224,7 @@ public object SubprocessRenderSessions : RenderSessionFactory {
     val client: DaemonClient =
       spawn.client(
         onNotification = { method, params -> fanout.dispatch(method, params) },
-        onClose = {},
+        onClose = { fanout.dispatch(NotificationListener.CONNECTION_CLOSED, null) },
       )
 
     val initializeResult: InitializeResult =

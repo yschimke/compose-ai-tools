@@ -66,6 +66,21 @@ val ServeRenderHostTest by testSuite {
     }
   }
 
+  test("a daemon that dies mid-render ends the wait instead of sleeping out the budget") {
+    // The render was accepted, so nothing but the closed connection says it will never finish.
+    lateinit var session: FakeRenderSession
+    session =
+      FakeRenderSession(newRenderRoot(), renderHook = { _, _ -> session.emitConnectionClosed() })
+    host(session).use { h ->
+      val startedMs = System.currentTimeMillis()
+      val outcome = h.render(previewId, PreviewOverrides())
+      val tookMs = System.currentTimeMillis() - startedMs
+      assertTrue(outcome is RenderOutcome.Failed, "expected Failed, got $outcome")
+      assertTrue(outcome.reason.contains("daemon exited"), outcome.reason)
+      assertTrue(tookMs < 10_000, "took ${tookMs}ms")
+    }
+  }
+
   test("renderFailed completes the wait immediately instead of sleeping out the budget") {
     // `renderFailed` must complete the pending latch; otherwise a broken preview holds renderLock
     // for the whole render budget.

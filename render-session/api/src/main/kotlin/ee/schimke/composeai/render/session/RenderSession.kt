@@ -265,6 +265,14 @@ public interface RenderSession : AutoCloseable {
  */
 public fun interface NotificationListener {
   public fun onNotification(method: String, params: JsonObject?)
+
+  public companion object {
+    /**
+     * Sent by the session itself, with null params, when the daemon's connection ends: nothing
+     * still in flight will be answered. Not a JSON-RPC method.
+     */
+    public const val CONNECTION_CLOSED: String = "connectionClosed"
+  }
 }
 
 /** Backend hosting a [RenderSession]. Informational; behaviour is identical across backends. */
