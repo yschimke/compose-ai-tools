@@ -88,7 +88,7 @@ done
 [ -z "$MANIFEST" ] || [ -f "$MANIFEST" ] || { echo "no manifest at $MANIFEST" >&2; exit 2; }
 
 python3 - "$HEAD_REF" "$MANIFEST" "$WRITE_MANIFEST" "$FROM_BOM" <<'PY'
-import json, os, re, subprocess, sys, time, collections, urllib.error, urllib.request
+import collections, functools, json, os, re, subprocess, sys, threading, time, urllib.error, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from xml.etree import ElementTree
 
@@ -96,7 +96,7 @@ GROUP_PATH = "ee/schimke/composeai"
 CENTRAL = "https://repo1.maven.org/maven2"
 # Asked when Central refuses. See `central_release`.
 MIRROR = "https://storage.googleapis.com/maven-central/maven2"
-# Lists the version every module is published at. See `published_versions`.
+# Lists the version every module is published at. See `last_release`.
 BOM = "compose-ai-tools-bom"
 
 head, manifest_path, write_manifest_path = sys.argv[1], sys.argv[2], sys.argv[3]
@@ -181,90 +181,100 @@ def ask(base, aid):
     except Exception as e:  # noqa: BLE001 - any failure resolves to "publish"
         return None, f"did not answer ({e})"
 
-def newer_releases(version):
-    """Releases after `version`: one tagged in the last two days, or None, and whether one is at head.
-
-    The one at head is being released now. Usually nothing of it is uploaded yet, but an earlier
-    attempt may have failed part-way.
-    """
+def release_tags():
+    """The version tagged at head, if any, and every release before it, newest first, as `(version, date)`."""
     number = lambda v: [int(n) for n in v.split(".")]
-    if not re.fullmatch(r"\d+(\.\d+)*", version):
-        return version, False
-    recent, releasing = None, False
     at_head = git("rev-parse", f"{head}^{{commit}}").strip()
+    here, earlier = None, []
     for line in git("for-each-ref", "--format=%(creatordate:unix) %(objectname) %(*objectname) %(refname:strip=2)", "refs/tags/v*").splitlines():
         date, *commits, tag = line.split()
-        if not re.fullmatch(r"v\d+(\.\d+)*", tag) or number(tag[1:]) <= number(version):
+        if not re.fullmatch(r"v\d+(\.\d+)*", tag):
             continue
         if at_head in commits:
-            releasing = True
-        elif int(date) > time.time() - 2 * 86400:
-            recent = tag
-    return recent, releasing
+            here = max(here or tag[1:], tag[1:], key=number)
+        else:
+            earlier.append((tag[1:], int(date)))
+    return here, sorted((t for t in earlier if not here or number(t[0]) < number(here)), key=lambda t: number(t[0]), reverse=True)
 
-def central_release(aid):
-    """The newest version of `aid` on Central, or None, which publishes it.
-
-    Central rate-limits an address, which hosted runners share, and one over its limit gets 429, or
-    404 for files that exist. Reading that as "never published" would upload the module for nothing,
-    so Google's mirror of Central is asked next. The mirror runs about a day behind. Its answer is
-    good enough when nothing was released since: a module unchanged since that version needs no
-    upload, and a changed one publishes. Otherwise Central is asked again, a little later, and a
-    module still in doubt publishes. A release asks again too, since an earlier attempt at it may have
-    uploaded this module, and then takes the mirror's answer. One that Central says 404 for and the
-    mirror lacks is new.
-    """
-    for wait in (5, 15, 30, None):
-        version, problem = ask(CENTRAL, aid)
-        if version:
-            return version
-        version, missing = ask(MIRROR, aid)
-        newer, releasing = newer_releases(version) if version else (None, False)
-        if version and not newer and (wait is None or not releasing):
-            print(f"  {aid}: Central {problem}; taking {version} from Google's mirror", file=sys.stderr)
-            return version
-        if version is None and problem == missing == "said 404":
-            return None
-        if wait is None:
-            doubt = f"has {version}, which may be older than {newer}" if version else missing
-            print(f"  {aid}: could not find its version (Central {problem}; Google's mirror {doubt}); publishing",
-                  file=sys.stderr)
-            return None
-        time.sleep(wait)
-
-def bom_versions(version):
-    """What the BOM at `version` pins, as `{artifact: version}`, or None when it can't be read."""
+def read_bom(version):
+    """What the BOM at `version` pins, as `{artifact: version}`, or None and why it can't be read."""
     for base in (CENTRAL, MIRROR):
         try:
             with urllib.request.urlopen(f"{base}/{GROUP_PATH}/{BOM}/{version}/{BOM}-{version}.pom", timeout=30) as response:
                 managed = ElementTree.fromstring(response.read()).find("{*}dependencyManagement/{*}dependencies")
             group = GROUP_PATH.replace("/", ".")
             return {d.findtext("{*}artifactId"): d.findtext("{*}version") for d in managed
-                    if d.findtext("{*}groupId") == group}
-        except Exception as e:  # noqa: BLE001 - without the BOM every module is looked up
-            problem = e
-    print(f"  {BOM} {version} could not be read ({problem}); looking every module up", file=sys.stderr)
-    return None
+                    if d.findtext("{*}groupId") == group}, None
+        except urllib.error.HTTPError as e:
+            problem = f"said {e.code}"
+        except Exception as e:  # noqa: BLE001 - every module is looked up instead
+            problem = f"did not answer ({e})"
+    return None, problem
+
+last_release_lock = threading.Lock()
+
+@functools.lru_cache(maxsize=None)
+def last_release():
+    """The version of every module as of the release before head, from that release's BOM, or {}.
+
+    A release that uploaded nothing has no BOM, so the one before it is read. The mirror runs about a
+    day behind, so a BOM it lacks may still exist when the tag is under two days old: for a release
+    that ends the search, and for an estimate it doesn't.
+    """
+    for version, date in release_tags()[1][:20]:
+        pinned, problem = read_bom(version)
+        if pinned:
+            return {**pinned, BOM: version}
+        if problem != "said 404" or (not from_bom and date > time.time() - 2 * 86400):
+            print(f"  {BOM} {version} could not be read ({problem})", file=sys.stderr)
+            return {}
+    return {}
+
+def central_release(aid):
+    """The newest version of `aid` on Central, or None, which publishes it.
+
+    Central rate-limits an address, which hosted runners share, and one over its limit gets 429, or
+    404 for files that exist. Reading that as "never published" would upload the module for nothing,
+    so Google's mirror of Central is asked next. The mirror runs about a day behind, so its answer is
+    taken only when the BOM of the release before this one names the same version. Otherwise Central is
+    asked again, a little later, and a module still in doubt publishes. A release always asks again
+    first, since an earlier attempt at it may have uploaded this module. One that neither has, and
+    that BOM doesn't name, is new.
+    """
+    for wait in (5, 15, 30, None):
+        version, problem = ask(CENTRAL, aid)
+        if version:
+            return version
+        version, missing = ask(MIRROR, aid)
+        with last_release_lock:
+            pinned = last_release().get(aid)
+        releasing = release_tags()[0]
+        if version and (version == releasing or (version == pinned and (wait is None or not releasing))):
+            print(f"  {aid}: Central {problem}; taking {version} from Google's mirror", file=sys.stderr)
+            return version
+        if not pinned and problem == missing == "said 404":
+            return None
+        if wait is None:
+            print(f"  {aid}: could not find its version (Central {problem}; Google's mirror {missing or 'has ' + version}; "
+                  f"the last release's BOM {'names ' + pinned if pinned else 'does not name it'}); publishing", file=sys.stderr)
+            return None
+        time.sleep(wait)
 
 def published_versions(aids):
     """The newest version on Central of each of `aids`; one that isn't there is left out.
 
-    With `--from-bom` two requests replace one for each module: the newest BOM's version, then the
-    BOM, which names them all. Only modules it doesn't name, which are new, are looked up. A release
-    must not use it: if an earlier attempt failed part-way, the BOM can miss a version that is on
-    Central, which refuses it a second time, or name one that never got there.
+    With `--from-bom` the last release's BOM names them all, so one request replaces one for each
+    module. Only modules it doesn't name, which are new, are looked up. A release must not use it: if
+    an earlier attempt failed part-way, the BOM can miss a version that is on Central, which refuses it
+    a second time, or name one that never got there.
     """
-    found = {}
-    version = central_release(BOM) if from_bom else None
-    if version:
-        pinned = bom_versions(version) or {}
-        found = {aid: v for aid, v in {**pinned, BOM: version}.items() if aid in aids and v}
+    found = {aid: v for aid, v in last_release().items() if aid in aids and v} if from_bom else {}
     ask_for = sorted(set(aids) - set(found))
     # Eight at a time: Central serves these as static files.
     with ThreadPoolExecutor(max_workers=8) as pool:
         found.update((aid, v) for aid, v in zip(ask_for, pool.map(central_release, ask_for)) if v)
     if from_bom:
-        print(f"  {len(aids) - len(ask_for)} versions from {BOM} {version}, {len(ask_for)} looked up", file=sys.stderr)
+        print(f"  {len(aids) - len(ask_for)} versions from {BOM}, {len(ask_for)} looked up", file=sys.stderr)
     return found
 
 

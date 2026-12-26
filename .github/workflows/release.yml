@@ -148,6 +148,7 @@ jobs:
         with:
           name: publishing-manifest
       - name: Publish the plugin, the render host and session library, the runtimes and the bundle modules to Maven Central
+        id: publish
         env:
           ORG_GRADLE_PROJECT_mavenCentralUsername: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
           ORG_GRADLE_PROJECT_mavenCentralPassword: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
@@ -195,6 +196,24 @@ jobs:
           [ -n "$TASKS" ] || { [ "$PLANNED" = "true" ] && exit 0; echo "no publish tasks resolved" >&2; exit 1; }
           # shellcheck disable=SC2086
           ./gradlew $TASKS "${PLAN_ARGS[@]}"
+
+      # Counted from the bundle the build sent, so Maven Central isn't asked. The comment on the
+      # release PR is `maven-upload-comment`'s, in release-please.yml, which holds none of these secrets.
+      - name: Report what was uploaded
+        id: upload-report
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        env:
+          OUTCOME: ${{ steps.publish.outcome }}
+        run: python3 .github/scripts/maven-upload-report.py measure "$TAG_NAME" "$OUTCOME" > "$RUNNER_TEMP/maven-upload-report.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() && steps.upload-report.outcome == 'success' }}
+        continue-on-error: true
+        with:
+          name: maven-upload-report
+          path: ${{ runner.temp }}/maven-upload-report.json
+          overwrite: true
+          retention-days: 7
 
   # The Remote Compose player stack used to be published from here — a macOS job for its Apple
   # klibs, plus an XCFramework job that rewrote `Package.swift` and cut a bare SwiftPM version tag.
