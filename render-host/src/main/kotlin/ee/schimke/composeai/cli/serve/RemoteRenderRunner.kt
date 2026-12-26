@@ -69,6 +69,24 @@ public data class RemoteRenderRunner(
     )
   }
 
+  /**
+   * Sandbox-pool properties for an Android daemon in the guest, which has one memory budget for
+   * every catalog's daemon. Daemons on this host inherit the pool settings through
+   * `JAVA_TOOL_OPTIONS`; the guest does not see that variable, so without these a daemon there
+   * boots its default five sandboxes, 2.5 GB or more, and a few catalogs exhaust the guest.
+   *
+   * The server's own settings are passed on, and the pool's worker sandboxes wait for something to
+   * need them, so a catalog showing one preview at a time holds one sandbox.
+   */
+  public fun sandboxSystemProperties(
+    setting: (String) -> String? = System::getProperty,
+  ): Map<String, String> = buildMap {
+    for (name in listOf(SANDBOX_COUNT, SANDBOX_BOOT_TIMEOUT_MS)) setting(name)?.let {
+      put(name, it)
+    }
+    put(ON_DEMAND_WORKER_BOOT, setting(ON_DEMAND_WORKER_BOOT) ?: "true")
+  }
+
   /** Why this runner cannot be used, or null when it looks usable. */
   public fun problem(): String? =
     when {
@@ -76,4 +94,11 @@ public data class RemoteRenderRunner(
       !socket.exists() -> "render-run socket ${socket.path} does not exist"
       else -> null
     }
+
+  private companion object {
+    // Literal keys to avoid a `:daemon:core` dependency for three names.
+    const val SANDBOX_COUNT = "composeai.daemon.sandboxCount"
+    const val SANDBOX_BOOT_TIMEOUT_MS = "composeai.daemon.sandboxBootTimeoutMs"
+    const val ON_DEMAND_WORKER_BOOT = "composeai.daemon.onDemandWorkerBoot"
+  }
 }

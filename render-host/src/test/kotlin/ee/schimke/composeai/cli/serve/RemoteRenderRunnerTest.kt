@@ -45,6 +45,22 @@ val RemoteRenderRunnerTest by
       )
     }
 
+    test("a guest daemon keeps the server's sandbox pool size and boots workers on demand") {
+      val runner = RemoteRenderRunner(File("/render-run"), File("/run.sock"))
+      val server =
+        mapOf(
+          "composeai.daemon.sandboxCount" to "3",
+          "composeai.daemon.sandboxBootTimeoutMs" to "1800000",
+        )
+      assertEquals(
+        server + ("composeai.daemon.onDemandWorkerBoot" to "true"),
+        runner.sandboxSystemProperties(server::get),
+      )
+      // The server's own choice wins; what it does not set is left to the daemon.
+      val eager = mapOf("composeai.daemon.onDemandWorkerBoot" to "false")
+      assertEquals(eager, runner.sandboxSystemProperties(eager::get))
+    }
+
     test("the daemon is told where the guest keeps Robolectric's android-all") {
       val root = Files.createTempDirectory("render-run-m2").toFile()
       val repository = File(root, ".m2/repository")

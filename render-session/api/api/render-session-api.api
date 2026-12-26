@@ -15,7 +15,13 @@ public final class ee/schimke/composeai/render/session/DataProductException$Comp
 }
 
 public abstract interface class ee/schimke/composeai/render/session/NotificationListener {
+	public static final field CONNECTION_CLOSED Ljava/lang/String;
+	public static final field Companion Lee/schimke/composeai/render/session/NotificationListener$Companion;
 	public abstract fun onNotification (Ljava/lang/String;Lkotlinx/serialization/json/JsonObject;)V
+}
+
+public final class ee/schimke/composeai/render/session/NotificationListener$Companion {
+	public static final field CONNECTION_CLOSED Ljava/lang/String;
 }
 
 public abstract interface class ee/schimke/composeai/render/session/RenderSession : java/lang/AutoCloseable {

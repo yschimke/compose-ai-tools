@@ -383,7 +383,10 @@ public object ServeBundleDaemon {
               // Backend extras (Robolectric flags for Android; resDirs for DWF; fonts for desktop).
               putAll(backendLaunch.extraSystemProperties)
               if (backendLaunch.variant == "android") {
-                runner?.let { putAll(it.robolectricSystemProperties()) }
+                runner?.let {
+                  putAll(it.robolectricSystemProperties())
+                  putAll(it.sandboxSystemProperties())
+                }
               }
             },
           workingDirectory = destDir.absolutePath,
