@@ -403,3 +403,83 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RP_PR: ${{ needs.update-release-pr.outputs.pr || needs.reconcile-release-pr.outputs.pr }}
         run: ./.github/scripts/release-pr-publish-plan.sh
+
+  # A trial check on the plan above: build every module and compare it with what Maven Central
+  # serves, as a second comment on the release PR. Report only: nothing reads the answer, and a
+  # failure here holds up nothing. See `.github/scripts/maven-build-compare.py`.
+  release-pr-build-compare:
+    needs: [update-release-pr, reconcile-release-pr]
+    if: >-
+      ${{ !cancelled()
+      && ((needs.update-release-pr.result == 'success' && needs.update-release-pr.outputs.in_flight != 'true')
+      || needs.reconcile-release-pr.result == 'success') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    continue-on-error: true
+    # Only the newest state of the release PR is worth building.
+    concurrency:
+      group: release-pr-build-compare
+      cancel-in-progress: true
+    permissions:
+      contents: read
+      pull-requests: write   # create/edit the comment on the release PR
+    steps:
+      - name: Find the release PR
+        id: pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          gh api "repos/${REPO}/pulls?state=open&per_page=100" --jq \
+            '[.[] | select(.head.ref | startswith("release-please--branches--")) | select(.head.ref | endswith("--release-notes") | not)][0] // empty | "number=\(.number)\nsha=\(.head.sha)"' \
+            >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.pr.outputs.number
+        with:
+          ref: ${{ steps.pr.outputs.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        if: steps.pr.outputs.number
+        with:
+          cache-read-only: 'true'
+      - name: Build every module at the version Maven Central has, and compare
+        if: steps.pr.outputs.number
+        env:
+          SHA: ${{ steps.pr.outputs.sha }}
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/build-compare"; mkdir -p "$out"
+          .github/scripts/maven-publish-plan.sh --head HEAD --write-manifest publishing-manifest.json > "$out/plan.txt"
+          # A module outside the publish set builds at its recorded version, and the plugin at
+          # PLUGIN_VERSION. So the set is only the modules with no recorded version: new ones, and
+          # any Central would not answer for. Nothing is signed: there is no key here, and a
+          # signature is not compared.
+          jq -r '.modules | keys[]' publishing-manifest.json > "$out/recorded.txt"
+          unrecorded="$(grep -vxFf "$out/recorded.txt" "$out/plan.txt" | paste -sd, - || true)"
+          echo 'allprojects { tasks.withType(Sign).configureEach { enabled = false } }' > "$out/unsigned.gradle"
+          PLUGIN_VERSION="$(jq -er '.modules["compose-preview-plugin"]' publishing-manifest.json)"
+          export PLUGIN_VERSION
+          ./gradlew -I "$out/unsigned.gradle" "-Dmaven.repo.local=$out/m2" "-Pcomposeai.publishSet=$unrecorded" \
+            --no-configuration-cache publishToMavenLocal :gradle-plugin:publishToMavenLocal
+          python3 .github/scripts/maven-build-compare.py --manifest publishing-manifest.json \
+            --built "$out/m2" --plan "$out/plan.txt" --sha "${SHA:0:9}" > "$out/report.md"
+          cat "$out/report.md" >> "$GITHUB_STEP_SUMMARY"
+      - name: Comment the comparison on the release PR
+        if: steps.pr.outputs.number
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          NUMBER: ${{ steps.pr.outputs.number }}
+        run: |
+          set -euo pipefail
+          marker='<!-- maven-build-compare -->'
+          { echo "$marker"; cat "$RUNNER_TEMP/build-compare/report.md"; } > "$RUNNER_TEMP/body.md"
+          existing="$(gh api "repos/${REPO}/issues/${NUMBER}/comments?per_page=100" \
+            --jq "[.[] | select(.body | startswith(\"${marker}\"))][0].id // empty")"
+          if [ -n "$existing" ]; then
+            gh api --method PATCH "repos/${REPO}/issues/comments/${existing}" -F body=@"$RUNNER_TEMP/body.md" --silent
+          else
+            gh api --method POST "repos/${REPO}/issues/${NUMBER}/comments" -F body=@"$RUNNER_TEMP/body.md" --silent
+          fi
