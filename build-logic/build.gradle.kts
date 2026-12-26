@@ -31,10 +31,12 @@ gradlePlugin {
       id = "composeai.android-conventions"
       implementationClass = "ee.schimke.composeai.buildlogic.ComposeAiAndroidConventionsPlugin"
     }
+    // test-only: begin
     register("composeAiJUnitConventions") {
       id = "composeai.junit-conventions"
       implementationClass = "ee.schimke.composeai.buildlogic.ComposeAiJUnitConventionsPlugin"
     }
+    // test-only: end
     register("composeAiJvmConventions") {
       id = "composeai.jvm-conventions"
       implementationClass = "ee.schimke.composeai.buildlogic.ComposeAiJvmConventionsPlugin"

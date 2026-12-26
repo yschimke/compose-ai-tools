@@ -137,6 +137,7 @@ class ConventionsTest
 EOF
 cat > gradle/libs.versions.toml <<'EOF'
 [versions]
+junit-bom = "6.0.0"
 # The Kotlin core libraries.
 kotlinCore = "2.1.0"
 kotlin = "2.1.0"
@@ -149,6 +150,7 @@ composeai-preview-daemon = "3.0.0"
 composeai-contracts = "3.0.0"
 
 [libraries]
+junit-bom = { module = "org.junit:junit-bom", version.ref = "junit-bom" }
 composeai-daemon-bom = { module = "ee.schimke.composeai:compose-preview-daemon-bom", version.ref = "composeai-preview-daemon" }
 composeai-contracts-bom = { module = "ee.schimke.composeai:compose-preview-contracts-bom", version.ref = "composeai-contracts" }
 okio = { module = "com.squareup.okio:okio", version.ref = "okio" }
@@ -164,6 +166,21 @@ net = ["okhttp", "okhttp-logging"]
 kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
 wire = { id = "com.squareup.wire", version.ref = "wire" }
 EOF
+printf '%s\n' 'dependencies {' '  testImplementation(libs.junit.bom)' '}' >> alpha/build.gradle.kts
+cat > build-logic/src/main/kotlin/TestConventions.kt <<'EOF'
+package conventions
+
+// test-only: begin
+fun junit(libs: Any) = add("testImplementation", find(libs, "junit-bom"))
+// test-only: end
+fun configureTests() {
+  tasks.withType<Test>().configureEach { useJUnit() }
+  tasks.withType<Test>().configureEach {
+    systemProperty("history", "true")
+  }
+}
+EOF
+[ -f build-logic/build.gradle.kts ] || echo 'plugins { `kotlin-dsl` }' > build-logic/build.gradle.kts
 git add -A
 git commit -q -m base
 git tag v1.0.0
@@ -290,7 +307,7 @@ check gradle_other "${ALL}"
 # A module change still propagates to dependents alongside a catalog change.
 change_catalog_and_module() {
   sed -i 's/wire = "5.0.0"/wire = "5.1.0"/' gradle/libs.versions.toml
-  echo '// touched' >> alpha/build.gradle.kts
+  echo 'description = "touched"' >> alpha/build.gradle.kts
 }
 check catalog_and_module "alpha beta gamma"
 
@@ -367,6 +384,118 @@ sed -e 's/"compose-preview-plugin":"1.0.0"/"compose-preview-plugin":"1.0.1"/' \
   "${tmp}/manifest.json.orig" > "${tmp}/manifest.json"
 check baked_sibling_behind ""
 mv "${tmp}/manifest.json.orig" "${tmp}/manifest.json"
+
+# Test wiring in shared build files. compose-ai-tools' move to JUnit 6 (2.115.4) changed no artifact and
+# would have published all 32 modules. What is between `// test-only: begin` and `// test-only: end`
+# is left out of the comparison; anything in doubt still publishes everything.
+
+# An edit inside a test-only region: nothing publishes.
+change_marked_edit() {
+  sed -i 's/"testImplementation"/"testRuntimeOnly"/' build-logic/src/main/kotlin/TestConventions.kt
+}
+check marked_edit ""
+
+# New wiring between markers, beside code that stays: nothing publishes.
+change_marked_new() {
+  printf '%s\n' '// test-only: begin' 'fun launcher() = add("testRuntimeOnly", "launcher")' '// test-only: end' >> build-logic/src/main/kotlin/TestConventions.kt
+}
+check marked_new ""
+
+# A new build-logic file that is all test wiring: nothing publishes.
+change_marked_new_file() {
+  printf '%s\n' '// test-only: begin' 'package conventions' 'class JUnitPlugin { fun x() = 1 }' '// test-only: end' > build-logic/src/main/kotlin/JUnitPlugin.kt
+}
+check marked_new_file ""
+
+# Markers put around wiring that was already there: nothing publishes.
+change_marking_existing() {
+  sed -i -e 's|^  tasks.withType<Test>().configureEach {$|  // test-only: begin\n&|' -e 's|^  }$|&\n  // test-only: end|' build-logic/src/main/kotlin/TestConventions.kt
+}
+check marking_existing ""
+
+# The one-line JUnit choice going, with its import: nothing publishes.
+change_junit_line() {
+  sed -i -e '/useJUnit()/d' build-logic/src/main/kotlin/TestConventions.kt
+}
+check junit_line ""
+
+# A catalog entry only a test-only region uses: nothing publishes.
+change_marked_catalog() {
+  sed -i 's/junit-bom = "6.0.0"/junit-bom = "6.1.0"/' gradle/libs.versions.toml
+}
+check marked_catalog ""
+
+# Test wiring changed outside the markers: everything publishes.
+change_unmarked_edit() {
+  sed -i 's/"history", "true"/"history", "false"/' build-logic/src/main/kotlin/TestConventions.kt
+}
+check unmarked_edit "${ALL}"
+
+# A test-only edit beside a real one: everything publishes.
+change_marked_and_code() {
+  sed -i 's/"testImplementation"/"testRuntimeOnly"/' build-logic/src/main/kotlin/TestConventions.kt && echo 'val x = 1' >> build-logic/src/main/kotlin/TestConventions.kt
+}
+check marked_and_code "${ALL}"
+
+# A region with no end: everything publishes.
+change_marked_unclosed() {
+  printf '%s\n' '// test-only: begin' 'val x = 1' >> build-logic/src/main/kotlin/TestConventions.kt
+}
+check marked_unclosed "${ALL}"
+
+# A region that sets compiler options: everything publishes.
+change_marked_compiler() {
+  printf '%s\n' '// test-only: begin' 'fun flags() = compilerOptions.add("-X")' '// test-only: end' >> build-logic/src/main/kotlin/TestConventions.kt
+}
+check marked_compiler "${ALL}"
+
+# A region that adds a dependency modules ship: everything publishes.
+change_marked_dependency() {
+  printf '%s\n' '// test-only: begin' 'fun dep() = add("implementation", "okio")' '// test-only: end' >> build-logic/src/main/kotlin/TestConventions.kt
+}
+check marked_dependency "${ALL}"
+
+# A region that splits a block: everything publishes.
+change_marked_unbalanced() {
+  printf '%s\n' '// test-only: begin' 'fun open() {' '// test-only: end' '}' >> build-logic/src/main/kotlin/TestConventions.kt
+}
+check marked_unbalanced "${ALL}"
+
+# Code moved out of a region: everything publishes.
+change_code_moved_out() {
+  sed -i -e '/^\/\/ test-only: /d' -e 's/"testImplementation"/"api"/' build-logic/src/main/kotlin/TestConventions.kt
+}
+check code_moved_out "${ALL}"
+
+# A test framework's plugin, marked, on build-logic's class path: nothing publishes.
+change_marked_framework_plugin() {
+  printf '%s\n' '// test-only: begin' 'dependencies { implementation("de.infix.testBalloon:plugin:1") }' '// test-only: end' >> build-logic/build.gradle.kts
+}
+check marked_framework_plugin ""
+
+# Any other plugin there, marked or not: everything publishes.
+change_marked_other_plugin() {
+  printf '%s\n' '// test-only: begin' 'dependencies { implementation("com.android.tools.build:gradle:9") }' '// test-only: end' >> build-logic/build.gradle.kts
+}
+check marked_other_plugin "${ALL}"
+
+# A module's build script gaining a test framework and a test dependency: nothing publishes.
+change_module_wiring() {
+  printf '%s\n' 'alias(libs.plugins.testballoon)' 'testImplementation(kotlin("test"))' 'commonTestImplementation(libs.okio)' >> alpha/build.gradle.kts
+}
+check module_wiring ""
+
+# The same beside a dependency the module ships: it publishes.
+change_module_wiring_and_code() {
+  printf '%s\n' 'testImplementation(kotlin("test"))' 'implementation(kotlin("reflect"))' >> alpha/build.gradle.kts
+}
+check module_wiring_and_code "alpha beta"
+
+# A dependency of test fixtures, which are published: it publishes.
+change_module_test_fixtures_dependency() {
+  echo 'testFixturesImplementation(kotlin("test"))' >> alpha/build.gradle.kts
+}
+check module_test_fixtures_dependency "alpha beta"
 
 if [ "${failures}" -gt 0 ]; then
   echo "${failures} failure(s)" >&2

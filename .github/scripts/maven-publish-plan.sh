@@ -37,6 +37,14 @@
 # Release wiring lives in `root-tasks.gradle.kts`, outside the shared set: it decides which tasks
 # run, not what they build. Tested by `test-maven-publish-plan.sh`.
 #
+# TEST WIRING IN SHARED BUILD FILES IS NOT AN INPUT. What a build file has between
+# `// test-only: begin` and `// test-only: end` chooses how tests run, so changing it publishes
+# nothing, and neither does bumping a catalog entry a shared file names only there. Moving to JUnit 6
+# changed no artifact, yet made compose-ai-tools 2.115.4 publish all 32 modules instead of 8. A region with no
+# end, or one naming anything an artifact or a POM could carry (see SHIPPED), counts as usual.
+# A module's own build script is compared the same way, so adding a test framework to it, or a
+# dependency of its tests, does not publish the module (see TEST_ONLY_LINE).
+#
 # Rule 2 is what keeps the POMs honest, and it is deliberately coarser than it needs to be. A
 # published POM names its project dependencies at *their* `project.version`, so a module may only
 # be skipped while everything it depends on is also skipped; otherwise it would name a sibling
@@ -235,6 +243,101 @@ def comment_only(tag, path):
         return False
     return code_lines(old) == code_lines(new)
 
+# Test wiring in shared build logic: which framework runs the tests and what is on their classpath.
+# It is compared with the lines between these two markers left out, wherever a build file has them.
+TEST_ONLY_BEGIN = "// test-only: begin"
+TEST_ONLY_END = "// test-only: end"
+# A region naming any of these can reach an artifact or a POM, whatever its markers say, so it counts.
+SHIPPED = re.compile(
+    r'"(api|implementation|compileOnly|compileOnlyApi|runtimeOnly)"'
+    r"|\b(api|implementation|compileOnly|compileOnlyApi|runtimeOnly)\s*\("
+    r"|[mM]ain(Api|Implementation|CompileOnly|RuntimeOnly)\b"
+    r"|compilerOptions|KotlinCompil|JavaCompile|sourceSets|[pP]ublishing\b|[pP]ublication|\bJar\b")
+# build-logic's own dependencies are the build's class path, not a module's. A test framework's
+# Gradle plugin may be marked there; anything else still counts.
+BUILD_LOGIC_SCRIPT = "build-logic/build.gradle.kts"
+TEST_FRAMEWORK_PLUGIN = re.compile(r'\bimplementation\s*\(\s*"(de\.infix\.testBalloon|org\.junit[\w.]*):')
+# Lines that are test wiring without a marker, and the imports it needs. The TestBalloon plugin
+# applies its compiler plugin to test source sets only and brings no dependency of its own; the
+# `…-conventions` are this family's test-framework plugins.
+TEST_ONLY_LINE = re.compile(
+    r"^((project\.)?tasks\.withType<Test>\(\)\.configureEach \{ useJUnit(Platform)?\(\) \}"
+    r"|useJUnit(Platform)?\(\)"
+    r"|alias\(libs\.plugins\.testballoon\)( apply false)?"
+    r'|id\("composeai\.(junit|testballoon)-conventions"\)'
+    r"|(test(?!Fixtures)|[a-z]\w*Test)\w*(Implementation|CompileOnly|RuntimeOnly)\((?:[^()]|\([^()]*\))*\)"
+    r"|import org\.gradle\.(api\.tasks\.testing\.Test|api\.artifacts\.VersionCatalogsExtension|kotlin\.dsl\.\w+))$")
+
+def multiline_raw_string(text):
+    """Does `text` hold a raw string spanning lines, where a line starting `//` is not a comment?"""
+    return any(line.count('"""') % 2 for line in text.splitlines())
+
+def test_only_regions(text, path):
+    """The code lines of each test-only region in `text`, or [] when any of them is in doubt."""
+    if multiline_raw_string(text):
+        return []
+    regions, region = [], None
+    for line in text.splitlines():
+        line = line.strip()
+        if line == TEST_ONLY_BEGIN:
+            if region is not None:
+                return []
+            region = []
+        elif line == TEST_ONLY_END:
+            if region is None:
+                return []
+            regions.append(code_lines("\n".join(region)))
+            region = None
+        elif region is not None:
+            region.append(line)
+    if region is not None:
+        return []
+    for r in regions:
+        code = "\n".join(r)
+        shipped = TEST_FRAMEWORK_PLUGIN.sub("", code) if path == BUILD_LOGIC_SCRIPT else code
+        if SHIPPED.search(shipped) or any(code.count(a) != code.count(b) for a, b in ("{}", "()")):
+            return []
+    return [r for r in regions if r]
+
+def without_regions(lines, regions):
+    """`lines` without any run of lines equal to one of `regions`."""
+    out, i = [], 0
+    longest_first = sorted(regions, key=len, reverse=True)
+    while i < len(lines):
+        r = next((r for r in longest_first if lines[i:i + len(r)] == r), None)
+        if r:
+            i += len(r)
+        else:
+            out.append(lines[i])
+            i += 1
+    return out
+
+def shipped_lines(text, regions):
+    """The code lines of a build script that can reach an artifact: no comments, no test wiring."""
+    return [l for l in without_regions(code_lines(text), regions) if not TEST_ONLY_LINE.match(l)]
+
+def shipped_code(text, path):
+    """`text` as `shipped_lines`, or unchanged when a line of it may not be what it looks like."""
+    if multiline_raw_string(text):
+        return text
+    return "\n".join(shipped_lines(text, test_only_regions(text, path)))
+
+def test_wiring_only(tag, path):
+    """Did `path` change between `tag` and head only in test wiring (and comments)?
+
+    A region marked at either revision is left out of both, so marking wiring that was already there
+    is no change. A file that does not exist at one revision is compared as an empty one.
+    """
+    old, new = show(tag, path) or "", show(head, path) or ""
+    if multiline_raw_string(old) or multiline_raw_string(new):
+        return False
+    regions = test_only_regions(old, path) + test_only_regions(new, path)
+    return shipped_lines(old, regions) == shipped_lines(new, regions)
+
+def module_script(path):
+    """Is `path` a module's own build script, and not a template it packages?"""
+    return os.path.basename(path) == "build.gradle.kts" and "/src/" not in path
+
 def load_catalog(rev):
     raw = show(rev, CATALOG)
     if raw is None:
@@ -385,7 +488,7 @@ def shared_catalog_use(pats):
             # `version("compose-remote", "1.0.0-SNAPSHOT")` in a catalog builder OVERRIDES that
             # entry (snapshot mode only); it is a write, not a use of the catalog's value.
             text = re.sub(r'\bversion\(\s*"[^"]*"\s*,', "version(", text)
-        hit = references(text, pats)
+        hit = references(shipped_code(text, f), pats)
         if hit:
             return f"{f} ({hit})"
     return None
@@ -396,7 +499,10 @@ def module_scripts(directory):
         texts = []
         for root, dirnames, names in os.walk(directory):
             dirnames[:] = [d for d in dirnames if d not in ("build", ".gradle", "node_modules")]
-            texts += [read(os.path.join(root, n)) for n in names if n.endswith(".gradle.kts")]
+            for n in names:
+                if n.endswith(".gradle.kts"):
+                    path = os.path.join(root, n)
+                    texts.append(shipped_code(read(path), path))
         script_cache[directory] = "\n".join(texts)
     return script_cache[directory]
 
@@ -436,6 +542,9 @@ def shared_verdict(tag, files):
         if SHARED_KOTLIN.match(f) and comment_only(tag, f):
             print(f"  {tag}: {f} changed only in comments or whitespace", file=sys.stderr)
             continue
+        if SHARED_KOTLIN.match(f) and test_wiring_only(tag, f):
+            print(f"  {tag}: {f} changed only in test wiring; not a shared input", file=sys.stderr)
+            continue
         print(f"  {tag}: shared build input {f} changed", file=sys.stderr)
         return True, None
     return False, pats
@@ -458,8 +567,9 @@ def changed_since(version, directories):
     out = git("diff", "--no-renames", "--name-only", f"{tag}..{head}", "--", *directories)
     changed = [f for f in out.split("\n") if f]
     shipped = [f for f in changed if not TEST_SOURCE.search(f)]
+    shipped = [f for f in shipped if not (module_script(f) and test_wiring_only(tag, f))]
     if changed and not shipped:
-        print(f"  {directories[0]}: only test sources changed since {tag}", file=sys.stderr)
+        print(f"  {directories[0]}: only tests and their wiring changed since {tag}", file=sys.stderr)
     return bool(shipped)
 
 shared_changed = False

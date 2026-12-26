@@ -20,16 +20,20 @@ import org.jetbrains.kotlin.gradle.tasks.KotlinCompilationTask
 class ComposeAiBaseConventionsPlugin : Plugin<Project> {
   override fun apply(project: Project) {
     project.pluginManager.apply("com.ncorti.ktfmt.gradle")
+    // test-only: begin
     project.pluginManager.apply(ComposeAiJUnitConventionsPlugin::class.java)
+    // test-only: end
     project.extensions.configure<KtfmtExtension>("ktfmt") { googleStyle() }
 
     // History recording is on by default in the daemon; tests pin it explicitly. Git-provenance
     // caching is disabled in tests (`gitProvenanceTtlMs=0`) so per-render provenance stays
     // deterministic.
+    // test-only: begin
     project.tasks.withType<Test>().configureEach {
       systemProperty("composeai.history.enabled", "true")
       systemProperty("composeai.history.gitProvenanceTtlMs", "0")
     }
+    // test-only: end
 
     // Build-cache salt: an extra declared input, so bumping `composeai.cacheSalt` in
     // gradle.properties moves every Kotlin compilation to fresh cache keys.
