@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.115.5](https://github.com/yschimke/compose-ai-tools/compare/v2.115.4...v2.115.5) (2026-12-26)
+
+
+### Bug Fixes
+
+* keep render-guest daemons within the guest's memory ([#6977](https://github.com/yschimke/compose-ai-tools/issues/6977)) ([26354b2](https://github.com/yschimke/compose-ai-tools/commit/26354b2a83ff05f24a25247d05ddd5faca632609))
+
 ## [2.115.4](https://github.com/yschimke/compose-ai-tools/compare/v2.115.3...v2.115.4) (2026-12-26)
 
 
