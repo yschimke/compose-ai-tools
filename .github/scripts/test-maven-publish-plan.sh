@@ -455,6 +455,18 @@ change_marked_dependency() {
 }
 check marked_dependency "${ALL}"
 
+# A region that adds a dependency of test fixtures, which are published: everything publishes.
+change_marked_test_fixtures() {
+  printf '%s\n' '// test-only: begin' 'fun dep() = add("testFixturesImplementation", "okio")' '// test-only: end' >> build-logic/src/main/kotlin/TestConventions.kt
+}
+check marked_test_fixtures "${ALL}"
+
+# A marked region's line added again outside the markers: everything publishes.
+change_marked_line_elsewhere() {
+  sed -n 's/^fun junit(/&/p' build-logic/src/main/kotlin/TestConventions.kt > line.tmp && cat line.tmp >> build-logic/src/main/kotlin/TestConventions.kt && rm line.tmp
+}
+check marked_line_elsewhere "${ALL}"
+
 # A region that splits a block: everything publishes.
 change_marked_unbalanced() {
   printf '%s\n' '// test-only: begin' 'fun open() {' '// test-only: end' '}' >> build-logic/src/main/kotlin/TestConventions.kt

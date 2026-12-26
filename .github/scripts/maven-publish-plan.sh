@@ -252,7 +252,7 @@ SHIPPED = re.compile(
     r'"(api|implementation|compileOnly|compileOnlyApi|runtimeOnly)"'
     r"|\b(api|implementation|compileOnly|compileOnlyApi|runtimeOnly)\s*\("
     r"|[mM]ain(Api|Implementation|CompileOnly|RuntimeOnly)\b"
-    r"|compilerOptions|KotlinCompil|JavaCompile|sourceSets|[pP]ublishing\b|[pP]ublication|\bJar\b")
+    r"|testFixtures|compilerOptions|KotlinCompil|JavaCompile|sourceSets|[pP]ublishing\b|[pP]ublication|\bJar\b")
 # build-logic's own dependencies are the build's class path, not a module's. A test framework's
 # Gradle plugin may be marked there; anything else still counts.
 BUILD_LOGIC_SCRIPT = "build-logic/build.gradle.kts"
@@ -272,67 +272,76 @@ def multiline_raw_string(text):
     """Does `text` hold a raw string spanning lines, where a line starting `//` is not a comment?"""
     return any(line.count('"""') % 2 for line in text.splitlines())
 
-def test_only_regions(text, path):
-    """The code lines of each test-only region in `text`, or [] when any of them is in doubt."""
+def segments(text, path):
+    """The code lines of `text` that can reach an artifact, with each test-only region as one tuple.
+
+    No comments and no TEST_ONLY_LINE. When any region is in doubt, none is one: its lines count.
+    """
+    def code(lines):
+        return [l for l in code_lines("\n".join(lines)) if not TEST_ONLY_LINE.match(l)]
+
+    plain = code(text.splitlines())
     if multiline_raw_string(text):
-        return []
-    regions, region = [], None
+        return plain
+    out, outside, region = [], [], None
     for line in text.splitlines():
         line = line.strip()
         if line == TEST_ONLY_BEGIN:
             if region is not None:
-                return []
-            region = []
+                return plain
+            out += code(outside)
+            outside, region = [], []
         elif line == TEST_ONLY_END:
             if region is None:
-                return []
-            regions.append(code_lines("\n".join(region)))
+                return plain
+            joined = "\n".join(code_lines("\n".join(region)))
+            shipped = TEST_FRAMEWORK_PLUGIN.sub("", joined) if path == BUILD_LOGIC_SCRIPT else joined
+            if SHIPPED.search(shipped) or any(joined.count(a) != joined.count(b) for a, b in ("{}", "()")):
+                return plain
+            if code(region):
+                out.append(tuple(code(region)))
             region = None
-        elif region is not None:
-            region.append(line)
-    if region is not None:
-        return []
-    for r in regions:
-        code = "\n".join(r)
-        shipped = TEST_FRAMEWORK_PLUGIN.sub("", code) if path == BUILD_LOGIC_SCRIPT else code
-        if SHIPPED.search(shipped) or any(code.count(a) != code.count(b) for a, b in ("{}", "()")):
-            return []
-    return [r for r in regions if r]
-
-def without_regions(lines, regions):
-    """`lines` without any run of lines equal to one of `regions`."""
-    out, i = [], 0
-    longest_first = sorted(regions, key=len, reverse=True)
-    while i < len(lines):
-        r = next((r for r in longest_first if lines[i:i + len(r)] == r), None)
-        if r:
-            i += len(r)
         else:
-            out.append(lines[i])
-            i += 1
-    return out
-
-def shipped_lines(text, regions):
-    """The code lines of a build script that can reach an artifact: no comments, no test wiring."""
-    return [l for l in without_regions(code_lines(text), regions) if not TEST_ONLY_LINE.match(l)]
+            (outside if region is None else region).append(line)
+    return plain if region is not None else out + code(outside)
 
 def shipped_code(text, path):
-    """`text` as `shipped_lines`, or unchanged when a line of it may not be what it looks like."""
+    """`text` without its test wiring, or unchanged when a line of it may not be what it looks like."""
     if multiline_raw_string(text):
         return text
-    return "\n".join(shipped_lines(text, test_only_regions(text, path)))
+    return "\n".join(s for s in segments(text, path) if isinstance(s, str))
+
+def same_but_regions(old, new):
+    """Are two `segments` lists the same once their regions are left out?
+
+    A region at one side also covers the same lines unmarked at the other, but only in the same
+    place, so marking wiring that was already there is no change. The same lines anywhere else
+    may be a shipped use of them, and count.
+    """
+    i = j = 0
+    while i < len(old) or j < len(new):
+        a, b = old[i] if i < len(old) else None, new[j] if j < len(new) else None
+        if isinstance(a, tuple) and isinstance(b, tuple):
+            i, j = i + 1, j + 1
+        elif isinstance(b, tuple):
+            i, j = i + (len(b) if tuple(old[i:i + len(b)]) == b else 0), j + 1
+        elif isinstance(a, tuple):
+            i, j = i + 1, j + (len(a) if tuple(new[j:j + len(a)]) == a else 0)
+        elif a == b:
+            i, j = i + 1, j + 1
+        else:
+            return False
+    return True
 
 def test_wiring_only(tag, path):
     """Did `path` change between `tag` and head only in test wiring (and comments)?
 
-    A region marked at either revision is left out of both, so marking wiring that was already there
-    is no change. A file that does not exist at one revision is compared as an empty one.
+    A file that does not exist at one revision is compared as an empty one.
     """
     old, new = show(tag, path) or "", show(head, path) or ""
     if multiline_raw_string(old) or multiline_raw_string(new):
         return False
-    regions = test_only_regions(old, path) + test_only_regions(new, path)
-    return shipped_lines(old, regions) == shipped_lines(new, regions)
+    return same_but_regions(segments(old, path), segments(new, path))
 
 def module_script(path):
     """Is `path` a module's own build script, and not a template it packages?"""
