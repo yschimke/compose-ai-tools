@@ -27,8 +27,12 @@ dependencyResolutionManagement {
     }
     mavenCentral()
     // `ComposeAiBaseConventionsPlugin` depends on the ktfmt plugin via its plugin marker, which is
-    // published to the Gradle Plugin Portal (not to mavenCentral / google).
-    gradlePluginPortal()
+    // published to the Gradle Plugin Portal (not to mavenCentral / google). Asked of the portal
+    // alone: under load Central answers a miss with HTTP 429, which fails the build.
+    exclusiveContent {
+      forRepository { gradlePluginPortal() }
+      filter { includeGroup("com.ncorti.ktfmt.gradle") }
+    }
   }
   versionCatalogs { create("libs") { from(files("../gradle/libs.versions.toml")) } }
 }
