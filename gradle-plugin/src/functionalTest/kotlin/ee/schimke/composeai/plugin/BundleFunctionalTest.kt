@@ -974,9 +974,17 @@ val BundleFunctionalTest by testSuite {
             .jsonObject
         val repositories = manifest["repositories"]!!.jsonArray.map { it.jsonPrimitive.content }
 
-        // Only the extra one: Central and Google are what every player already tries.
+        // The extra one, and not Central or Google, which every player already tries. Not an exact
+        // list: CI's init scripts add mirrors to the build, and those are recorded too.
         assertThat(repositories)
-          .containsExactly("https://androidx.dev/snapshots/builds/16113093/artifacts/repository")
+          .contains("https://androidx.dev/snapshots/builds/16113093/artifacts/repository")
+        assertThat(repositories)
+          .containsNoneOf(
+            "https://repo1.maven.org/maven2",
+            "https://repo.maven.apache.org/maven2",
+            "https://dl.google.com/dl/android/maven2",
+            "https://maven.google.com",
+          )
       }
 
       test("embed-deps pack carries reachable jars in libs and marks resolution embedded") {
