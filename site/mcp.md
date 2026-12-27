@@ -37,7 +37,7 @@ server (and the `compose-render` CLI where noted).
   *semantically* (text, label, role, testTag, overflow…), matched by stable
   ref — a deterministic, pixel-free regression signal, the Compose analogue
   of Playwright's aria-snapshot diff.
-- **Matrix render.** `render_matrix` (and `compose-render render-matrix`)
+- **Matrix render.** `render_matrix` (`compose-render mcp call render_matrix` from a shell)
   renders one preview across a cross-product of
   `device × locale × uiMode × fontScale` in a single call, returning a
   per-cell hash and which cells changed — "does this survive small screen +
@@ -117,7 +117,7 @@ without touching Gradle; `compose-render mcp doctor` reports what is set up.
   `opencode.json` with `--project=<dir>`.
 - **Healthy entries are left alone.** `mcp install` only adds a missing entry or
   repairs a broken one, preserving sibling keys and servers.
-  `compose-render mcp repair` (run by `compose-render update`) points existing
+  `compose-render mcp repair` (run by `compose-render self-update`) points existing
   entries at the stable launcher and drops a global `--project`, for example
   after an upgrade removed an old versioned directory.
 - **Plugins win.** With the Antigravity `compose-render` (or combined `compose-preview`) plugin
@@ -190,11 +190,11 @@ warns once and every default applies.
 ## Deep links into the ChatGPT / Codex sidebar
 
 The local server's `previews_library` tool is a sidebar app, and
-`compose-render show --link` prints a link per preview that opens it there,
+`compose-preview show --link` prints a link per preview that opens it there,
 rendered on open:
 
 ```
-compose-render show --id com.example.HomeKt.HomePreview --link \
+compose-preview show --id com.example.HomeKt.HomePreview --link \
   --openai-plugin-id <plugin id> --openai-marketplace <marketplace>
 ```
 

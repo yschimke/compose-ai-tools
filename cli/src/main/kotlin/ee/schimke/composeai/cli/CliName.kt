@@ -64,6 +64,53 @@ internal object CliName {
         MovedCommand("compose-preview-server a2ui", "compose-preview-server", SERVER_INSTALL),
     )
 
+  /**
+   * Names `compose-render` no longer accepts, and what replaces each. `compose-preview` keeps them
+   * all for its deprecation window. `serve`, `browse`, `ui-builder`, `design`, `a2ui`, `auth`,
+   * `review` and `extensions` still run under both names (#6794 says what each waits for).
+   */
+  private val RETIRED: Map<String, String> =
+    mapOf(
+      "show" to "$CURRENT render",
+      "devices" to "$CURRENT list devices",
+      "show-resources" to "$CURRENT list resources",
+      "a11y" to "$CURRENT check a11y",
+      "guidelines" to "$CURRENT check guidelines",
+      "diff-semantics" to "$CURRENT diff",
+      "share-preview" to "$CURRENT share",
+      "update" to "$CURRENT self-update",
+      "render-matrix" to "$CURRENT mcp call render_matrix",
+      "record" to "$CURRENT mcp call record_preview",
+      "history" to "$CURRENT mcp call history_list",
+      "android-simulator" to MOVED.getValue("android-simulator").replacement,
+      "launch" to MOVED.getValue("launch").replacement,
+      "dwf-runtime" to MOVED.getValue("dwf-runtime").replacement,
+    )
+
+  /** Groups that only gathered older names; their commands are called directly now. */
+  private val RETIRED_GROUPS: Set<String> = setOf("inspect", "capture")
+
+  /**
+   * The line `compose-render` prints for a retired [command], or null while it still runs. [group]
+   * is the group word typed before it, if any; [command] is null for a group named alone.
+   */
+  fun retired(command: String?, group: String? = null, invokedAs: String): String? {
+    if (invokedAs != CURRENT) return null
+    val old = listOfNotNull(CURRENT, group, command).joinToString(" ")
+    if (command == "profile") {
+      return "$old was removed: put its commands and flags in a shell script"
+    }
+    val replacement =
+      command?.let(RETIRED::get)
+        ?: when {
+          group !in RETIRED_GROUPS -> return null
+          command == null -> return "$old was removed: run `$CURRENT help` for the commands"
+          else -> MOVED[command]?.replacement ?: "$CURRENT $command"
+        }
+    val install = MOVED[command]?.let { " (install: ${it.install})" }.orEmpty()
+    return "$old is now $replacement$install"
+  }
+
   /** The name this process was started as. */
   fun invokedAs(property: (String) -> String? = System::getProperty): String =
     property(PROPERTY)?.takeIf { it.isNotBlank() } ?: LEGACY

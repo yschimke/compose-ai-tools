@@ -352,4 +352,93 @@ val CliRouterTest by testSuite {
       assertTrue(CliRouter.route(arrayOf(command, "--help")) !is CliRouter.Route.Unknown, command)
     }
   }
+
+  val retired =
+    listOf(
+      "show" to "compose-render show is now compose-render render",
+      "devices" to "compose-render devices is now compose-render list devices",
+      "show-resources" to "compose-render show-resources is now compose-render list resources",
+      "a11y --json" to "compose-render a11y is now compose-render check a11y",
+      "guidelines key status" to "compose-render guidelines is now compose-render check guidelines",
+      "diff-semantics a b" to "compose-render diff-semantics is now compose-render diff",
+      "share-preview out.png" to "compose-render share-preview is now compose-render share",
+      "share share-preview out.png" to
+        "compose-render share share-preview is now compose-render share",
+      "update" to "compose-render update is now compose-render self-update",
+      "render-matrix" to
+        "compose-render render-matrix is now compose-render mcp call render_matrix",
+      "record --out r.gif" to "compose-render record is now compose-render mcp call record_preview",
+      "history list" to "compose-render history is now compose-render mcp call history_list",
+      "profile p.json" to "compose-render profile was removed",
+      "launch app.apk" to "compose-render launch is now android-simulator (install: ",
+      "android-simulator app.apk" to "compose-render android-simulator is now android-simulator (",
+      "setup dwf-runtime" to
+        "compose-render setup dwf-runtime is now android-simulator dwf-runtime",
+      "inspect" to "compose-render inspect was removed",
+      "inspect a11y" to "compose-render inspect a11y is now compose-render check a11y",
+      "inspect review" to "compose-render inspect review is now compose-render review",
+      "capture bundle pack" to "compose-render capture bundle is now compose-render bundle",
+    )
+  for ((typed, message) in retired) {
+    test("compose-render refuses `$typed` and names its replacement") {
+      val args = typed.split(' ').toTypedArray()
+      val route = CliRouter.route(args, invokedAs = CliName.CURRENT)
+      assertTrue(route is CliRouter.Route.Retired, route.toString())
+      assertTrue(route.message.startsWith(message), route.message)
+      assertTrue(
+        CliRouter.route(args, invokedAs = CliName.LEGACY) !is CliRouter.Route.Retired,
+        "compose-preview keeps `$typed`",
+      )
+    }
+  }
+
+  for (typed in
+    listOf(
+      "render Home",
+      "list",
+      "list previews",
+      "list devices",
+      "list resources",
+      "check",
+      "check a11y",
+      "check guidelines key status",
+      "diff a b",
+      "doctor",
+      "bundle pack",
+      "rc dump a.rc",
+      "share",
+      "share out.png",
+      "share serve",
+      "setup",
+      "setup provision",
+      "mcp serve",
+      "self-update",
+      "serve",
+      "browse",
+      "ui-builder",
+      "design list",
+      "a2ui render",
+      "auth status",
+      "review",
+      "extensions list",
+      "build-host --stdio",
+      "version",
+    )) {
+    test("compose-render runs `$typed` as compose-preview does") {
+      val args = typed.split(' ').toTypedArray()
+      assertEquals(
+        CliRouter.route(args, invokedAs = CliName.LEGACY),
+        CliRouter.route(args, invokedAs = CliName.CURRENT),
+      )
+    }
+  }
+
+  test("compose-render's full help lists no retired command, and keeps the option reference") {
+    val help = composeRenderFullUsage()
+    val commands = help.substringBefore("\nOptions:\n")
+    for (old in listOf("show ", "render-matrix ", "diff-semantics", "share-preview", "a11y  ")) {
+      assertTrue(old !in commands, old)
+    }
+    assertTrue("--variant <name>" in help)
+  }
 }
