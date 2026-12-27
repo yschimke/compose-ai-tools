@@ -1,5 +1,18 @@
 # Changelog
 
+## [2.116.0](https://github.com/yschimke/compose-ai-tools/compare/v2.115.5...v2.116.0) (2026-12-27)
+
+
+### Features
+
+* **cli:** compose-render refuses retired command names and names their replacement ([#6982](https://github.com/yschimke/compose-ai-tools/issues/6982)) ([eac115a](https://github.com/yschimke/compose-ai-tools/commit/eac115a174633e828f25eae055fef026b30abdbd))
+
+
+### Bug Fixes
+
+* **cli:** compose-preview's deprecation notice names commands compose-render accepts ([#6983](https://github.com/yschimke/compose-ai-tools/issues/6983)) ([5ebab2d](https://github.com/yschimke/compose-ai-tools/commit/5ebab2dc9110b3fa31a387bf9cc719b0463bae98))
+* repair the release preview diff and avoid Maven Central 429s in design artifacts ([#6979](https://github.com/yschimke/compose-ai-tools/issues/6979)) ([6cb181f](https://github.com/yschimke/compose-ai-tools/commit/6cb181fcf846b883dd7e2c80bfe45d512575cdcd))
+
 ## [2.115.5](https://github.com/yschimke/compose-ai-tools/compare/v2.115.4...v2.115.5) (2026-12-26)
 
 
