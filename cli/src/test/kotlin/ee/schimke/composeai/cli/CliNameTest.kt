@@ -29,6 +29,25 @@ val CliNameTest by testSuite {
         assertTrue("run `compose-render render ...`" in render, render)
       }
 
+      for ((command, replacement) in
+        listOf(
+          "show" to "render",
+          "devices" to "list devices",
+          "a11y" to "check a11y",
+          "update" to "self-update",
+          "record" to "mcp call record_preview",
+        )) {
+        test("the notice names a command compose-render accepts: $command") {
+          val text = CliName.notice(command, "compose-preview")!!
+          assertTrue("run `compose-render $replacement ...`" in text, text)
+        }
+      }
+
+      test("the notice for profile says it was removed") {
+        val text = CliName.notice("profile", "compose-preview")!!
+        assertTrue("no profile command" in text, text)
+      }
+
       test("simulator commands point at the android-simulator command") {
         for (command in listOf("android-simulator", "launch")) {
           val text = CliName.notice(command, "compose-preview")!!
