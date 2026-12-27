@@ -61,7 +61,8 @@ internal object CliRouter {
   /**
    * The `compose-render` surface's verbs that are not commands of their own (compose-agent-plugins
    * `docs/product-split.md`, "The `compose-render` command line"). Each routes to an existing
-   * command, which keeps its name too, so nothing written against the old names breaks:
+   * command, whose own name `compose-preview` keeps and `compose-render` refuses with its
+   * replacement ([CliName.retired]):
    * - `check a11y|guidelines` is a group;
    * - `list previews|devices|resources` routes by its first word (bare `list` is `list previews`);
    * - `share <path>…` is `share-preview` unless the word after it is a `share` group command;
@@ -107,11 +108,14 @@ internal object CliRouter {
 
     /** A leading token that isn't a known command or group (exit 1). */
     data class Unknown(val command: String) : Route
+
+    /** A name `compose-render` no longer accepts; [message] names its replacement (exit 1). */
+    data class Retired(val message: String) : Route
   }
 
   private val SURFACE_VERBS: Set<String> = SURFACE_GROUPS.keys + SURFACE_RENAMES.keys
 
-  fun route(args: Array<String>): Route {
+  fun route(args: Array<String>, invokedAs: String = CliName.invokedAs()): Route {
     val commandIndex = findCommandIndex(args, KNOWN_FLAT + GROUP_NAMES + SURFACE_VERBS)
     if (commandIndex < 0) {
       return if ("--help" in args || "-h" in args) Route.TopUsage(full = "--all" in args)
@@ -121,6 +125,11 @@ internal object CliRouter {
     val command = args[commandIndex]
     val rest = args.toMutableList().apply { removeAt(commandIndex) }
 
+    if (command !in GROUPS) {
+      CliName.retired(command, invokedAs = invokedAs)?.let {
+        return Route.Retired(it)
+      }
+    }
     SURFACE_RENAMES[command]?.let {
       return Route.Run(it, rest)
     }
@@ -141,6 +150,12 @@ internal object CliRouter {
     if (groupSubs != null) {
       val subIndex = findCommandIndex(rest.toTypedArray(), groupSubs.toSet())
       val sub = if (subIndex >= 0) rest[subIndex] else null
+      // `check a11y` is the new spelling, so only the older groups can hold a retired name.
+      if (command in GROUPS) {
+        CliName.retired(sub, group = command, invokedAs = invokedAs)?.let {
+          return Route.Retired(it)
+        }
+      }
       if (sub != null && sub in groupSubs) {
         val subArgs = rest.toMutableList().apply { removeAt(subIndex) }
         return Route.Run(sub, subArgs)

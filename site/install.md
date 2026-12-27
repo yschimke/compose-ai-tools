@@ -38,8 +38,8 @@ compose-render doctor    # check Java + project compatibility
 compose-render list      # scan @Preview annotations
 compose-render render    # render every @Preview to PNG
 compose-render browse    # Storybook-like local component browser
-compose-render render-matrix --id com.example.MyPreview \
-    --ui-mode light,dark --font-scale 1.0,2.0   # one preview across a grid
+compose-render mcp call render_matrix --schema  # one preview across a grid: its arguments
+compose-render mcp call render_matrix --input args.json
 compose-render render-cases remote-document-cases.json --id com.example.MyRemotePreview \
     --contact-sheet                             # Remote Compose documents with their data
 ```
