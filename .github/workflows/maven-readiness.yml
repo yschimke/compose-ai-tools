@@ -169,16 +169,26 @@ jobs:
           deadline=$(( $(date +%s) + 3300 ))
           attempt=0
           rate_limit_streak=0
-          force_fallback=0
+          prefer_fallback=0
           ready=0
           while (( $(date +%s) < deadline )); do
             attempt=$(( attempt + 1 ))
             repo_decl="mavenCentral()"
-            if (( force_fallback == 0 )); then
+            code=""
+            retry_after=""
+            # A Gradle 429 prefers repo1 for the NEXT attempt only. If repo1 cannot serve it, this
+            # attempt still probes the primary, which may have recovered (#6878).
+            if (( prefer_fallback == 1 )); then
+              prefer_fallback=0
+              read -r fb_code _ < <(probe_pom "${fallback_base}/${pom_path}")
+              if [[ "$fb_code" == "200" ]]; then
+                echo "using ${fallback_base} for attempt ${attempt} after Gradle's HTTP 429."
+                repo_decl="maven { url = uri(\"${fallback_base}\") }"
+                code="200"
+              fi
+            fi
+            if [[ -z "$code" ]]; then
               read -r code retry_after < <(probe_pom "${primary_base}/${pom_path}")
-            else
-              code="429"
-              retry_after=""
             fi
 
             if [[ "$code" == "429" ]]; then
@@ -224,10 +234,13 @@ jobs:
             echo "plugin ${PLUGIN_V} not fully resolvable from public Maven Central (attempt ${attempt})."
             tail -n 30 "$smoke/gradle.log"
             if grep -q "status code 429" "$smoke/gradle.log"; then
-              if (( force_fallback == 0 )); then
-                echo "Gradle hit HTTP 429 against repo.maven.apache.org; switching to ${fallback_base} on next attempt."
-                force_fallback=1
-                sleep 15
+              if [[ "$repo_decl" == "mavenCentral()" ]]; then
+                echo "Gradle hit HTTP 429 against repo.maven.apache.org; trying ${fallback_base} on next attempt."
+                prefer_fallback=1
+                delay=15
+                (( rate_limit_streak > 0 )) && delay="$(backoff_seconds "$rate_limit_streak" "")"
+                rate_limit_streak=$(( rate_limit_streak + 1 ))
+                sleep "$delay"
               else
                 delay="$(backoff_seconds "$rate_limit_streak" "")"
                 rate_limit_streak=$(( rate_limit_streak + 1 ))
