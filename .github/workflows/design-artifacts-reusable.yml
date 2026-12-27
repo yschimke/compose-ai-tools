@@ -2209,6 +2209,15 @@ jobs:
           distribution: temurin
           java-version: '21'
 
+      # Maven Central answers runners with HTTP 429 under load, and one refused file fails the render.
+      # An imported project's build gets the token-free cache only, as with buildfetch_ro_token above.
+      - name: Configure Gradle Maven mirror and coo.ee cache
+        uses: yschimke/renovate-config/.github/actions/gradle-central-mirror@main # zizmor: ignore[unpinned-uses]
+        with:
+          coo-maven-url: ${{ inputs.upstream-repository == '' && vars.COO_MAVEN_URL || '' }}
+          coo-maven-user: ${{ inputs.upstream-repository == '' && vars.COO_MAVEN_USER || '' }}
+          coo-maven-token: ${{ inputs.upstream-repository == '' && secrets.COO_MAVEN_TOKEN || '' }}
+
       - name: Install compose-preview CLI
         if: ${{ inputs.cli-source == 'released' }}
         # Same trust boundary as the non-sharded install above.
@@ -3557,6 +3566,15 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+
+      # Maven Central answers runners with HTTP 429 under load, and one refused file fails the render.
+      # An imported project's build gets the token-free cache only, as with buildfetch_ro_token above.
+      - name: Configure Gradle Maven mirror and coo.ee cache
+        uses: yschimke/renovate-config/.github/actions/gradle-central-mirror@main # zizmor: ignore[unpinned-uses]
+        with:
+          coo-maven-url: ${{ inputs.upstream-repository == '' && vars.COO_MAVEN_URL || '' }}
+          coo-maven-user: ${{ inputs.upstream-repository == '' && vars.COO_MAVEN_USER || '' }}
+          coo-maven-token: ${{ inputs.upstream-repository == '' && secrets.COO_MAVEN_TOKEN || '' }}
 
       # Install the released compose-preview CLI, pinned to the plugin version when
       # cli-version=catalog so the CLI and the applied plugin stay in lockstep.
