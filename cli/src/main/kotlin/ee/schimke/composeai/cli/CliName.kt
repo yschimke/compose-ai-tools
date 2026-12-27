@@ -122,8 +122,12 @@ internal object CliName {
     return if (moved != null) {
       "$LEGACY $command now ships as the ${moved.binary} command: run `${moved.replacement} ...` " +
         "(install: ${moved.install}). This alias goes away in a later release."
+    } else if (command == "profile") {
+      "$LEGACY is now $CURRENT, which has no profile command: put its commands and flags in a " +
+        "shell script. The $LEGACY name goes away in a later release."
     } else {
-      "$LEGACY is now $CURRENT: run `$CURRENT $command ...`. " +
+      val replacement = RETIRED[command] ?: "$CURRENT $command"
+      "$LEGACY is now $CURRENT: run `$replacement ...`. " +
         "The $LEGACY name goes away in a later release."
     }
   }
