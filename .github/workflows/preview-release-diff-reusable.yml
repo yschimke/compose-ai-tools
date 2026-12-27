@@ -247,7 +247,7 @@ jobs:
           pattern: release-render-*
           path: _dl
       - id: diff
-        uses: yschimke/compose-ai-tools/.github/actions/release-preview-diff@v2.83.0 # zizmor: ignore[unpinned-uses] (Dependabot moves it to new releases; release-please cannot write workflow files)
+        uses: yschimke/compose-ai-tools/.github/actions/release-preview-diff@v2.115.5 # zizmor: ignore[unpinned-uses] (moved by hand: Dependabot ignores this repository; the action first shipped in v2.84.0)
         with:
           base-tag: ${{ needs.prep.outputs.base }}
           head-tag: ${{ needs.prep.outputs.head }}
