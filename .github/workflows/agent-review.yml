@@ -1,0 +1,24 @@
+name: Agent Review
+
+# Shows on each pull request whether an agent has reviewed its current change. Never blocks a merge.
+# https://github.com/yschimke/renovate-config/blob/main/agent-review/README.md
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+  # Runs no code from a pull request, only a script that reads the API.
+  issue_comment: # zizmor: ignore[dangerous-triggers]
+    types: [created, edited, deleted]
+  pull_request_review_comment:
+    types: [created]
+
+permissions: {}
+
+jobs:
+  agent-review:
+    permissions:
+      checks: write
+      contents: read
+      issues: read
+      pull-requests: read
+    uses: yschimke/renovate-config/.github/workflows/agent-review-reusable.yml@main # zizmor: ignore[unpinned-uses]
