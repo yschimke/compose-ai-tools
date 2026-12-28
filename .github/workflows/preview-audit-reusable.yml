@@ -441,7 +441,7 @@ jobs:
       - name: Audit with Codex
         if: env.AGENT == 'codex'
         timeout-minutes: 45
-        uses: openai/codex-action@7c536bb5d85a1862fb9196883f1e73ac7f857114 # v1.15
+        uses: openai/codex-action@72a8252ca7bc8723ad872daa57b92783c378dc11 # v1.16
         with:
           # Held by the action's local proxy and passed on stdin, so Codex
           # itself never sees the key.
