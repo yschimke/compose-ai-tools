@@ -93,5 +93,7 @@ dependencies {
     // carries this marker, so the Studio-parity fixtures need the annotation on the compile
     // classpath. Same coordinates the plugin runs its own JUnit engine from.
     "screenshotTestImplementation"(libs.android.screenshot.validation.api)
+    // The TestBalloon compiler plugin runs on every test compilation, this one included.
+    "screenshotTestImplementation"(libs.testballoon.framework.core)
   }
 }
