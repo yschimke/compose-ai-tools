@@ -72,12 +72,6 @@ object ResourceDiscovery {
             }
           val id = "${parsed.base}/$resourceName"
           val builder = collected.getOrPut(id) { Builder(id = id, type = type) }
-          if (
-            type == ResourceType.ADAPTIVE_ICON && ResourceXmlClassifier.hasMonochromeLayer(file)
-          ) {
-            // Themed styles need a `<monochrome>` layer; record it so plain icons skip them.
-            builder.hasMonochrome = true
-          }
           if (builder.type != type) {
             // The same id may classify differently across qualifier dirs; keep the
             // default-qualifier file's type.
@@ -102,7 +96,6 @@ object ResourceDiscovery {
     stretches: List<NinePatchStretch> = DEFAULT_NINE_PATCH_STRETCHES,
     filmstrip: Boolean = true,
     filmstripFractions: List<Float> = DEFAULT_RESOURCE_FILMSTRIP_FRACTIONS,
-    hasMonochrome: Boolean = true,
   ): List<ResourceCapture> {
     val out = linkedSetOf<ResourceCapture>()
     val baseQualifierSets =
@@ -115,13 +108,8 @@ object ResourceDiscovery {
         val combined = combineQualifiers(cleaned, density)
         when (type) {
           ResourceType.ADAPTIVE_ICON -> {
-            // Every (shape × non-LEGACY style) plus one mask-independent LEGACY capture; themed
-            // styles only with a `<monochrome>` layer.
-            val maskedStyles = styles.filter {
-              it != AdaptiveStyle.LEGACY &&
-                (hasMonochrome ||
-                  (it != AdaptiveStyle.THEMED_LIGHT && it != AdaptiveStyle.THEMED_DARK))
-            }
+            // Every (shape × non-LEGACY style) plus one mask-independent LEGACY capture.
+            val maskedStyles = styles.filter { it != AdaptiveStyle.LEGACY }
             for (shape in shapes) {
               for (style in maskedStyles) {
                 out +=
@@ -297,11 +285,6 @@ object ResourceDiscovery {
     val id: String,
     val type: ResourceType,
     val sourceFiles: LinkedHashMap<String, String> = linkedMapOf(),
-    /**
-     * Set when any adaptive-icon source declares `<monochrome>`; gates themed captures
-     * ([ResourceXmlClassifier.hasMonochromeLayer]).
-     */
-    var hasMonochrome: Boolean = false,
   ) {
     fun build(config: Config): ResourcePreview {
       val qualifierSuffixes: Set<String?> =
@@ -317,7 +300,6 @@ object ResourceDiscovery {
           stretches = config.stretches,
           filmstrip = config.filmstrip,
           filmstripFractions = config.filmstripFractions,
-          hasMonochrome = hasMonochrome,
         )
       return ResourcePreview(
         id = id,

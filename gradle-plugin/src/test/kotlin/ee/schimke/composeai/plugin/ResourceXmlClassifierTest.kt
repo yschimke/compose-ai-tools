@@ -47,41 +47,6 @@ val ResourceXmlClassifierTest by testSuite {
       .isEqualTo(ResourceType.ADAPTIVE_ICON)
   }
 
-  test("adaptive-icon with monochrome layer is detected") {
-    val xml =
-      """
-      <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-        <background android:drawable="@drawable/ic_launcher_background" />
-        <foreground android:drawable="@drawable/ic_launcher_foreground" />
-        <monochrome android:drawable="@drawable/ic_launcher_foreground" />
-      </adaptive-icon>
-      """
-        .trimIndent()
-    assertThat(ResourceXmlClassifier.hasMonochromeLayer(xml.byteInputStream())).isTrue()
-  }
-
-  test("adaptive-icon without monochrome layer is not detected") {
-    val xml =
-      """
-      <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-        <background android:drawable="@drawable/ic_launcher_background" />
-        <foreground android:drawable="@drawable/ic_launcher_foreground" />
-      </adaptive-icon>
-      """
-        .trimIndent()
-    assertThat(ResourceXmlClassifier.hasMonochromeLayer(xml.byteInputStream())).isFalse()
-  }
-
-  test("hasMonochromeLayer is false for non-adaptive-icon roots") {
-    val xml = "<vector><monochrome /></vector>"
-    assertThat(ResourceXmlClassifier.hasMonochromeLayer(xml.byteInputStream())).isFalse()
-  }
-
-  test("hasMonochromeLayer is false for malformed xml") {
-    assertThat(ResourceXmlClassifier.hasMonochromeLayer("<adaptive-icon this is".byteInputStream()))
-      .isFalse()
-  }
-
   test("unknown root tag returns null") {
     val xml = """<shape xmlns:android="http://schemas.android.com/apk/res/android" />"""
     assertThat(ResourceXmlClassifier.classify(xml.byteInputStream())).isNull()
