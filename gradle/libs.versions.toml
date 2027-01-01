@@ -361,7 +361,8 @@ coil2 = "2.7.0"
 # Kotlin 2.4, whose Wasm klibs this build can read (3.49.0's were ABI 2.5.0).
 # 3.52.0 records `ComponentSymbol.ownerIsObject`, so a composable declared in an `object` is called
 # through it (compose-preview-contracts#268).
-composeai-contracts = "3.52.0"
+# 3.52.1 builds every contracts library for Kotlin 2.2; the wire shapes are unchanged.
+composeai-contracts = "3.52.1"
 
 # The render daemons, the three renderers, the preview annotations and data API, and the data
 # extractors — the 70 modules yschimke/compose-preview-daemon publishes since its 3.0.0 (this
@@ -510,7 +511,11 @@ composeai-contracts = "3.52.0"
 # 3.30.6 closes every Skia image a desktop render produces, and collects every 100 renders, so
 # back-to-back batches no longer leak native memory until the runner dies
 # (compose-preview-daemon#590).
-composeai-preview-daemon = "3.30.8"
+# 3.31.0 reads preview outputs from a relocated build directory (compose-preview-daemon#613), wraps
+# a Remote Compose preview with no size of its own to its document (#614), themes launcher icons
+# that have no `<monochrome>` layer (#617) and draws launcher icons at a launcher's size (#618), and
+# answers `renderNow` and shutdown in order with the renders they cover (#616, #619).
+composeai-preview-daemon = "3.31.0"
 
 # compose-preview-server is NOT pinned here, and deliberately carries no version ref at all.
 #
