@@ -1,5 +1,17 @@
 # Changelog
 
+## [2.117.0](https://github.com/yschimke/compose-ai-tools/compare/v2.116.1...v2.117.0) (2027-01-01)
+
+
+### Features
+
+* render themed icons for launcher icons without a monochrome layer ([#6989](https://github.com/yschimke/compose-ai-tools/issues/6989)) ([f521e47](https://github.com/yschimke/compose-ai-tools/commit/f521e47a24fe2b401b751897afdfb3c51203bf1b))
+
+
+### Bug Fixes
+
+* **deps:** update rc-players to 5.0.0 ([#6994](https://github.com/yschimke/compose-ai-tools/issues/6994)) ([b6fe6bf](https://github.com/yschimke/compose-ai-tools/commit/b6fe6bf0cb6486f4aaf694f93c35d177a9035a2d))
+
 ## [2.116.1](https://github.com/yschimke/compose-ai-tools/compare/v2.116.0...v2.116.1) (2027-01-01)
 
 
