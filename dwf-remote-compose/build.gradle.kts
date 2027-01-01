@@ -38,6 +38,7 @@ dependencies {
   // `RcDocument` / `RcDocumentCodec` are on the moved translator's public surface.
   api(libs.rcplayer.protocol)
   implementation(libs.rcplayer.creation.compose)
+  implementation(libs.rcplayer.creation.compose.ui)
   // `ImageBitmap` is on `DwfResourceResolver`'s surface; Skia (via compose-ui on the JVM) decodes
   // the resource PNGs.
   api(libs.jetbrains.compose.ui)
