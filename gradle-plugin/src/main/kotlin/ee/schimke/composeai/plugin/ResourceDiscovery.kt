@@ -30,6 +30,8 @@ object ResourceDiscovery {
      * mirrors `resourcePreviews.filmstrip`.
      */
     val filmstrip: Boolean = true,
+    /** Add a sheet of every launcher shape to each [ResourceType.ADAPTIVE_ICON]. */
+    val shapeSheet: Boolean = true,
     /**
      * Filmstrip keyframe fractions in `[0, 1]`; defaults to [DEFAULT_RESOURCE_FILMSTRIP_FRACTIONS].
      */
@@ -96,6 +98,7 @@ object ResourceDiscovery {
     stretches: List<NinePatchStretch> = DEFAULT_NINE_PATCH_STRETCHES,
     filmstrip: Boolean = true,
     filmstripFractions: List<Float> = DEFAULT_RESOURCE_FILMSTRIP_FRACTIONS,
+    shapeSheet: Boolean = true,
   ): List<ResourceCapture> {
     val out = linkedSetOf<ResourceCapture>()
     val baseQualifierSets =
@@ -145,6 +148,22 @@ object ResourceDiscovery {
                       extension = "png",
                     ),
                   cost = RESOURCE_ADAPTIVE_COST,
+                )
+            }
+            if (shapeSheet) {
+              out +=
+                ResourceCapture(
+                  variant = ResourceVariant(qualifiers = combined, shapeSheet = true),
+                  renderOutput =
+                    renderOutputPath(
+                      resourceId = resourceId,
+                      qualifier = combined,
+                      shape = null,
+                      style = null,
+                      extension = "png",
+                      shapeSheet = true,
+                    ),
+                  cost = RESOURCE_SHAPE_SHEET_COST,
                 )
             }
           }
@@ -252,6 +271,7 @@ object ResourceDiscovery {
     extension: String,
     stretch: NinePatchStretch? = null,
     filmstrip: Boolean = false,
+    shapeSheet: Boolean = false,
   ): String {
     val (base, name) = resourceId.split('/', limit = 2).let { it[0] to it[1] }
     val safeName = sanitiseFilename(name)
@@ -269,6 +289,7 @@ object ResourceDiscovery {
       }
       if (stretch != null) add("STRETCH_${stretch.name.lowercase()}")
       if (filmstrip) add("filmstrip")
+      if (shapeSheet) add("launcher-shapes")
     }
     return "renders/resources/$base/${parts.joinToString("_")}.$extension"
   }
@@ -300,6 +321,7 @@ object ResourceDiscovery {
           stretches = config.stretches,
           filmstrip = config.filmstrip,
           filmstripFractions = config.filmstripFractions,
+          shapeSheet = config.shapeSheet,
         )
       return ResourcePreview(
         id = id,

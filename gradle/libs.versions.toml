@@ -515,7 +515,8 @@ composeai-contracts = "3.52.1"
 # a Remote Compose preview with no size of its own to its document (#614), themes launcher icons
 # that have no `<monochrome>` layer (#617) and draws launcher icons at a launcher's size (#618), and
 # answers `renderNow` and shutdown in order with the renders they cover (#616, #619).
-composeai-preview-daemon = "3.31.0"
+# 3.32.0 draws a launcher icon in every launcher shape on one sheet (compose-preview-daemon#621).
+composeai-preview-daemon = "3.32.0"
 
 # compose-preview-server is NOT pinned here, and deliberately carries no version ref at all.
 #

@@ -1221,6 +1221,9 @@ const val RESOURCE_STATIC_COST: Float = 1.0f
 
 const val RESOURCE_ADAPTIVE_COST: Float = 4.0f
 
+/** One PNG, drawing the icon in every launcher shape twice. */
+const val RESOURCE_SHAPE_SHEET_COST: Float = RESOURCE_ADAPTIVE_COST * 2
+
 const val RESOURCE_ANIMATED_COST: Float = 35.0f
 
 /** Filmstrip: 5 keyframes and no GIF encode, so a fraction of the GIF cost. */
@@ -1299,8 +1302,9 @@ enum class AdaptiveStyle {
  * [ResourceQualifierParser]), not any source file's qualifier — AAPT picks the matching file.
  *
  * For adaptive icons, [shape] and [style] are independent; `LEGACY` always has `shape = null`.
- * [stretch] is 9-patch only. [filmstrip] is animated-vector only: the keyframe strip rather than
- * the GIF.
+ * [shapeSheet] is adaptive-icon only: every launcher shape in one PNG, with [shape] and [style]
+ * null. [stretch] is 9-patch only. [filmstrip] is animated-vector only: the keyframe strip rather
+ * than the GIF.
  */
 @Serializable
 data class ResourceVariant(
@@ -1309,6 +1313,7 @@ data class ResourceVariant(
   val style: AdaptiveStyle? = null,
   val stretch: NinePatchStretch? = null,
   val filmstrip: Boolean = false,
+  val shapeSheet: Boolean = false,
 )
 
 @Serializable

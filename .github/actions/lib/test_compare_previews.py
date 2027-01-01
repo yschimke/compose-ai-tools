@@ -2074,10 +2074,11 @@ def _resource_entry(*, id: str, module: str, type: str = "VECTOR",
 def _resource_capture(*, render_output: str, png_path: str | None,
                       sha256: str | None,
                       qualifiers: str | None = None,
-                      shape: str | None = None) -> dict:
+                      shape: str | None = None,
+                      shape_sheet: bool = False) -> dict:
     """Build a `ResourceCaptureResult`-shaped dict for the envelope."""
     return {
-        "variant": {"qualifiers": qualifiers, "shape": shape},
+        "variant": {"qualifiers": qualifiers, "shape": shape, "shapeSheet": shape_sheet},
         "renderOutput": render_output,
         "pngPath": png_path,
         "sha256": sha256,
@@ -2429,6 +2430,41 @@ class CompareResourcesTests(unittest.TestCase):
         self.assertIn("### Changed (4 variant(s) across 1 resource(s))", out)
         # Other 3 shapes link out as variants under the hero.
         self.assertIn("Other variants:", out)
+
+    def _stage_icon_with_shape_sheet(self) -> list[str]:
+        names = ["ic_launcher_xhdpi_LEGACY.png", "ic_launcher_xhdpi_launcher-shapes.png"]
+        self._write_envelope(_resource_entry(
+            id="mipmap/ic_launcher", module="app", type="ADAPTIVE_ICON",
+            captures=[
+                _resource_capture(
+                    render_output=f"renders/resources/mipmap/{name}",
+                    png_path=str(self._stage_png(name, name.encode())), sha256=f"NEW-{name}",
+                    qualifiers="xhdpi", shape_sheet=name.endswith("shapes.png"),
+                ) for name in names
+            ],
+        ))
+        return names
+
+    def test_changed_shape_sheet_is_shown_wide(self) -> None:
+        names = self._stage_icon_with_shape_sheet()
+        self.baselines.write_text(json.dumps({
+            f"app::mipmap/ic_launcher::renders/resources/mipmap/{name}": {
+                "sha256": "OLD", "renderBasename": f"resources/mipmap/{name}",
+            } for name in names
+        }))
+        out = self._run()
+        sheet = "renders/app/resources/mipmap/ic_launcher_xhdpi_launcher-shapes.png"
+        self.assertIn('LEGACY.png" width="200"', out)
+        self.assertRegex(out, rf'<img src="[^"]*/cafef00d/{sheet}" width="800"')
+        self.assertRegex(out, rf"\[before\]\([^)]*/deadbeef/{sheet}\)")
+        self.assertNotIn("Other variants:", out)
+
+    def test_new_shape_sheet_is_shown_wide(self) -> None:
+        self._stage_icon_with_shape_sheet()
+        self.baselines.write_text("{}")
+        out = self._run()
+        self.assertRegex(out, r'launcher-shapes.png" width="800"')
+        self.assertNotIn("Variants:", out)
 
     def test_new_resource_shows_with_after_image(self) -> None:
         png = self._stage_png("new_icon_xhdpi.png", b"hi")
