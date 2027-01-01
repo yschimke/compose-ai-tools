@@ -15,7 +15,13 @@ import okio.Path.Companion.toPath
 // `composePreviewDiscoverAndroidResources`), duplicated from the plugin's
 // RenderResourceManifest.kt.
 
-@Serializable data class ResourceVariant(val qualifiers: String? = null, val shape: String? = null)
+@Serializable
+data class ResourceVariant(
+  val qualifiers: String? = null,
+  val shape: String? = null,
+  /** An adaptive icon in every launcher shape at once; [shape] is null. */
+  val shapeSheet: Boolean = false,
+)
 
 @Serializable
 data class ResourceCapture(
@@ -453,9 +459,15 @@ class ShowResourcesCommand(args: List<String>) : Command(args) {
         for (c in r.captures) {
           val tag = resourceCaptureStatusTag(c)
           val coord =
-            listOfNotNull(c.variant?.qualifiers, c.variant?.shape).joinToString(" · ").ifEmpty {
-              "default"
-            }
+            listOfNotNull(
+                c.variant?.qualifiers,
+                c.variant?.shape,
+                "launcher shapes".takeIf { c.variant?.shapeSheet == true },
+              )
+              .joinToString(" · ")
+              .ifEmpty {
+                "default"
+              }
           println("  [$coord]$tag ${c.pngPath ?: ""}")
         }
       }

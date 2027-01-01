@@ -2429,6 +2429,7 @@ def load_resource_results(cli_json_path: Path) -> dict[str, dict]:
                 "sha256": sha,
                 "qualifiers": variant.get("qualifiers"),
                 "shape": variant.get("shape"),
+                "shapeSheet": variant.get("shapeSheet") is True,
             }
     return out
 
@@ -2656,7 +2657,18 @@ def _resource_label(info: dict) -> str:
         parts.append(qualifiers)
     if shape:
         parts.append(shape)
+    if info.get("shapeSheet"):
+        parts.append("launcher shapes")
     return " · ".join(parts) if parts else "default"
+
+
+def _split_shape_sheets(entries: list[tuple]) -> tuple[list[tuple], list[tuple]]:
+    """Split one resource's `(key, info, …)` entries into launcher shape sheets
+    and the rest. A sheet is six icons across, unreadable at the 200px the other
+    captures get, and it is the one that shows artwork being cut off, so the
+    comment gives it a wide image instead of a link."""
+    sheets = [e for e in entries if e[1].get("shapeSheet")]
+    return sheets, [e for e in entries if not e[1].get("shapeSheet")]
 
 
 def cmd_compare_resources(args: argparse.Namespace) -> int:
@@ -2758,17 +2770,20 @@ def cmd_compare_resources(args: argparse.Namespace) -> int:
         )
         lines.append("")
         for (module, resource_id), entries in sorted(groups.items()):
-            hero_key, hero_cur, hero_bl = entries[0]
-            before = _resource_url(repo, base_ref, module, hero_cur["destRelative"])
-            after = _resource_url(repo, head_ref, module, hero_cur["destRelative"])
-            lines.append(f"**`{resource_id}`** ({module}, {hero_cur['resourceType']})")
+            sheets, entries = _split_shape_sheets(entries)
+            resource_type = (sheets + entries)[0][1]["resourceType"]
+            lines.append(f"**`{resource_id}`** ({module}, {resource_type})")
             lines.append("")
-            lines.append("| Before | After |")
-            lines.append("|--------|-------|")
-            lines.append(
-                f"| <img src=\"{before}\" width=\"200\" /> "
-                f"| <img src=\"{after}\" width=\"200\" /> |"
-            )
+            if entries:
+                hero_cur = entries[0][1]
+                before = _resource_url(repo, base_ref, module, hero_cur["destRelative"])
+                after = _resource_url(repo, head_ref, module, hero_cur["destRelative"])
+                lines.append("| Before | After |")
+                lines.append("|--------|-------|")
+                lines.append(
+                    f"| <img src=\"{before}\" width=\"200\" /> "
+                    f"| <img src=\"{after}\" width=\"200\" /> |"
+                )
             if len(entries) > 1:
                 variant_links = []
                 for _okey, ocur, _obl in entries[1:]:
@@ -2777,6 +2792,15 @@ def cmd_compare_resources(args: argparse.Namespace) -> int:
                     variant_links.append(f"[{label}]({link})")
                 lines.append("")
                 lines.append(f"Other variants: {', '.join(variant_links)}")
+            for _skey, scur, _sbl in sheets:
+                before = _resource_url(repo, base_ref, module, scur["destRelative"])
+                after = _resource_url(repo, head_ref, module, scur["destRelative"])
+                lines.append("")
+                lines.append(
+                    f"{_resource_label(scur)} (red is cut off), [before]({before}) and after:"
+                )
+                lines.append("")
+                lines.append(f"<img src=\"{after}\" width=\"800\" />")
             lines.append("")
 
     if new:
@@ -2788,12 +2812,12 @@ def cmd_compare_resources(args: argparse.Namespace) -> int:
         )
         lines.append("")
         for (module, resource_id), entries in sorted(groups_new.items()):
-            hero_key, hero_info = entries[0]
-            after = _resource_url(repo, head_ref, module, hero_info["destRelative"])
-            lines.append(
-                f"**`{resource_id}`** ({module}, {hero_info['resourceType']}) "
-                f"<img src=\"{after}\" width=\"200\" />"
-            )
+            sheets, entries = _split_shape_sheets(entries)
+            heading = f"**`{resource_id}`** ({module}, {(sheets + entries)[0][1]['resourceType']})"
+            if entries:
+                after = _resource_url(repo, head_ref, module, entries[0][1]["destRelative"])
+                heading += f" <img src=\"{after}\" width=\"200\" />"
+            lines.append(heading)
             if len(entries) > 1:
                 variant_links = []
                 for _okey, oinfo in entries[1:]:
@@ -2801,6 +2825,12 @@ def cmd_compare_resources(args: argparse.Namespace) -> int:
                     link = _resource_url(repo, head_ref, module, oinfo["destRelative"])
                     variant_links.append(f"[{label}]({link})")
                 lines.append(f"Variants: {', '.join(variant_links)}")
+            for _skey, sinfo in sheets:
+                after = _resource_url(repo, head_ref, module, sinfo["destRelative"])
+                lines.append("")
+                lines.append(f"{_resource_label(sinfo)} (red is cut off):")
+                lines.append("")
+                lines.append(f"<img src=\"{after}\" width=\"800\" />")
             lines.append("")
 
     if removed:

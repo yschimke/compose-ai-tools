@@ -894,6 +894,7 @@ internal object AndroidPreviewSupport {
       stretches.set(extension.resourcePreviews.stretches)
       filmstrip.set(extension.resourcePreviews.filmstrip)
       filmstripFractions.set(extension.resourcePreviews.filmstripFractions)
+      shapeSheet.set(extension.resourcePreviews.shapeSheet)
       projectDirectory.set(projectRoot)
       outputFile.set(previewOutputDir.map { it.file("resources.json") })
     }

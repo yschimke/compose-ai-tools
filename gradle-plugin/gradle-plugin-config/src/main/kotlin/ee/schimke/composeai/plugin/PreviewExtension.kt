@@ -617,6 +617,13 @@ abstract class ResourcePreviewsExtension @Inject constructor(objects: ObjectFact
     objects.listProperty(AdaptiveStyle::class.java).convention(AdaptiveStyle.entries.toList())
 
   /**
+   * When `true` (default), each [ResourceType.ADAPTIVE_ICON] also gets a `_launcher-shapes.png`:
+   * the icon in every shape the Android launcher offers, full colour and themed, with the artwork
+   * each shape cuts off marked in red. Independent of [shapes] and [styles].
+   */
+  val shapeSheet: Property<Boolean> = objects.property(Boolean::class.java).convention(true)
+
+  /**
    * 9-patch stretch variants: [NinePatchStretch.INTRINSIC] at natural size,
    * [NinePatchStretch.HORIZONTAL] / [NinePatchStretch.VERTICAL] at 2× one axis,
    * [NinePatchStretch.BOTH] at 2× both. Default: all.

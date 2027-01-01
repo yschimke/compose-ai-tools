@@ -41,6 +41,7 @@ val ResourceDiscoveryTest by testSuite {
         stretches: List<NinePatchStretch> = NinePatchStretch.entries.toList(),
         filmstrip: Boolean = true,
         filmstripFractions: List<Float> = DEFAULT_RESOURCE_FILMSTRIP_FRACTIONS,
+        shapeSheet: Boolean = false,
       ): List<ResourcePreview> =
         ResourceDiscovery.discover(
           ResourceDiscovery.Config(
@@ -51,6 +52,7 @@ val ResourceDiscoveryTest by testSuite {
             stretches = stretches,
             filmstrip = filmstrip,
             filmstripFractions = filmstripFractions,
+            shapeSheet = shapeSheet,
             sourceRootRelativePath = { "res" },
           ),
         )
@@ -126,6 +128,30 @@ val ResourceDiscoveryTest by testSuite {
             .single()
         val legacyCaptures = preview.captures.filter { it.variant?.style == AdaptiveStyle.LEGACY }
         assertThat(legacyCaptures).hasSize(1)
+      }
+
+      test("shape sheet adds one capture per qualifier, whatever the shapes and styles") {
+        writeXml("mipmap-anydpi-v26", "ic_launcher.xml", "<adaptive-icon />")
+        writeXml("mipmap-night-anydpi-v26", "ic_launcher.xml", "<adaptive-icon />")
+        val preview =
+          discover(shapes = emptyList(), styles = emptyList(), shapeSheet = true).single()
+        assertThat(preview.captures.map { it.renderOutput })
+          .containsExactly(
+            "renders/resources/mipmap/ic_launcher_xhdpi_launcher-shapes.png",
+            "renders/resources/mipmap/ic_launcher_night-xhdpi_launcher-shapes.png",
+          )
+        for (capture in preview.captures) {
+          assertThat(capture.variant?.shapeSheet).isTrue()
+          assertThat(capture.variant?.shape).isNull()
+          assertThat(capture.variant?.style).isNull()
+          assertThat(capture.cost).isEqualTo(RESOURCE_SHAPE_SHEET_COST)
+        }
+      }
+
+      test("only adaptive icons get a shape sheet") {
+        writeXml("drawable", "ic_foo.xml", "<vector />")
+        val preview = discover(shapeSheet = true).single()
+        assertThat(preview.captures.none { it.variant?.shapeSheet == true }).isTrue()
       }
 
       test("themed styles produce themed-light and themed-dark filename suffixes") {

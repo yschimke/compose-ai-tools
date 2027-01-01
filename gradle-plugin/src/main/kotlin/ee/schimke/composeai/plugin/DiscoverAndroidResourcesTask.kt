@@ -60,6 +60,8 @@ abstract class DiscoverAndroidResourcesTask : DefaultTask() {
 
   @get:Input abstract val filmstripFractions: ListProperty<Float>
 
+  @get:Input abstract val shapeSheet: Property<Boolean>
+
   /**
    * Project root path used to render module-relative paths in the manifest. Captured at
    * configuration time (via `project.layout.projectDirectory.asFile.absolutePath`) so the task
@@ -83,6 +85,7 @@ abstract class DiscoverAndroidResourcesTask : DefaultTask() {
           stretches = stretches.get(),
           filmstrip = filmstrip.get(),
           filmstripFractions = filmstripFractions.get(),
+          shapeSheet = shapeSheet.get(),
           sourceRootRelativePath = { root -> root.toRelativeStringSafe(projectRoot) },
         ),
       )
