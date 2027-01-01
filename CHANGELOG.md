@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.116.1](https://github.com/yschimke/compose-ai-tools/compare/v2.116.0...v2.116.1) (2027-01-01)
+
+
+### Bug Fixes
+
+* **deps:** update compose-preview-daemon to 3.31.0 and contracts to 3.52.1 ([#6992](https://github.com/yschimke/compose-ai-tools/issues/6992)) ([004687e](https://github.com/yschimke/compose-ai-tools/commit/004687efd1a22d9e1fe085975d4e758f03a8e51e))
+* **deps:** update dependency com.github.luben:zstd-jni to v1.6.0-3 ([#6987](https://github.com/yschimke/compose-ai-tools/issues/6987)) ([1e49330](https://github.com/yschimke/compose-ai-tools/commit/1e49330ff620add7db67d58139923fa917c5b570))
+
 ## [2.116.0](https://github.com/yschimke/compose-ai-tools/compare/v2.115.5...v2.116.0) (2026-12-27)
 
 
