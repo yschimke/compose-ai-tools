@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.118.0](https://github.com/yschimke/compose-ai-tools/compare/v2.117.0...v2.118.0) (2027-01-01)
+
+
+### Features
+
+* show every adaptive icon in all the launcher shapes ([#6993](https://github.com/yschimke/compose-ai-tools/issues/6993)) ([be2d677](https://github.com/yschimke/compose-ai-tools/commit/be2d677fccd35262d6a7981d965fb6f6f9f64377))
+
 ## [2.117.0](https://github.com/yschimke/compose-ai-tools/compare/v2.116.1...v2.117.0) (2027-01-01)
 
 
