@@ -610,8 +610,8 @@ abstract class ResourcePreviewsExtension @Inject constructor(objects: ObjectFact
 
   /**
    * Adaptive-icon styles: [AdaptiveStyle.FULL_COLOR] (App Search), [AdaptiveStyle.THEMED_LIGHT] /
-   * [AdaptiveStyle.THEMED_DARK] (themed monochrome icons), [AdaptiveStyle.LEGACY] (pre-O). Default:
-   * all. Drop the themed styles when icons have no `<monochrome>` layer.
+   * [AdaptiveStyle.THEMED_DARK] (themed icons, with a generated layer when there is no
+   * `<monochrome>`), [AdaptiveStyle.LEGACY] (pre-O). Default: all.
    */
   val styles: ListProperty<AdaptiveStyle> =
     objects.listProperty(AdaptiveStyle::class.java).convention(AdaptiveStyle.entries.toList())

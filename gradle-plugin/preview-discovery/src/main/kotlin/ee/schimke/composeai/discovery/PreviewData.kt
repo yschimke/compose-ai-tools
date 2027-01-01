@@ -1284,7 +1284,8 @@ enum class AdaptiveShape {
  * What goes inside the [AdaptiveShape] mask:
  * - [FULL_COLOR] — foreground + background (App Search / drawer).
  * - [THEMED_LIGHT] / [THEMED_DARK] — the `<monochrome>` layer tinted with the M3 baseline neutral
- *   palette (reproducible without a wallpaper).
+ *   palette (reproducible without a wallpaper). An icon with no `<monochrome>` gets one generated
+ *   from its background and foreground, as launchers do from Android 16 QPR2.
  * - [LEGACY] — pre-O fallback (`android:icon` slot, else foreground on transparent); one capture
  *   per qualifier, no shape fan-out.
  */

@@ -174,56 +174,21 @@ val ResourceDiscoveryTest by testSuite {
           .inOrder()
       }
 
-      test("adaptive icon without monochrome layer omits themed captures") {
-        // Plain background+foreground icon (the Android Studio template default) — no <monochrome>.
+      test("adaptive icon without monochrome layer gets themed captures too") {
+        // Launchers generate the missing layer from Android 16 QPR2, and so does the renderer.
         writeXml(
           "mipmap-anydpi-v26",
           "ic_launcher.xml",
           "<adaptive-icon><background /><foreground /></adaptive-icon>",
         )
         val preview =
-          discover(
-              shapes = listOf(AdaptiveShape.CIRCLE),
-              styles =
-                listOf(
-                  AdaptiveStyle.FULL_COLOR,
-                  AdaptiveStyle.THEMED_LIGHT,
-                  AdaptiveStyle.THEMED_DARK,
-                  AdaptiveStyle.LEGACY,
-                ),
-            )
-            .single()
-        // Themed captures (which need a <monochrome> layer to render) are dropped; FULL_COLOR +
-        // LEGACY
-        // stay because they render from background/foreground alone.
-        assertThat(preview.captures.map { it.renderOutput })
-          .containsExactly(
-            "renders/resources/mipmap/ic_launcher_xhdpi_SHAPE_circle.png",
-            "renders/resources/mipmap/ic_launcher_xhdpi_LEGACY.png",
-          )
-          .inOrder()
-        assertThat(preview.captures.map { it.variant?.style })
-          .doesNotContain(AdaptiveStyle.THEMED_LIGHT)
-        assertThat(preview.captures.map { it.variant?.style })
-          .doesNotContain(AdaptiveStyle.THEMED_DARK)
-      }
-
-      test("adaptive icon with monochrome layer keeps themed captures") {
-        writeXml(
-          "mipmap-anydpi-v26",
-          "ic_launcher.xml",
-          "<adaptive-icon><background /><foreground /><monochrome /></adaptive-icon>",
-        )
-        val preview =
-          discover(
-              shapes = listOf(AdaptiveShape.CIRCLE),
-              styles = listOf(AdaptiveStyle.FULL_COLOR, AdaptiveStyle.THEMED_LIGHT),
-            )
-            .single()
+          discover(shapes = listOf(AdaptiveShape.CIRCLE), styles = AdaptiveStyle.entries).single()
         assertThat(preview.captures.map { it.renderOutput })
           .containsExactly(
             "renders/resources/mipmap/ic_launcher_xhdpi_SHAPE_circle.png",
             "renders/resources/mipmap/ic_launcher_xhdpi_SHAPE_circle_themed-light.png",
+            "renders/resources/mipmap/ic_launcher_xhdpi_SHAPE_circle_themed-dark.png",
+            "renders/resources/mipmap/ic_launcher_xhdpi_LEGACY.png",
           )
           .inOrder()
       }
